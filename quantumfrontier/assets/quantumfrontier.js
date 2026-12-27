@@ -10,7 +10,7 @@
  */
 const CONFIG = {
   net: {
-    url: '', // wss://... del Worker. Vacío = modo solo, no se conecta a nada
+    url: 'wss://quantumfrontier-multiplayer.help-460.workers.dev', // wss://... del Worker. Vacío = modo solo, no se conecta a nada
     room: 'lobby', // sala por defecto, se puede cambiar con ?room=nombre
     sendEvery: 6, // pasos entre envíos (6 = 10 mensajes por segundo como máximo)
     delay: 150 // ms de retraso al dibujar otras naves, para interpolar

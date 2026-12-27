@@ -2,561 +2,610 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Quantum Frontier</title>
     <style>
+      :root {
+        --panel: rgb(6 12 30 / 0.72);
+        --line: rgb(120 170 255 / 0.22);
+        --text: #eaf2ff;
+        --muted: #9fb2d3;
+        --cyan: #5ff2ff;
+        --shield: #5cb4ff;
+        --hull: #4dffa6;
+        --energy: #ffd35c;
+        --scrap: #ffb142;
+        --danger: #ff5a68;
+        --boss: #ff4fe0;
+        --edge: max(16px, env(safe-area-inset-left));
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
       body {
         margin: 0;
-        padding: 0;
         background: #000;
-        font-family: "Courier New", monospace;
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
         overflow: hidden;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+      canvas {
+        display: block;
       }
       #gameContainer {
         position: relative;
         width: 100vw;
         height: 100vh;
+        height: 100dvh;
+        user-select: none;
+        -webkit-user-select: none;
       }
-      canvas {
-        display: block;
-      }
-      .screen {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(135deg, #0a0a2e, #16213e, #0f3460);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        color: #fff;
-        z-index: 1000;
-        transition:
-          opacity 0.5s,
-          visibility 0.5s;
-      }
-      .screen h1 {
-        font-size: 4rem;
-        margin: 0;
-        text-shadow: 0 0 20px #4facfe;
-        background: linear-gradient(45deg, #4facfe, #00f2fe);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: #fff0;
-        animation: glow 2s infinite alternate;
-      }
-      .screen p {
-        font-size: 1.2rem;
-        margin: 20px 0;
-        text-align: center;
-        max-width: 600px;
-        line-height: 1.6;
-      }
-      #startBtn {
-        padding: 15px 30px;
-        font-size: 1.5rem;
-        background: linear-gradient(45deg, #667eea, #764ba2);
-        border: none;
-        color: #fff;
-        cursor: pointer;
-        border-radius: 50px;
-        transition: all 0.3s;
-        box-shadow: 0 4px 15px rgb(0 0 0 / 0.3);
-      }
-      #startBtn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
-      }
-      #playAgainBtn,
-      #backToMenuBtn {
-        padding: 12px 25px;
-        font-size: 1.2rem;
-        background: linear-gradient(45deg, #667eea, #764ba2);
-        border: none;
-        color: #fff;
-        cursor: pointer;
-        border-radius: 40px;
-        transition: all 0.3s;
-        box-shadow: 0 4px 15px rgb(0 0 0 / 0.3);
-        margin: 10px;
-      }
-      #playAgainBtn:hover,
-      #backToMenuBtn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
-      }
-      #playAgainBtn {
-        background: linear-gradient(45deg, #00ff88, #00d4aa);
-      }
-      #backToMenuBtn {
-        background: linear-gradient(45deg, #ff6b6b, #ff5252);
-      }
-      @keyframes glow {
-        0% {
-          text-shadow: 0 0 20px #4facfe;
-        }
-        100% {
-          text-shadow:
-            0 0 30px #4facfe,
-            0 0 40px #00f2fe;
-        }
-      }
-      #hud {
-        position: absolute;
-        top: 20px;
-        left: 20px;
-        color: #4facfe;
-        font-size: 1rem;
-        z-index: 100;
-        text-shadow: 0 0 10px rgb(79 172 254 / 0.8);
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      #healthHud {
-        color: #0f8;
-        font-weight: 700;
-      }
-      #scoreHud {
-        color: #feca57;
-        font-weight: 700;
-      }
-      #weaponHud {
-        color: #ff6b6b;
-        font-weight: 700;
-      }
-      #coordinates {
-        color: rgb(79 172 254 / 0.7);
-        font-size: 0.9rem;
-      }
-      #minimap {
-        position: absolute;
-        top: 20px;
-        right: 20px;
-        width: 120px;
-        height: 120px;
-        border: 2px solid rgb(79 172 254 / 0.4);
-        border-radius: 8px;
-        background: rgb(0 0 0 / 0.8);
-        backdrop-filter: blur(5px);
-        z-index: 100;
-        transition: all 0.3s ease;
-        cursor: pointer;
-      }
-      #minimap.expanded {
-        width: 300px;
-        height: 300px;
-        right: 50%;
-        top: 50%;
-        transform: translate(50%, -50%);
-        z-index: 1001;
-      }
-      #minimapCanvas {
-        width: 100%;
-        height: 100%;
-        border-radius: 6px;
-      }
-      #minimapToggle {
-        position: absolute;
-        top: -8px;
-        right: -8px;
-        width: 20px;
-        height: 20px;
-        background: rgb(79 172 254 / 0.8);
-        color: #fff;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        cursor: pointer;
-        border: 1px solid rgb(79 172 254 / 0.6);
-      }
-      #minimapToggle:hover {
-        background: rgb(79 172 254);
+      #gameContainer canvas,
+      #mobileControls {
+        touch-action: none;
       }
       .hidden {
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
       }
-      #controls {
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        backdrop-filter: blur(6px);
+      }
+
+      /* ---------- Pantallas completas ---------- */
+      .screen {
         position: absolute;
-        bottom: 20px;
-        right: 20px;
-        color: rgb(255 255 255 / 0.7);
-        font-size: 0.9rem;
-        text-align: right;
-        z-index: 100;
-      }
-      #effects {
-        position: relative;
-        top: 0px;
-        left: 0px;
-        color: #feca57;
-        font-size: 0.8rem;
-        z-index: 100;
-        text-shadow: 0 0 10px rgb(254 202 87 / 0.8);
-      }
-      #mobileControls {
-        position: absolute;
-        bottom: 20px;
-        left: 0px;
-        right: 20px;
-        display: none;
-        z-index: 200;
-      }
-      #dpad {
-        position: absolute;
-        bottom: 0px;
-        left: 20px;
-        width: 120px;
-        height: 120px;
-      }
-      #dpadOuter {
-        width: 120px;
-        height: 120px;
-        border: 3px solid rgb(79 172 254 / 0.6);
-        border-radius: 50%;
-        position: absolute;
-        background: rgb(0 0 0 / 0.3);
-        backdrop-filter: blur(5px);
-      }
-      #dpadInner {
-        width: 40px;
-        height: 40px;
-        background: rgb(79 172 254 / 0.8);
-        border-radius: 50%;
-        position: absolute;
-        top: 40px;
-        left: 40px;
-        transition: all 0.1s ease;
-        box-shadow: 0 0 15px rgb(79 172 254 / 0.6);
-      }
-      #fireBtn {
-        position: absolute;
-        bottom: 0px;
-        right: 0px;
-        width: 80px;
-        height: 80px;
-        border: 3px solid rgb(255 75 87 / 0.6);
-        border-radius: 50%;
-        background: rgb(255 75 87 / 0.3);
-        color: #fff;
-        font-size: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        user-select: none;
-        backdrop-filter: blur(5px);
-        box-shadow: 0 0 20px rgb(255 75 87 / 0.4);
-        font-weight: 700;
-      }
-      #weaponBtn {
-        position: absolute;
-        bottom: 90px;
-        right: 0px;
-        width: 60px;
-        height: 60px;
-        border: 3px solid rgb(254 202 87 / 0.6);
-        border-radius: 50%;
-        background: rgb(254 202 87 / 0.3);
-        color: #fff;
-        font-size: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        user-select: none;
-        backdrop-filter: blur(5px);
-        box-shadow: 0 0 20px rgb(254 202 87 / 0.4);
-        font-weight: 700;
-      }
-      #fireBtn:active,
-      #weaponBtn:active {
-        transform: scale(0.95);
-      }
-      @media (max-width: 768px), (pointer: coarse) {
-        #mobileControls {
-          display: block;
-          bottom: 90px;
-        }
-        #controls {
-          display: none;
-        }
-      }
-      @media (max-width: 768px) {
-        .screen h1 {
-          font-size: 2.5rem;
-        }
-        .screen p {
-          font-size: 1rem;
-          padding: 0 20px;
-        }
-        #hud {
-          font-size: 0.9rem;
-        }
-        #minimap {
-          width: 100px;
-          height: 100px;
-        }
-        #minimap.expanded {
-          width: 250px;
-          height: 250px;
-        }
-      }
-      #hud div {
-        margin: 2px 0;
-        padding: 2px 0;
-      }
-      #effects div {
-        animation: pulse 2s infinite;
-      }
-      @keyframes pulse {
-        0%,
-        100% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0.7;
-        }
-      }
-      #dpadOuter:active {
-        background: rgb(79 172 254 / 0.2);
-      }
-      #fireBtn:active {
-        background: rgb(255 75 87 / 0.5);
-        box-shadow: 0 0 30px rgb(255 75 87 / 0.6);
-      }
-      #weaponBtn:active {
-        background: rgb(254 202 87 / 0.5);
-        box-shadow: 0 0 30px rgb(254 202 87 / 0.6);
-      }
-      .fade-in {
-        animation: fadeIn 1s ease-in;
-      }
-      @keyframes fadeIn {
-        from {
-          opacity: 0;
-          transform: translateY(20px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-      @media (max-width: 480px) {
-        .screen h1 {
-          font-size: 2rem;
-        }
-        #dpad {
-          width: 100px;
-          height: 100px;
-        }
-        #dpadOuter {
-          width: 100px;
-          height: 100px;
-        }
-        #dpadInner {
-          width: 35px;
-          height: 35px;
-          top: 32.5px;
-          left: 32.5px;
-        }
-        #fireBtn {
-          width: 90px;
-          height: 90px;
-          font-size: 12px;
-        }
-        #weaponBtn {
-          width: 50px;
-          height: 50px;
-          font-size: 10px;
-        }
-        #minimap {
-          width: 80px;
-          height: 80px;
-        }
-        #minimap.expanded {
-          width: 200px;
-          height: 200px;
-        }
-      }
-      * {
-        box-sizing: border-box;
-      }
-      canvas {
-        image-rendering: optimizeSpeed;
-        image-rendering: -moz-crisp-edges;
-        image-rendering: -webkit-optimize-contrast;
-        image-rendering: optimize-contrast;
-      }
-      #landingPrompts {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        z-index: 150;
-      }
-      #dialogueSystem {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgb(0 0 0 / 0.8);
-        display: flex;
-        padding-top: 3em;
-        vertical-align: top;
-        justify-content: center;
-        align-items: flex-start;
+        inset: 0;
         z-index: 1000;
-        backdrop-filter: blur(5px);
-      }
-      #dialogueBox {
-        background: linear-gradient(135deg, #0a0a2e, #16213e);
-        border: 0 solid #104840;
-        border-radius: 15px;
-        padding: 0;
-        max-width: 90vw;
-        width: 500px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
         text-align: center;
-        box-shadow: 0 0 30px #003c71;
+        background: radial-gradient(circle at 50% 35%, #1b2c66, #0b1230 55%, #050817);
+        transition:
+          opacity 0.5s,
+          visibility 0.5s;
       }
-      #planetImage {
-        font-size: 4rem;
-        margin-bottom: 15px;
-        border-radius: 14px 14px 0 0;
-        overflow: hidden;
-        text-shadow: 0 0 20px rgb(79 172 254 / 0.6);
+      .screen h1 {
+        margin: 0;
+        font-size: clamp(2.2rem, 8vw, 4.4rem);
+        letter-spacing: 0.02em;
+        color: #bfeaff;
+        text-shadow: 0 0 34px rgb(79 172 254 / 0.8);
       }
-      #planetImage img {
-        width: 100%;
-        height: auto;
-        display: block;
-        animation: planetZoom 18s ease-in-out infinite;
+      .screen p {
+        margin: 0;
+        max-width: 34em;
+        line-height: 1.6;
+        color: #c9d8f3;
       }
-      @keyframes planetZoom {
-        0%,
-        100% {
-          transform: scale(1);
-        }
-        50% {
-          transform: scale(1.07);
-        }
-      }
-      #dialogueContent h3 {
-        color: #4facfe;
-        margin-top: 0;
-        font-size: 1.5rem;
-        text-shadow: 0 0 10px rgb(79 172 254 / 0.8);
-      }
-      #dialogueOptions {
-        margin-bottom: 1em;
-      }
-      #dialogueContent p {
+      .big-btn {
+        min-width: 230px;
+        padding: 15px 30px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
         color: #fff;
-        margin: 20px 0;
-        padding: 0 30px;
-        line-height: 1.6em;
-        min-height: 60px;
-        max-height: 12em;
-        text-align: left;
-        overflow-y: scroll;
+        border: 1px solid rgb(255 255 255 / 0.18);
+        border-radius: 999px;
+        background: #3f54d8;
       }
-      @media (max-width: 768px) {
-        #dialogueBox {
-          padding: 0;
-          width: 95vw;
-          max-width: none;
-        }
-        #dialogueSystem {
-          padding-top: 1em;
-        }
-        #planetImage {
-          font-size: 3rem;
-        }
-        #dialogueContent h3 {
-          font-size: 1.2rem;
-        }
-        #dialogueContent p {
-          font-size: 0.9rem;
-          min-height: 50px;
-        }
+      .big-btn:hover {
+        filter: brightness(1.15);
       }
-      .dialogue-btn {
-        background: linear-gradient(45deg, #1e32e9, #2196f3);
-        border: none;
-        color: #fff;
-        padding: 12px 24px;
-        font-size: 1rem;
-        border-radius: 25px;
-        cursor: pointer;
-        transition: all 0.3s;
-        margin: 10px;
+      .big-btn.primary {
+        color: #04231a;
+        background: #3ff0a8;
       }
-      .dialogue-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 5px 15px rgb(0 0 0 / 0.3);
-      }
-      #gameContainer canvas,
-      #mobileControls {
-        touch-action: none;
-      }
-      #gameContainer {
-        user-select: none;
-        -webkit-user-select: none;
-      }
-      #effects {
-        white-space: pre-line;
-      }
-      #dialogueBox {
-        max-height: 92vh;
-        overflow-y: auto;
-      }
-      @media (max-height: 500px) {
-        #mobileControls {
-          bottom: 20px;
-        }
-        #hud {
-          font-size: 0.8rem;
-          gap: 2px;
-          top: 10px;
-        }
-        #eventsOpenBtn {
-          top: 20px !important;
-          right: 155px !important;
-        }
-        #dialogueSystem {
-          padding-top: 0.5em;
-        }
-        #dialogueContent h3 {
-          margin: 0;
-        }
-        #dialogueContent p {
-          max-height: 6em;
-          margin: 8px 0;
-        }
-        #planetImage img {
-          max-height: 22vh;
-          object-fit: cover;
-        }
-      }
-      #hud #multiplayerStatus {
-        align-self: flex-start;
-        color: #00f2fe;
-        font-size: 12px;
-        background: rgb(0 0 0 / 0.7);
-        padding: 5px 10px;
-        border-radius: 5px;
+      #intro .big-btn:first-of-type {
+        margin-top: 12px;
       }
       #finalScore {
-        font-size: 2rem;
-        color: #feca57;
-        margin: 20px 0;
-        text-shadow: 0 0 15px rgb(254 202 87 / 0.8);
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: var(--energy);
+      }
+      #deathCause {
+        color: #ff9aa4;
+        font-weight: 600;
+      }
+      #warp {
+        z-index: 1200;
+        background: radial-gradient(circle, #fff, #9fd8ff 30%, #2446a8 65%, #050817);
+        transition:
+          opacity 0.6s,
+          visibility 0.6s;
+      }
+      #warp h1 {
+        color: #06122f;
+        text-shadow: none;
+      }
+      #warp p {
+        color: #0c1f4a;
+        font-weight: 600;
+      }
+
+      /* ---------- Avisos de daño sobre toda la pantalla ---------- */
+      #hitFlash,
+      #lowHealth {
+        position: absolute;
+        inset: 0;
+        z-index: 80;
+        pointer-events: none;
+      }
+      #hitFlash {
+        opacity: 0;
+        box-shadow: inset 0 0 110px 20px rgb(92 180 255 / 0.55);
+      }
+      #hitFlash.hull {
+        box-shadow: inset 0 0 130px 30px rgb(255 60 70 / 0.65);
+      }
+      #lowHealth {
+        box-shadow: inset 0 0 120px 10px rgb(255 40 55 / 0.45);
+        transition: opacity 0.4s;
+      }
+
+      /* ---------- Nave: arriba a la izquierda ---------- */
+      #hud {
+        position: absolute;
+        top: max(14px, env(safe-area-inset-top));
+        left: var(--edge);
+        z-index: 100;
+        width: 250px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: none;
+      }
+      #shipPanel {
+        padding: 10px 12px 11px;
+      }
+      #shipLine {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+      }
+      #shipName {
+        font-size: 0.95rem;
+      }
+      #playerCount {
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+      .stat {
+        display: grid;
+        grid-template-columns: 54px 1fr 36px;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.75rem;
+        color: var(--muted);
+        margin-top: 5px;
+      }
+      .stat span:last-child {
+        text-align: right;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .bar {
+        height: 9px;
+        overflow: hidden;
+        border-radius: 5px;
+        background: rgb(255 255 255 / 0.12);
+      }
+      .bar div {
+        height: 100%;
+        transform-origin: left;
+      }
+      #shieldBar {
+        background: var(--shield);
+      }
+      #healthBar {
+        background: var(--hull);
+      }
+      #energyBar {
+        background: var(--energy);
+      }
+      #resources {
+        display: flex;
+        gap: 16px;
+        margin-top: 10px;
+        font-weight: 700;
+        font-size: 0.9rem;
+      }
+      #resources span:first-child {
+        color: var(--energy);
+      }
+      #resources span:last-child {
+        color: var(--scrap);
+      }
+      #missionHud {
+        padding: 8px 12px;
+        font-size: 0.8rem;
+        line-height: 1.35;
+        border-left: 3px solid var(--energy);
+      }
+      #missionCount {
+        color: var(--energy);
+        font-weight: 700;
+      }
+      #effects {
+        padding-left: 4px;
+        white-space: pre-line;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--energy);
+        text-shadow: 0 1px 4px #000;
+      }
+
+      /* ---------- Jefe: arriba al centro ---------- */
+      #bossHud {
+        position: absolute;
+        top: max(14px, env(safe-area-inset-top));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 90;
+        width: min(420px, 44vw);
+        padding: 9px 14px 11px;
+        border-color: rgb(255 79 224 / 0.4);
+        pointer-events: none;
+      }
+      #bossLine {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 6px;
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+      #bossWeak {
+        font-size: 0.78rem;
+      }
+      #bossBar {
+        background: var(--boss);
+      }
+      #bossAttack {
+        margin-top: 7px;
+        font-size: 0.82rem;
+        color: #ffd0a6;
+      }
+      #bossAttack.hidden {
+        display: none;
+      }
+      #attackName {
+        font-weight: 800;
+        color: #ff9d52;
+      }
+
+      /* ---------- Mapa: arriba a la derecha ---------- */
+      #mapPanel {
+        position: absolute;
+        top: max(14px, env(safe-area-inset-top));
+        right: max(16px, env(safe-area-inset-right));
+        z-index: 100;
+        width: 150px;
+      }
+      #mapPanel:has(.expanded) {
+        z-index: 1001;
+      }
+      #minimap {
+        position: relative;
+        width: 150px;
+        height: 150px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      #minimap.expanded {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: min(560px, 88vw, 78vh);
+        height: min(560px, 88vw, 78vh);
+        transform: translate(-50%, -50%);
+        z-index: 1001;
+        cursor: crosshair;
+        box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+      }
+      #minimapCanvas {
+        width: 100%;
+        height: 100%;
+      }
+      #minimapToggle {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        font-size: 14px;
+        line-height: 1;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: rgb(6 12 30 / 0.8);
+      }
+      #minimap.expanded #minimapToggle {
+        width: 34px;
+        height: 34px;
+        font-size: 20px;
+      }
+      #sectorInfo {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px 6px;
+        margin-top: 6px;
+        font-size: 0.8rem;
+      }
+      #systemName {
+        font-weight: 700;
+        text-shadow: 0 1px 4px #000;
+      }
+      #zoneHud {
+        padding: 2px 8px;
+        white-space: nowrap;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #ffd2d6;
+        background: rgb(255 70 80 / 0.3);
+      }
+      #zoneHud.safe {
+        color: #c8ffe4;
+        background: rgb(0 255 150 / 0.25);
+      }
+
+      /* ---------- Eventos ---------- */
+      #eventsOpenBtn {
+        width: 100%;
+        margin-top: 6px;
+        padding: 6px;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      #eventsOpenBtn.hidden {
+        display: none;
+      }
+      #eventsPanel {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        z-index: 1000;
+        width: min(300px, calc(100vw - 32px));
+        height: min(400px, calc(100vh - 32px));
+        display: flex;
+        flex-direction: column;
+        transition:
+          opacity 0.25s,
+          visibility 0.25s;
+      }
+      #eventsPanel:not(.visible) {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #eventsHeader {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 6px 6px 14px;
+        font-weight: 700;
+        border-bottom: 1px solid var(--line);
+      }
+      #eventsToggle {
+        width: 34px;
+        height: 34px;
+        font-size: 20px;
+        background: none;
+        border: 0;
+      }
+      #eventsContent {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+      }
+      .event-entry {
+        margin-bottom: 6px;
+        padding: 6px 9px;
+        font-size: 0.8rem;
+        line-height: 1.4;
+        border-left: 3px solid #a98bff;
+        border-radius: 5px;
+        background: rgb(255 255 255 / 0.05);
+      }
+      .event-enemy-defeated {
+        border-left-color: var(--energy);
+      }
+      .event-timestamp {
+        font-size: 0.68rem;
+        color: var(--muted);
+      }
+
+      /* ---------- Armas: abajo al centro ---------- */
+      #weaponBar {
+        position: absolute;
+        bottom: max(16px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 210;
+        display: flex;
+        gap: 6px;
+      }
+      .weapon-slot {
+        position: relative;
+        width: 112px;
+        height: 52px;
+        padding: 6px 8px 6px 11px;
+        overflow: hidden;
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        opacity: 0.8;
+      }
+      .weapon-slot::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 4px;
+        background: var(--type);
+      }
+      .weapon-slot.active {
+        opacity: 1;
+        border-color: var(--type);
+        box-shadow:
+          0 0 0 1px var(--type),
+          0 0 18px rgb(0 0 0 / 0.6);
+      }
+      .weapon-slot i {
+        position: absolute;
+        inset: 0;
+        transform: scaleY(0);
+        transform-origin: bottom;
+        background: rgb(0 0 0 / 0.6);
+      }
+      .weapon-slot kbd {
+        position: relative;
+        display: block;
+        font:
+          700 0.68rem system-ui,
+          sans-serif;
+        color: var(--muted);
+      }
+      .weapon-slot span {
+        position: relative;
+        display: block;
+        margin-top: 1px;
+        font-size: 0.78rem;
+        font-weight: 650;
+        line-height: 1.15;
+      }
+      .weapon-slot.empty span {
+        color: #ff8b95;
+      }
+      #hitInfo {
+        position: absolute;
+        bottom: 82px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 95;
+        padding: 5px 14px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        white-space: nowrap;
+        color: #ffb3ba;
+        border-radius: 999px;
+        background: rgb(60 6 14 / 0.75);
+        pointer-events: none;
+        transition: opacity 0.25s;
+      }
+
+      /* ---------- Teclas: abajo a la derecha ---------- */
+      #controls {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        z-index: 100;
+        padding: 7px 12px;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+      #controlsBtn {
+        display: block;
+        margin-left: auto;
+        padding: 0;
+        font-size: 0.78rem;
+        color: var(--muted);
+        background: none;
+        border: 0;
+      }
+      #controls dl {
+        display: none;
+        grid-template-columns: auto auto;
+        gap: 5px 14px;
+        margin: 0 0 8px;
+      }
+      #controls.open dl {
+        display: grid;
+      }
+      #controls dt {
+        font-weight: 700;
+        color: var(--text);
+      }
+      #controls dd {
+        margin: 0;
+      }
+
+      /* ---------- Textos sobre el espacio ---------- */
+      #floatingTexts,
+      #landingPrompts {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 70;
+      }
+      #landingPrompts {
+        z-index: 150;
+      }
+      .floating-text {
+        position: absolute;
+        font-size: 0.95rem;
+        font-weight: 800;
+        white-space: nowrap;
+        text-shadow:
+          0 0 4px #000,
+          0 1px 2px #000;
+        animation: rise 0.9s ease-out forwards;
+      }
+      .floating-text.weak {
+        font-size: 1.3rem;
+      }
+      .floating-text.resist {
+        font-size: 0.8rem;
+        opacity: 0.8;
+      }
+      .floating-text.mine {
+        font-size: 1.2rem;
+      }
+      @keyframes rise {
+        from {
+          transform: translate(-50%, 0);
+        }
+        70% {
+          opacity: 1;
+        }
+        to {
+          transform: translate(-50%, -46px);
+          opacity: 0;
+        }
       }
       .landing-prompt {
         position: absolute;
@@ -565,245 +614,221 @@
         white-space: nowrap;
       }
       .landing-name {
-        color: #4facfe;
-        font-size: 18px;
-        font-weight: 700;
-        text-shadow: 0 0 15px rgb(79 172 254 / 0.9);
         margin-bottom: 6px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        text-shadow:
+          0 0 8px #000,
+          0 0 14px rgb(79 172 254 / 0.9);
       }
       .landing-button {
         pointer-events: auto;
-        cursor: pointer;
-        color: #0f8;
-        font:
-          700 14px "Courier New",
-          monospace;
-        background: rgb(0 0 0 / 0.8);
-        padding: 8px 14px;
-        border-radius: 15px;
-        border: 2px solid rgb(0 255 136 / 0.6);
-        animation: pulse 2s infinite;
+        padding: 10px 18px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #04231a;
+        border: 0;
+        border-radius: 999px;
+        background: #3ff0a8;
       }
       #notifications {
         position: absolute;
-        top: 30px;
+        top: 118px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 900;
         display: flex;
         flex-direction: column;
-        gap: 8px;
         align-items: center;
+        gap: 6px;
+        width: min(520px, 80vw);
         text-align: center;
         pointer-events: none;
       }
       .notification {
-        padding: 15px 25px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 700;
-        color: #0f8;
-        background: rgb(0 0 0 / 0.8);
-        border: 2px solid rgb(0 255 136 / 0.6);
-        text-shadow: 0 0 15px rgb(0 255 136 / 0.9);
+        padding: 8px 18px;
+        font-size: 0.92rem;
+        font-weight: 650;
+        border-radius: 999px;
+        color: #c8ffe4;
+        background: rgb(6 12 30 / 0.85);
+        border: 1px solid rgb(77 255 166 / 0.45);
         animation: notice 3s ease-out forwards;
       }
       .notification.goal {
-        color: #feca57;
-        border-color: rgb(254 202 87 / 0.6);
-        text-shadow: 0 0 15px rgb(254 202 87 / 0.9);
+        color: #ffe6a8;
+        border-color: rgb(255 211 92 / 0.55);
       }
       @keyframes notice {
         0% {
           opacity: 0;
-          transform: translateY(-20px);
+          transform: translateY(-14px);
         }
-        15%,
-        80% {
+        10%,
+        85% {
           opacity: 1;
           transform: none;
         }
         100% {
           opacity: 0;
-          transform: translateY(-10px);
         }
       }
+
+      /* ---------- Planetas y estación ---------- */
+      #dialogueSystem {
+        position: absolute;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 12px;
+        background: rgb(0 0 0 / 0.6);
+      }
+      #dialogueBox {
+        display: flex;
+        flex-direction: column;
+        width: min(580px, 100%);
+        max-height: 100%;
+        overflow: hidden;
+        background: rgb(9 16 40 / 0.97);
+      }
+      #planetImage {
+        font-size: 4rem;
+        text-align: center;
+      }
       #planetImage img {
-        max-height: 26vh;
+        display: block;
+        width: 100%;
+        height: min(28vh, 240px);
         object-fit: cover;
       }
-      [hidden] {
-        display: none !important;
+      #dialogueBox.station #planetImage {
+        display: none;
       }
-      #intro {
-        gap: 12px;
-      }
-      #continueBtn {
-        padding: 15px 30px;
-        font-size: 1.5rem;
-        background: linear-gradient(45deg, #00ff88, #00d4aa);
-        border: none;
-        color: #06281c;
-        cursor: pointer;
-        border-radius: 50px;
-      }
-      #scrapHud {
-        color: #ffb142;
-        font-weight: 700;
-        margin-left: 10px;
-      }
-      #zoneHud {
-        color: #ff9f7a;
-        font-size: 0.85rem;
-      }
-      #missionHud {
-        color: #fff;
-        font-size: 0.8rem;
-        max-width: 260px;
-      }
-      #hud .bar-row {
+      #dialogueHead {
         display: flex;
+        justify-content: space-between;
         align-items: center;
-        gap: 8px;
-        font-size: 0.8rem;
+        gap: 12px;
+        padding: 14px 20px 10px;
+      }
+      #dialogueTitle {
         margin: 0;
-        padding: 0;
+        font-size: 1.35rem;
       }
-      .bar-row span:first-child {
-        width: 56px;
-      }
-      .bar {
-        width: 120px;
-        height: 8px;
-        overflow: hidden;
-        border-radius: 4px;
-        background: rgb(255 255 255 / 0.15);
-      }
-      #hud .bar div,
-      .bar div {
-        height: 100%;
-        margin: 0;
-        padding: 0;
-        transform-origin: left;
-      }
-      #shieldBar {
-        background: #4facfe;
-      }
-      #healthBar {
-        background: #00ff88;
-      }
-      #energyBar {
-        background: #feca57;
-      }
-      #energyHud.empty {
-        color: #ff4757;
-      }
-      #bossHud {
-        position: absolute;
-        top: 90px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 90;
-        text-align: center;
-        color: #ff8fe8;
+      #planetScrap {
         font-weight: 700;
-        pointer-events: none;
-      }
-      #bossHud .bar {
-        width: min(320px, 50vw);
-        height: 10px;
-        margin-top: 6px;
-      }
-      #bossBar {
-        background: #ff3fd0;
+        color: var(--scrap);
+        white-space: nowrap;
       }
       #planetTabs {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
-        gap: 6px;
+        gap: 4px;
         padding: 0 16px;
+        border-bottom: 1px solid var(--line);
       }
-      #planetTabs button,
-      .planet-row button {
-        font:
-          700 13px "Courier New",
-          monospace;
-        color: #fff;
-        background: rgb(79 172 254 / 0.2);
-        border: 1px solid rgb(79 172 254 / 0.6);
-        border-radius: 8px;
-        padding: 9px 12px;
-        cursor: pointer;
+      #planetTabs button {
+        padding: 10px 12px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--muted);
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
       }
       #planetTabs button.active {
-        background: #1e6fd9;
+        color: var(--text);
+        border-bottom-color: var(--cyan);
       }
-      .planet-row button:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
+      #dialogueText,
       #planetPanel {
-        margin: 14px 20px;
-        max-height: 14em;
+        margin: 0;
+        padding: 14px 20px;
+        height: min(38vh, 300px);
         overflow-y: auto;
+        line-height: 1.6;
+      }
+      .planet-note {
+        margin: 0 0 8px;
+        font-size: 0.82rem;
+        line-height: 1.45;
+        color: var(--muted);
       }
       .planet-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        padding: 9px 4px;
-        text-align: left;
-        color: #fff;
-        border-bottom: 1px solid rgb(255 255 255 / 0.12);
+        gap: 14px;
+        padding: 10px 0;
+        line-height: 1.35;
+        border-bottom: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .planet-row.weapon-row {
+        padding-left: 12px;
+        box-shadow: inset 4px 0 0 var(--type);
       }
       .planet-row span {
         display: block;
-        font-size: 0.8rem;
-        opacity: 0.8;
-        margin-top: 3px;
+        margin-top: 2px;
+        font-size: 0.82rem;
+        color: var(--muted);
       }
-      #planetScrap {
-        color: #ffb142;
+      .planet-row button,
+      .dialogue-btn {
+        flex: none;
+        min-width: 92px;
+        padding: 10px 14px;
+        font-size: 0.86rem;
         font-weight: 700;
-        margin: 8px 0;
+        color: #fff;
+        border: 0;
+        border-radius: 9px;
+        background: #2f63e0;
       }
+      .planet-row button:disabled {
+        color: var(--muted);
+        background: rgb(255 255 255 / 0.08);
+        cursor: default;
+      }
+      #dialogueOptions {
+        padding: 12px 20px 16px;
+        text-align: right;
+        border-top: 1px solid var(--line);
+      }
+
+      /* ---------- Elección de nave ---------- */
       #shipSelector {
         position: fixed;
         inset: 0;
         z-index: 1000;
         overflow-y: auto;
-        padding: 24px 12px;
+        padding: 24px 14px;
         text-align: center;
-        background: linear-gradient(45deg, #0a0a0a, #1a1a2e);
+        background: radial-gradient(circle at 50% 0, #1b2c66, #0b1230 55%, #050817);
       }
       #shipSelector h2 {
-        color: #00f2fe;
-        font-size: clamp(22px, 4vw, 40px);
         margin: 0 0 20px;
-        text-shadow: 0 0 20px rgb(0 242 254 / 0.8);
+        font-size: clamp(1.4rem, 4vw, 2.3rem);
       }
       .ship-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
         gap: 12px;
-        max-width: 1160px;
+        max-width: 1180px;
         margin: 0 auto;
       }
       .ship-card {
-        font-family: inherit;
-        color: #fff;
-        cursor: pointer;
-        padding: 10px;
-        border-radius: 15px;
-        background: rgb(0 242 254 / 0.1);
-        border: 2px solid rgb(0 242 254 / 0.3);
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgb(255 255 255 / 0.05);
       }
       .ship-card:hover,
       .ship-card:focus-visible {
-        border-color: #00f2fe;
-        box-shadow: 0 0 30px rgb(0 242 254 / 0.5);
+        border-color: var(--cyan);
+        background: rgb(95 242 255 / 0.12);
       }
       .ship-card canvas {
         width: 100%;
@@ -815,45 +840,216 @@
         align-items: center;
         justify-content: space-between;
         gap: 6px;
-        font-size: 11px;
         margin: 3px 0;
+        font-size: 0.75rem;
+        color: var(--muted);
       }
       .ship-stat meter {
-        width: 60%;
+        width: 58%;
         height: 10px;
       }
       .ship-card small {
         display: block;
-        margin-top: 6px;
-        color: #feca57;
+        margin-top: 8px;
+        color: var(--energy);
       }
-      @media (max-width: 600px) {
-        .notification {
-          padding: 8px 14px;
-          font-size: 12px;
+
+      /* ---------- Controles táctiles ---------- */
+      #mobileControls {
+        display: none;
+      }
+      #dpad,
+      #fireBtn,
+      #weaponBtn {
+        position: absolute;
+        z-index: 200;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: rgb(6 12 30 / 0.45);
+      }
+      #dpad {
+        left: max(18px, env(safe-area-inset-left));
+        bottom: 96px;
+        width: 124px;
+        height: 124px;
+        border: 2px solid rgb(95 242 255 / 0.5);
+      }
+      #dpadInner {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: rgb(95 242 255 / 0.75);
+      }
+      #fireBtn {
+        right: max(18px, env(safe-area-inset-right));
+        bottom: 96px;
+        width: 92px;
+        height: 92px;
+        font-weight: 800;
+        border: 2px solid rgb(255 90 104 / 0.8);
+        background: rgb(255 90 104 / 0.28);
+      }
+      #weaponBtn {
+        right: max(24px, env(safe-area-inset-right));
+        bottom: 200px;
+        width: 62px;
+        height: 62px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        line-height: 1.25;
+        text-align: center;
+        border: 2px solid rgb(255 211 92 / 0.7);
+      }
+      @media (max-width: 768px), (pointer: coarse) {
+        #mobileControls {
+          display: block;
+        }
+        #controls {
+          display: none;
+        }
+      }
+      @media (max-width: 900px) {
+        .weapon-slot {
+          width: clamp(58px, 18vw, 92px);
+          height: 50px;
+          padding: 5px 5px 5px 9px;
+        }
+        .weapon-slot span {
+          font-size: 0.66rem;
+          overflow-wrap: anywhere;
+          hyphens: auto;
+        }
+      }
+      @media (max-width: 900px) and (min-height: 501px) {
+        #bossHud {
+          top: 240px;
+          width: min(420px, calc(100vw - 20px));
         }
         #notifications {
-          top: 36%;
-          width: 80vw;
+          top: 58%;
         }
-        #bossHud {
-          top: auto;
-          bottom: 235px;
+      }
+      @media (max-width: 600px) {
+        :root {
+          --edge: 10px;
+        }
+        #hud {
+          width: 196px;
+        }
+        #shipPanel {
+          padding: 8px 10px;
+        }
+        .stat {
+          grid-template-columns: 46px 1fr 32px;
+          gap: 6px;
+          font-size: 0.7rem;
+          margin-top: 4px;
+        }
+        #resources {
+          margin-top: 7px;
+          font-size: 0.82rem;
+        }
+        #mapPanel,
+        #minimap {
+          width: 118px;
+        }
+        #minimap {
+          height: 118px;
+        }
+        #mapPanel {
+          right: 10px;
+        }
+        #sectorInfo {
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 4px;
+        }
+        .notification {
+          padding: 6px 14px;
+          font-size: 0.82rem;
+        }
+        #hitInfo {
+          bottom: 72px;
+          max-width: calc(100vw - 20px);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          font-size: 0.8rem;
         }
       }
       @media (max-height: 500px) {
-        #bossHud {
-          top: 90px;
+        #hud {
+          width: 200px;
+        }
+        #shipPanel {
+          padding: 7px 10px;
+        }
+        #shipLine {
+          margin-bottom: 3px;
+        }
+        .stat {
+          margin-top: 2px;
+          font-size: 0.7rem;
+        }
+        #resources {
+          margin-top: 5px;
+          font-size: 0.8rem;
+        }
+        #mapPanel,
+        #minimap {
+          width: 112px;
+        }
+        #minimap {
+          height: 112px;
+        }
+        #dpad,
+        #fireBtn {
+          bottom: 14px;
+        }
+        #weaponBtn {
+          bottom: 116px;
+          width: 52px;
+          height: 52px;
+          font-size: 0.65rem;
+        }
+        #weaponBar {
+          bottom: 8px;
+        }
+        #hitInfo {
+          bottom: 64px;
         }
         #planetImage {
           display: none;
         }
+        #dialogueText,
         #planetPanel {
-          max-height: 8em;
-          margin: 6px 16px;
+          height: 40vh;
+        }
+        #dialogueHead {
+          padding: 8px 18px 2px;
+        }
+        #dialogueOptions {
+          padding: 6px 18px 8px;
+        }
+        #dialogueSystem {
+          padding: 6px;
         }
         #missionHud {
           display: none;
+        }
+        #notifications {
+          top: 92px;
+        }
+        .notification {
+          padding: 4px 12px;
+          font-size: 0.78rem;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .floating-text,
+        .notification {
+          animation-timing-function: steps(1);
         }
       }
     </style>
@@ -863,95 +1059,117 @@
       <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
         <p>
-          Navega a través de espacios peligrosos. Decide a quién ayudar en tu camino. Enfrenta naves enemigas que ocupan
-          mundos lejanos. Mantente alerta: te atacarán si te acercas demasiado.
+          Elige una nave, libera planetas y sigue el rastro de los mercenarios por tres sistemas. Empiezas junto al sol,
+          en zona segura: cuanto más te alejas, más difícil es.
         </p>
-        <button id="continueBtn" hidden>CONTINUAR</button>
-        <button id="startBtn">PLAY</button>
-      </div>
-      <div id="hud">
-        <div id="shieldHud" class="bar-row">
-          <span>Escudo</span>
-          <div class="bar"><div id="shieldBar"></div></div>
-          <span id="shieldValue"></span>
-        </div>
-        <div id="healthHud" class="bar-row">
-          <span>Casco</span>
-          <div class="bar"><div id="healthBar"></div></div>
-          <span id="healthValue"></span>
-        </div>
-        <div id="energyHud" class="bar-row">
-          <span>Energía</span>
-          <div class="bar"><div id="energyBar"></div></div>
-          <span id="energyValue"></span>
-        </div>
-        <div>
-          <span id="scoreHud">★ <span id="score">0</span></span> <span id="scrapHud">◆ <span id="scrap">0</span></span>
-        </div>
-        <div id="weaponHud">
-          <span id="currentWeapon">1-Blaster</span>
-        </div>
-        <div id="coordinates"><span id="posX">0</span>, <span id="posZ">0</span></div>
-        <div id="zoneHud"></div>
-        <div id="missionHud"></div>
-        <div id="effects"></div>
-        <div id="multiplayerStatus"><span id="playerCount">Modo solo</span></div>
-      </div>
-      <div id="bossHud" class="hidden">
-        <span id="bossName"></span>
-        <div class="bar"><div id="bossBar"></div></div>
-      </div>
-      <div id="minimap">
-        <canvas id="minimapCanvas" width="120" height="120"></canvas>
-        <div id="minimapToggle">⊞</div>
+        <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
+        <button id="startBtn" class="big-btn">PLAY</button>
       </div>
 
-      <div id="controls">
-        <div>WASD/←↑→ | Mover</div>
-        <div>ESPACIO | Disparar</div>
-        <div>1-8 | Cambiar arma</div>
-        <div>E | Aterrizar</div>
-        <div>M | Mapa</div>
-        <div>F | Llamar aliado</div>
-      </div>
-      <div id="mobileControls">
-        <div id="dpad">
-          <div id="dpadOuter"></div>
-          <div id="dpadInner"></div>
-        </div>
-        <div id="fireBtn">FIRE</div>
-        <div id="weaponBtn">W <br />1</div>
-      </div>
-      <div id="notifications"></div>
+      <div id="lowHealth" class="hidden"></div>
+      <div id="hitFlash"></div>
+      <div id="floatingTexts"></div>
       <div id="landingPrompts"></div>
-      <div id="dialogueSystem" class="hidden">
-        <div id="dialogueBox">
-          <div id="dialogueContent">
-            <div id="planetImage"></div>
-            <h3 id="dialogueTitle"></h3>
-            <div id="planetTabs"></div>
-            <p id="dialogueText"></p>
-            <div id="planetPanel" hidden></div>
-            <div id="planetScrap"></div>
-            <div id="dialogueOptions">
-              <button id="takeOffBtn" class="dialogue-btn">Despegar</button>
-            </div>
+
+      <div id="hud">
+        <div id="shipPanel" class="panel">
+          <div id="shipLine"><strong id="shipName"></strong><span id="playerCount"></span></div>
+          <div class="stat">
+            <span>Escudo</span>
+            <div class="bar"><div id="shieldBar"></div></div>
+            <span id="shieldValue"></span>
+          </div>
+          <div class="stat">
+            <span>Casco</span>
+            <div class="bar"><div id="healthBar"></div></div>
+            <span id="healthValue"></span>
+          </div>
+          <div class="stat">
+            <span>Energía</span>
+            <div class="bar"><div id="energyBar"></div></div>
+            <span id="energyValue"></span>
+          </div>
+          <div id="resources">
+            <span title="Puntaje">★ <span id="score">0</span></span>
+            <span title="Chatarra">◆ <span id="scrap">0</span></span>
           </div>
         </div>
+        <div id="missionHud" class="panel hidden"><span id="missionText"></span> <span id="missionCount"></span></div>
+        <div id="effects"></div>
       </div>
+
+      <div id="bossHud" class="panel hidden">
+        <div id="bossLine"><span id="bossName"></span><span id="bossWeak"></span></div>
+        <div class="bar"><div id="bossBar"></div></div>
+        <div id="bossAttack" class="hidden"><span id="attackName"></span>. <span id="attackTip"></span></div>
+      </div>
+
+      <div id="mapPanel">
+        <div id="minimap">
+          <canvas id="minimapCanvas"></canvas>
+          <button id="minimapToggle" title="Mapa (M)" aria-label="Ampliar mapa">⤢</button>
+        </div>
+        <div id="sectorInfo"><span id="systemName"></span><span id="zoneHud"></span></div>
+      </div>
+
+      <div id="notifications"></div>
+      <div id="hitInfo" class="hidden"></div>
+      <div id="weaponBar"></div>
+
+      <div id="controls" class="panel">
+        <dl>
+          <dt>WASD o flechas</dt>
+          <dd>Mover</dd>
+          <dt>Espacio</dt>
+          <dd>Disparar</dd>
+          <dt>1 a 5</dt>
+          <dd>Cambiar arma</dd>
+          <dt>E</dt>
+          <dd>Aterrizar o entrar</dd>
+          <dt>M</dt>
+          <dd>Mapa</dd>
+          <dt>F</dt>
+          <dd>Llamar aliado</dd>
+        </dl>
+        <button id="controlsBtn">Teclas (H)</button>
+      </div>
+
+      <div id="mobileControls">
+        <div id="dpad"><div id="dpadInner"></div></div>
+        <div id="weaponBtn"></div>
+        <div id="fireBtn">FUEGO</div>
+      </div>
+
+      <div id="dialogueSystem" class="hidden">
+        <div id="dialogueBox" class="panel">
+          <div id="planetImage"></div>
+          <div id="dialogueHead">
+            <h2 id="dialogueTitle"></h2>
+            <div id="planetScrap"></div>
+          </div>
+          <div id="planetTabs"></div>
+          <p id="dialogueText"></p>
+          <div id="planetPanel" hidden></div>
+          <div id="dialogueOptions"><button id="takeOffBtn" class="dialogue-btn">Despegar</button></div>
+        </div>
+      </div>
+
       <div id="gameOver" class="screen hidden">
         <h1>Game Over</h1>
+        <p id="deathCause"></p>
         <div id="finalScore"></div>
         <p id="lostScrap"></p>
-        <p>Tu misión terminó. La galaxia recuerda tu coraje.</p>
-        <div>
-          <button id="playAgainBtn">Reaparecer</button>
-          <button id="backToMenuBtn">Menú principal</button>
-        </div>
+        <button id="playAgainBtn" class="big-btn primary">Reaparecer</button>
+        <button id="backToMenuBtn" class="big-btn">Menú principal</button>
+      </div>
+
+      <div id="warp" class="screen hidden">
+        <p>Viajando a</p>
+        <h1 id="warpName"></h1>
       </div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=2"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=2"></script>
+    <script src="./quantumfrontier/assets/world.js?v=3"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=3"></script>
   </body>
 </html>

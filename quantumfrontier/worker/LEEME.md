@@ -27,8 +27,9 @@ Para jugar en una sala aparte: `quantumfrontier.html?room=amigos`.
 
 ## Qué se comparte
 
-- Naves, disparos básicos, planetas, enemigos y jefes. La vida de los enemigos la controla el servidor.
+- Cada sistema solar es un espacio aparte: se ven los jugadores que están en el mismo sistema y la misma sala.
+- Naves, disparos, planetas, enemigos y jefes. La vida de los enemigos la controla el servidor.
 - Cada jugador que dañó a un enemigo recibe su propia chatarra y puntaje. El jefe suma 60% de vida por jugador extra.
 - El progreso (chatarra, mejoras, armas) se guarda en el navegador de cada uno.
-- Los aliados que llama cada jugador los ve solo él.
-- Hasta 12 jugadores por sala. Si se llena, el juego prueba con la siguiente.
+- Aliados, drones, minas, nubes, rayos y teletransportes los ve solo quien los usa, pero el daño cuenta para todos.
+- Hasta 12 jugadores por sala y sistema. Si se llena, el juego prueba con la siguiente.

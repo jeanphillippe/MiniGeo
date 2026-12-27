@@ -1,9 +1,9 @@
 /*
  * Quantum Frontier
- * Índice: CONFIG y WEAPONS (balance) · ShipFactory · PlanetFactory · fondos · NetClient (cooperativo) ·
- * MinimapManager · AudioManager · EventLogger · Enemy · Progress (guardado, naves, mejoras y misiones) ·
- * PlanetMenu (taller, tienda) · SpaceShooter (juego)
- * Planetas, enemigos y jefes están en world.js, que también usa el servidor.
+ * Índice: CONFIG y WEAPONS (balance) · SYSTEM_LOOKS · áreas y estación · ShipFactory · PlanetFactory · fondos ·
+ * NetClient (cooperativo) · MinimapManager · AudioManager · EventLogger · Enemy ·
+ * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
+ * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
  */
 const CONFIG = {
@@ -27,19 +27,19 @@ const CONFIG = {
   bullet: {
     speed: 2,
     life: 80,
-    damage: 10,
     enemySpeed: 1.5
   },
   weapons: {
     laser: {
-      damage: 20,
-      width: 10,
       maxDist: 100
     }
   },
   artifacts: {
     scrap: {
       color: 0xffb142
+    },
+    crate: {
+      color: 0xd9a0ff
     },
     speed: {
       color: 0x00ff00,
@@ -61,17 +61,329 @@ const CONFIG = {
     }
   }
 };
-// cooldown: pasos entre disparos. energy: lo que gasta cada disparo (el Tractor, cada paso)
+// kind: cómo dispara (ver SpaceShooter.fireWeapon). type: tipo de daño, definido en world.js
+// cooldown: pasos entre disparos. energy: gasto por disparo (el rayo tractor, por paso)
+// aoe: radio de explosión. dot: daño continuo que deja cada impacto. price: valor en la estación o la tienda
 const WEAPONS = {
-  1: { name: 'Blaster', cooldown: 9, energy: 2, detail: 'Disparo simple, casi no gasta energía' },
-  2: { name: 'Scatter', cooldown: 16, energy: 6, detail: 'Tres disparos en abanico' },
-  3: { name: 'Shotgun', cooldown: 26, energy: 11, detail: 'Cinco disparos, mejor de cerca' },
-  4: { name: 'Mines', cooldown: 40, energy: 14, detail: 'Explotan al acercarse un enemigo' },
-  5: { name: 'Laser', cooldown: 10, energy: 5, detail: 'Rayo continuo que atraviesa naves' },
-  6: { name: 'EMP', cooldown: 360, energy: 40, detail: 'Paraliza a los enemigos cercanos' },
-  7: { name: 'Homing', cooldown: 32, energy: 12, detail: 'Misil que persigue al enemigo más cercano' },
-  8: { name: 'Tractor', cooldown: 0, energy: 0.5, detail: 'Atrae y daña lo que tienes enfrente' }
+  1: {
+    name: 'Blaster',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 10,
+    cooldown: 9,
+    energy: 2,
+    detail: 'Disparo simple, casi no gasta energía'
+  },
+  2: {
+    name: 'Dispersor',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 10,
+    count: 3,
+    spread: 0.52,
+    cooldown: 16,
+    energy: 6,
+    detail: 'Tres disparos en abanico'
+  },
+  3: {
+    name: 'Escopeta',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 11,
+    count: 5,
+    spread: 0.52,
+    cooldown: 26,
+    energy: 11,
+    detail: 'Cinco disparos, mejor de cerca'
+  },
+  4: {
+    name: 'Minas',
+    kind: 'mine',
+    type: 'energy',
+    damage: 60,
+    aoe: 9,
+    cooldown: 40,
+    energy: 14,
+    detail: 'Explotan al acercarse un enemigo'
+  },
+  5: {
+    name: 'Láser',
+    kind: 'beam',
+    type: 'energy',
+    damage: 20,
+    cooldown: 10,
+    energy: 5,
+    detail: 'Rayo continuo que atraviesa naves'
+  },
+  6: { name: 'Pulso EMP', kind: 'emp', cooldown: 360, energy: 40, detail: 'Paraliza y corta los ataques de los jefes' },
+  7: {
+    name: 'Misil guiado',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 35,
+    speed: 1.8,
+    life: 120,
+    size: 0.45,
+    homing: { turn: 0.12, delay: 16 },
+    cooldown: 32,
+    energy: 12,
+    detail: 'Persigue al enemigo más cercano'
+  },
+  8: {
+    name: 'Rayo tractor',
+    kind: 'tractor',
+    type: 'energy',
+    damage: 2,
+    cooldown: 0,
+    energy: 0.5,
+    detail: 'Atrae y daña lo que tienes enfrente'
+  },
+  9: {
+    name: 'Rociador ácido',
+    kind: 'shots',
+    type: 'corrosive',
+    damage: 2,
+    dot: 14,
+    jitter: 0.3,
+    speed: 1.5,
+    life: 22,
+    size: 0.4,
+    grow: 3,
+    reach: 1,
+    cooldown: 4,
+    energy: 1.6,
+    price: 600,
+    detail: 'Corto alcance; el ácido se acumula'
+  },
+  10: {
+    name: 'Lanzallamas',
+    kind: 'shots',
+    type: 'energy',
+    damage: 4,
+    dot: 8,
+    jitter: 0.35,
+    speed: 1.4,
+    life: 20,
+    size: 0.5,
+    grow: 4,
+    reach: 1.5,
+    pierce: true,
+    cooldown: 3,
+    energy: 1.3,
+    price: 900,
+    detail: 'Quema a todos los que toca'
+  },
+  11: {
+    name: 'Cañón de riel',
+    kind: 'rail',
+    type: 'kinetic',
+    damage: 110,
+    range: 110,
+    cooldown: 62,
+    energy: 24,
+    price: 1200,
+    detail: 'Un tiro instantáneo que atraviesa todo'
+  },
+  12: {
+    name: 'Nova',
+    kind: 'nova',
+    type: 'energy',
+    damage: 45,
+    aoe: 24,
+    cooldown: 85,
+    energy: 24,
+    price: 450,
+    detail: 'Onda que golpea a todos alrededor'
+  },
+  13: {
+    name: 'Rayo en cadena',
+    kind: 'chain',
+    type: 'energy',
+    damage: 24,
+    range: 45,
+    jumps: 4,
+    cooldown: 22,
+    energy: 9,
+    price: 700,
+    detail: 'Salta entre cuatro enemigos'
+  },
+  14: {
+    name: 'Plasma',
+    kind: 'shots',
+    type: 'energy',
+    damage: 42,
+    dot: 20,
+    aoe: 10,
+    speed: 1.2,
+    life: 90,
+    size: 0.9,
+    cooldown: 40,
+    energy: 16,
+    price: 900,
+    detail: 'Proyectil lento que explota y quema'
+  },
+  15: {
+    name: 'Misiles racimo',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 18,
+    count: 5,
+    spread: 1.4,
+    aoe: 6,
+    speed: 1.5,
+    life: 110,
+    size: 0.35,
+    homing: { turn: 0.1, delay: 14 },
+    cooldown: 68,
+    energy: 22,
+    price: 1200,
+    detail: 'Cinco misiles guiados con explosión'
+  },
+  16: {
+    name: 'Bomba adhesiva',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 95,
+    aoe: 12,
+    sticky: 75,
+    speed: 1.4,
+    life: 80,
+    size: 0.6,
+    cooldown: 60,
+    energy: 18,
+    price: 700,
+    detail: 'Se pega al enemigo y explota'
+  },
+  17: {
+    name: 'Esporas',
+    kind: 'shots',
+    type: 'corrosive',
+    damage: 6,
+    dot: 45,
+    count: 3,
+    spread: 1,
+    speed: 0.9,
+    life: 170,
+    size: 0.5,
+    homing: { turn: 0.07, delay: 10 },
+    cooldown: 46,
+    energy: 15,
+    price: 700,
+    detail: 'Buscan al enemigo y lo envenenan'
+  },
+  18: {
+    name: 'Ametralladora',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 6,
+    jitter: 0.08,
+    speed: 2.4,
+    life: 60,
+    size: 0.18,
+    cooldown: 4,
+    energy: 1.4,
+    price: 300,
+    detail: 'Cadencia muy alta, poco daño por bala'
+  },
+  19: {
+    name: 'Nube tóxica',
+    kind: 'cloud',
+    type: 'corrosive',
+    damage: 5,
+    dot: 12,
+    aoe: 15,
+    cooldown: 150,
+    energy: 30,
+    price: 800,
+    detail: 'Deja una nube que envenena por 5 segundos'
+  },
+  20: {
+    name: 'Búmeran',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 22,
+    pierce: true,
+    boomerang: true,
+    speed: 1.7,
+    life: 72,
+    size: 0.7,
+    cooldown: 38,
+    energy: 8,
+    price: 300,
+    detail: 'Atraviesa, vuelve y golpea dos veces'
+  },
+  21: {
+    name: 'Dron de combate',
+    kind: 'drone',
+    type: 'kinetic',
+    cooldown: 420,
+    energy: 45,
+    price: 1100,
+    detail: 'Un dron pelea a tu lado 25 segundos'
+  },
+  22: {
+    name: 'Carga nuclear',
+    kind: 'shots',
+    type: 'energy',
+    damage: 420,
+    dot: 60,
+    aoe: 28,
+    speed: 0.9,
+    life: 75,
+    size: 1.3,
+    cooldown: 480,
+    energy: 70,
+    price: 2500,
+    detail: 'Explosión enorme; tarda en recargar'
+  },
+  23: {
+    name: 'Teletransporte',
+    kind: 'blink',
+    range: 45,
+    cooldown: 170,
+    energy: 22,
+    price: 350,
+    detail: 'Salta hacia adelante al instante'
+  },
+  24: {
+    name: 'Nanobots',
+    kind: 'repair',
+    cooldown: 420,
+    energy: 45,
+    price: 600,
+    detail: 'Repara el 18% del casco, y a tus aliados'
+  },
+  25: {
+    name: 'Camuflaje',
+    kind: 'cloak',
+    cooldown: 900,
+    energy: 45,
+    price: 700,
+    detail: 'Invisible 6 segundos o hasta disparar'
+  }
 };
+const LOADOUT_SIZE = 5;
+const weaponColor = (weapon) => QFWorld.DAMAGE_TYPES[weapon.type]?.color ?? 0xb9a7ff;
+const cssColor = (color) => `#${color.toString(16).padStart(6, '0')}`;
+function weaponTags({ type, aoe, dot, homing }) {
+  const tags = [QFWorld.DAMAGE_TYPES[type]?.name ?? 'Utilidad'];
+  if (aoe) tags.push('Área');
+  if (dot) tags.push('Daño continuo');
+  if (homing) tags.push('Guiada');
+  return tags.join(' · ');
+}
+
+// Aspecto de cada sistema. sky y tint multiplican o mezclan colores del fondo y de las naves enemigas
+const SYSTEM_LOOKS = {
+  helios: { sunRadius: 10, sun: 0xffdf22, light: 0xffaa00, sky: [1, 1, 1], tint: null },
+  nyx: { sunRadius: 7, sun: 0xbfe9ff, light: 0x7fc4ff, sky: [0.7, 1.15, 1.2], tint: 0x3f8f6a },
+  keth: { sunRadius: 15, sun: 0xff6a3c, light: 0xff7a4a, sky: [1.25, 0.8, 0.75], tint: 0xb06a3a }
+};
+// Armas que vende la estación de cada sistema y las que pueden salir de una cápsula
+const STATION_WEAPONS = { helios: [18, 20, 23, 12], nyx: [16, 24, 25], keth: [21, 15] };
+const SHOP_WEAPONS = [2, 3, 4, 5, 6, 7, 8];
+const CRATE_WEAPONS = [12, 13, 15, 16, 17, 18, 20, 21];
+
 const STEP = 1000 / 60;
 // Geometrías compartidas: se crean una vez y no se liberan al quitar cada bala o explosión
 const sharedSpheres = {};
@@ -87,6 +399,104 @@ function hashStringToHue(str) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
   return (((hash % 360) + 360) % 360) / 360;
+}
+
+// Texturas suaves para marcar áreas: blancas, el color lo pone cada material
+const softTextures = {};
+function softTexture(kind) {
+  if (softTextures[kind]) return softTextures[kind];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const stops = {
+    area: [
+      [0, 1],
+      [0.35, 0.72],
+      [0.7, 0.3],
+      [0.9, 0.08],
+      [1, 0]
+    ], // intenso en el centro, se desvanece
+    rim: [
+      [0, 0],
+      [0.78, 0],
+      [0.9, 0.55],
+      [0.97, 0.9],
+      [1, 0]
+    ] // borde del mapa
+  };
+  let gradient;
+  if (kind === 'lane') {
+    // Franja: difusa a los costados y hacia la punta
+    gradient = ctx.createLinearGradient(0, 0, 256, 0);
+    [
+      [0, 0],
+      [0.5, 1],
+      [1, 0]
+    ].forEach(([at, alpha]) => gradient.addColorStop(at, `rgba(255,255,255,${alpha})`));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.globalCompositeOperation = 'destination-in';
+    gradient = ctx.createLinearGradient(0, 0, 0, 256);
+    [
+      [0, 0],
+      [0.4, 0.8],
+      [1, 1]
+    ].forEach(([at, alpha]) => gradient.addColorStop(at, `rgba(255,255,255,${alpha})`));
+  } else {
+    gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    stops[kind].forEach(([at, alpha]) => gradient.addColorStop(at, `rgba(255,255,255,${alpha})`));
+  }
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 256);
+  softTextures[kind] = new THREE.CanvasTexture(canvas);
+  return softTextures[kind];
+}
+const unitPlane = new THREE.PlaneGeometry(2, 2);
+unitPlane.userData.shared = true;
+const unitCylinder = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+unitCylinder.userData.shared = true;
+// Área difusa acostada en el piso. Se dibuja sobre el fondo y debajo de planetas y naves
+function createArea(radius, color, opacity, kind = 'area') {
+  const material = new THREE.MeshBasicMaterial({
+    map: softTexture(kind),
+    color,
+    opacity,
+    transparent: true,
+    depthWrite: false
+  });
+  const mesh = new THREE.Mesh(unitPlane, material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.scale.set(radius, radius, 1);
+  mesh.position.y = -1;
+  mesh.renderOrder = -500;
+  return mesh;
+}
+
+function createStation(color) {
+  const mesh = new THREE.Group();
+  const metal = () => new THREE.MeshLambertMaterial({ color: 0xc8d4e6 });
+  const light = () => new THREE.MeshBasicMaterial({ color });
+  const add = (geometry, material, x = 0, y = 0, z = 0) => {
+    const part = new THREE.Mesh(geometry, material);
+    part.position.set(x, y, z);
+    mesh.add(part);
+    return part;
+  };
+  add(new THREE.CylinderGeometry(1.8, 2.4, 6, 8), metal());
+  add(new THREE.SphereGeometry(1.5, 12, 8), light(), 0, 3.4);
+  const ring = add(new THREE.TorusGeometry(6.4, 0.6, 8, 32), metal());
+  ring.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group();
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 0.7), metal());
+    beam.position.x = 3.8;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), light());
+    lamp.position.x = 6.9;
+    arm.add(beam, lamp);
+    arm.rotation.y = (i * Math.PI) / 2;
+    mesh.add(arm);
+  }
+  return mesh;
 }
 
 class ShipFactory {
@@ -572,6 +982,7 @@ class PlanetFactory {
     },
     {
       color: 0x87ceeb,
+      type: 'ice',
       irregularity: 0,
       dialogue: {
         name: 'Glacialis',
@@ -589,6 +1000,7 @@ class PlanetFactory {
     },
     {
       color: 0x4b0082,
+      type: 'gas',
       irregularity: 0.6,
       dialogue: {
         name: 'Tempest Major',
@@ -619,6 +1031,98 @@ class PlanetFactory {
           visited_tempest:
             'Los registros de navegación muestran que esta civilización usaba la gravedad de los gigantes gaseosos para viajar entre dimensiones.'
         }
+      }
+    },
+    {
+      color: 0x9a6bff,
+      irregularity: 0.35,
+      dialogue: {
+        name: 'Micelia',
+        image: './quantumfrontier/assets/images/planetsplanets2.jpeg',
+        setStoryWaypoint: 'Fungaria',
+        baseText:
+          'En Micelia los hongos crecen hasta la altura de un edificio. Sus habitantes viven entre las raíces, junto a lagos tibios, y usan las esporas secas como combustible. Hace dos años aparecieron naves automáticas que atacan todo lo que despega. Un piloto local siguió su rumbo hasta Fungaria, el mundo seco de al lado, y no volvió.'
+      }
+    },
+    {
+      color: 0xffa24d,
+      irregularity: 0.25,
+      dialogue: {
+        name: 'Fungaria',
+        image: './quantumfrontier/assets/images/planetsplanets22.jpeg',
+        setStoryWaypoint: 'Nidaria',
+        baseText:
+          'Fungaria tiene la misma vida que Micelia, pero sin agua. En las llanuras de ocre hay plataformas de aterrizaje nuevas y contenedores vacíos con sellos de Helion IV: alguien trajo mercenarios desde Helios. Los registros de carga nombran un solo destino, Nidaria, y un producto que no figura en ningún catálogo.',
+        flagTexts: {
+          visited_helion: 'Reconoces los sellos: son los mismos que viste en la fortaleza de Helion IV.'
+        }
+      }
+    },
+    {
+      color: 0x8fae5c,
+      irregularity: 0.45,
+      dialogue: {
+        name: 'Nidaria',
+        image: './quantumfrontier/assets/images/planetsplanets3%202.jpeg',
+        setStoryWaypoint: 'Abisal',
+        baseText:
+          'Bajo los hongos de Nidaria los recolectores guardan huevos luminosos en canastos. Cada uno emite tanta energía como un reactor pequeño. Los mercenarios se llevaban cientos por mes. Los recolectores marcaron las naves de carga con pintura y saben adónde iban: a las plataformas submarinas de Abisal.'
+      }
+    },
+    {
+      color: 0x3a63ff,
+      irregularity: 0.15,
+      type: 'gas',
+      dialogue: {
+        name: 'Abisal',
+        image: './quantumfrontier/assets/images/planets7.jpeg',
+        baseText:
+          'Las plataformas de Abisal están a dos kilómetros de profundidad, iluminadas de rojo. Aquí convertían los huevos de Nidaria en núcleos para naves de guerra. La última orden de compra viene de otro sistema: Keth. Está firmada por el almirante Draxis. Para seguir la pista hay que viajar desde la estación.'
+      }
+    },
+    {
+      color: 0x9fb0a8,
+      style: 'sharp',
+      irregularity: 0.5,
+      dialogue: {
+        name: 'Keth Menor',
+        image: './quantumfrontier/assets/images/planetsplanets3.jpeg',
+        setStoryWaypoint: 'Obelia',
+        baseText:
+          'Keth Menor es una base tallada en la roca, rodeada de asteroides. Los mecánicos trabajan para quien pague y hoy reparan naves de Draxis. Uno de ellos habla a cambio de repuestos: el almirante no fabrica los núcleos, los copia. El diseño original está en Obelia, y es mucho más viejo que cualquier flota.'
+      }
+    },
+    {
+      color: 0xc9c2b0,
+      irregularity: 0.2,
+      dialogue: {
+        name: 'Obelia',
+        image: './quantumfrontier/assets/images/planetsplanetsplanets2.jpeg',
+        setStoryWaypoint: 'Ankhara',
+        baseText:
+          'En Obelia hay pirámides que flotan sobre los cráteres. Sus cuidadores llevan generaciones encendiendo faros y anotando qué naves pasan. Según sus libros, Draxis vino tres veces: la primera midió las pirámides, la segunda se llevó una, y la tercera pidió el mapa de Ankhara.'
+      }
+    },
+    {
+      color: 0x7fae8c,
+      style: 'sharp',
+      irregularity: 0.15,
+      dialogue: {
+        name: 'Ankhara',
+        image: './quantumfrontier/assets/images/planetsplanetsplanetsplanets2.jpeg',
+        setStoryWaypoint: 'Draxis',
+        baseText:
+          'La pirámide que falta en Obelia está en Ankhara, abierta y conectada a cables. Los técnicos la usan como molde: de ahí salen los núcleos de toda la flota. Los planos indican que el molde se apaga desde la nave insignia, estacionada en Draxis.'
+      }
+    },
+    {
+      color: 0x3fae6a,
+      irregularity: 0.35,
+      dialogue: {
+        name: 'Draxis',
+        image: './quantumfrontier/assets/images/planets6.jpeg',
+        baseText:
+          'Sin su almirante, la guarnición de Draxis se rinde en pocas horas. El molde de Ankhara queda apagado y las naves automáticas de Micelia dejan de despegar. En el puente encuentras una lista de compradores con sistemas que no figuran en tu mapa. La guerra terminó aquí, pero el negocio sigue.'
       }
     }
   ];
@@ -785,22 +1289,23 @@ class PlanetFactory {
 
     return geometry;
   }
-  static create(index, body, config = this.configs.find((c) => c.dialogue.name === body.config.name)) {
+  static create(body, config = this.configs.find((c) => c.dialogue.name === body.config.name)) {
     const radius = body ? body.config.radius : config.radius;
-    const { irregularity = 0.3, style = 'medium' } = config;
+    const { irregularity = 0.3, style = 'medium', type = 'rocky' } = config;
     const geometry =
       irregularity === 0
         ? new THREE.SphereGeometry(radius, 32, 24)
         : this.createIrregularPlanet(radius, irregularity, style);
     let material;
     if (body) {
-      const types = ['rocky', 'rocky', 'ice', 'rocky', 'rocky', 'gas'];
-      const map = this.createPlanetTexture(config.color, radius, types[index]);
-      material = new THREE.MeshLambertMaterial({ color: config.color, map });
+      const map = this.createPlanetTexture(config.color, radius, type);
+      material = new THREE.MeshLambertMaterial({ color: config.color, map, transparent: true });
     } else {
-      material = new THREE.MeshBasicMaterial({ color: config.color }); // el sol no recibe luz: siempre a pleno color
+      material = new THREE.MeshBasicMaterial({ color: config.color, transparent: true }); // siempre a pleno color
     }
     const mesh = new THREE.Mesh(geometry, material);
+    // Transparente solo para que se dibuje después de las áreas del piso y no se le vean encima
+    mesh.renderOrder = -400;
     mesh.rotation.y = Math.random() * Math.PI * 2;
     return {
       mesh,
@@ -986,13 +1491,13 @@ class DeepSpaceGenerator {
     this.mesh.renderOrder = -1000;
     this.texture = texture;
   }
-  update(playerX, playerZ) {
+  update(playerX, playerZ, sky, mapRadius) {
     this.mesh.position.set(playerX, -795, playerZ - 800);
     this.drift += 0.000001;
     this.texture.offset.set(this.drift + playerX * 0.0002, this.drift - playerZ * 0.0002);
     // Hacia el borde del mapa el fondo vira al rojo
-    const danger = Math.min(1, Math.hypot(playerX, playerZ) / QFWorld.MAP_RADIUS);
-    this.mesh.material.color.setRGB(1, 1 - danger * 0.45, 1 - danger * 0.5);
+    const danger = Math.min(1, Math.hypot(playerX, playerZ) / mapRadius);
+    this.mesh.material.color.setRGB(sky[0], sky[1] * (1 - danger * 0.45), sky[2] * (1 - danger * 0.5));
   }
 }
 class NebulaGenerator {
@@ -1155,10 +1660,10 @@ class BackgroundManager {
     this.nebulaGenerator = new NebulaGenerator();
     this.scene.add(this.nebulaGenerator.group);
   }
-  update(playerX, playerZ) {
+  update(playerX, playerZ, sky, mapRadius) {
     this.stars.rotation.y += CONFIG.space.rotSpeed;
     this.stars.position.set(playerX * 0.5, 0, playerZ * 0.5);
-    this.deepSpaceGenerator.update(playerX, playerZ);
+    this.deepSpaceGenerator.update(playerX, playerZ, sky, mapRadius);
     this.nebulaGenerator.update(playerX, playerZ);
   }
 }
@@ -1201,9 +1706,10 @@ class NetClient {
     clearTimeout(this.retryTimer);
     this.idle = false;
     const room = this.roomTry > 1 ? `${this.room}-${this.roomTry}` : this.room;
+    const { system } = this.game.progress;
     let ws;
     try {
-      ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}`);
+      ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}&system=${system}`);
     } catch (err) {
       console.warn('Dirección de multijugador inválida:', err);
       return;
@@ -1302,7 +1808,7 @@ class NetClient {
       z: +position.z.toFixed(1),
       r: +rotation.y.toFixed(2),
       h: Math.ceil((this.game.player.health / this.game.stats.health) * 1000), // milésimas de la vida máxima
-      l: this.game.landingState === 'none' ? 0 : 1
+      l: this.game.isTargetable() ? 0 : 1
     };
   }
 
@@ -1341,6 +1847,7 @@ class NetClient {
   }
   disconnect() {
     clearTimeout(this.retryTimer);
+    this.roomTry = 1;
     if (!this.ws) return;
     this.ws.onclose = null;
     this.ws.close();
@@ -1360,8 +1867,12 @@ class NetClient {
     this.disabled = new Set();
   }
 
-  hit(id, damage) {
-    this.hits.set(id, (this.hits.get(id) || 0) + damage);
+  hit(id, damage, type, dot) {
+    const key = `${id}/${type}`;
+    const entry = this.hits.get(key) || { id, type, damage: 0, dot: 0 };
+    entry.damage += damage;
+    entry.dot += dot;
+    this.hits.set(key, entry);
   }
 
   pull(id, amount) {
@@ -1372,7 +1883,14 @@ class NetClient {
     if (!this.connected) return;
     const actions = {};
     if (this.pendingShot) actions.f = this.pendingShot;
-    if (this.hits.size) actions.k = [...this.hits].map(([id, damage]) => [id, Math.round(damage)]);
+    if (this.hits.size) {
+      actions.k = [...this.hits.values()].map(({ id, damage, type, dot }) => [
+        id,
+        Math.round(damage),
+        QFWorld.TYPE_LIST.indexOf(type),
+        Math.round(dot)
+      ]);
+    }
     if (this.pulls.size) actions.p = [...this.pulls].map(([id, amount]) => [id, +amount.toFixed(1)]);
     if (this.disabled.size) actions.m = [...this.disabled];
     const state = JSON.stringify({ t: 's', ...this.getState(), ...actions });
@@ -1412,9 +1930,9 @@ class MinimapManager {
     const z = (((event.clientY - rect.top) / rect.height - 0.5) * view.size) / view.scale + view.z;
     let planet = null;
     let nearest = Infinity;
-    game.planets.forEach((candidate) => {
+    [...game.planets, game.station].forEach((candidate) => {
       const distance = Math.hypot(x - candidate.center.x, z - candidate.center.z);
-      if (!candidate.body || distance > candidate.config.radius + 25 || distance > nearest) return;
+      if (distance > candidate.config.radius + 25 || distance > nearest) return;
       nearest = distance;
       planet = candidate;
     });
@@ -1425,130 +1943,163 @@ class MinimapManager {
   }
   toggleExpanded() {
     this.expanded = !this.expanded;
-    const minimap = document.getElementById('minimap');
-    const toggle = document.getElementById('minimapToggle');
-    if (this.expanded) {
-      minimap.classList.add('expanded');
-      toggle.textContent = '⊟';
-      this.canvas.width = this.canvas.height = 300;
-    } else {
-      minimap.classList.remove('expanded');
-      toggle.textContent = '⊞';
-      this.canvas.width = this.canvas.height = 120;
-    }
+    document.getElementById('minimap').classList.toggle('expanded', this.expanded);
+    document.getElementById('minimapToggle').textContent = this.expanded ? '×' : '⤢';
+    this.expandedSize = document.getElementById('minimap').clientWidth;
   }
   update(playerPos, playerAngle, planets, enemies, otherPlayers, conquered) {
-    const { ctx, expanded } = this;
+    const { ctx, canvas, expanded } = this;
     const view = this.getView(playerPos);
     const { size, scale } = view;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== size * ratio) canvas.width = canvas.height = size * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const toMap = (x, z) => [(x - view.x) * scale + size / 2, (z - view.z) * scale + size / 2];
     const circle = (x, z, radius) => {
-      const [mapX, mapY] = toMap(x, z);
       ctx.beginPath();
-      ctx.arc(mapX, mapY, radius, 0, Math.PI * 2);
+      ctx.arc(...toMap(x, z), radius, 0, Math.PI * 2);
+    };
+    // Área difusa: intensa en el centro y transparente en el borde, igual que en el espacio
+    const area = (x, z, radius, rgb, alpha) => {
+      const [mapX, mapY] = toMap(x, z);
+      const r = radius * scale;
+      if (mapX + r < 0 || mapY + r < 0 || mapX - r > size || mapY - r > size) return;
+      const gradient = ctx.createRadialGradient(mapX, mapY, 0, mapX, mapY, r);
+      gradient.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+      gradient.addColorStop(0.55, `rgba(${rgb}, ${alpha * 0.55})`);
+      gradient.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(mapX - r, mapY - r, r * 2, r * 2);
     };
 
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = 'rgba(0, 0, 20, 0.9)';
+    ctx.fillStyle = 'rgba(4, 8, 24, 0.92)';
     ctx.fillRect(0, 0, size, size);
 
-    // Zona segura y límite del mapa
-    ctx.lineWidth = 1;
-    ctx.fillStyle = 'rgba(0, 255, 136, 0.12)';
-    circle(0, 0, QFWorld.SAFE_RADIUS * scale);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 71, 87, 0.7)';
-    circle(0, 0, QFWorld.MAP_RADIUS * scale);
-    ctx.stroke();
+    // Fuera del sistema: rojo que crece hacia afuera
+    const [sunX, sunY] = toMap(0, 0);
+    const edge = game.world.mapRadius * scale;
+    const rim = ctx.createRadialGradient(sunX, sunY, edge * 0.86, sunX, sunY, edge * 1.08);
+    rim.addColorStop(0, 'rgba(255, 60, 70, 0)');
+    rim.addColorStop(1, 'rgba(255, 60, 70, 0.22)');
+    ctx.fillStyle = rim;
+    ctx.fillRect(0, 0, size, size);
 
+    area(0, 0, QFWorld.SAFE_RADIUS * 1.15, '0, 255, 150', 0.75);
+    game.threatAreas.forEach(({ planet, radius, hostile }) => {
+      if (hostile) area(planet.center.x, planet.center.z, radius, '255, 70, 70', 0.6);
+      else area(planet.center.x, planet.center.z, radius * 0.7, '80, 200, 255', 0.45);
+    });
+    game.zones.forEach((zone) => area(zone.x, zone.z, zone.radius * 1.4, '255, 170, 60', 0.9));
+
+    const labels = [];
     planets.forEach((planet) => {
       const { center, body, config } = planet;
       if (expanded && body) {
-        ctx.strokeStyle = 'rgba(150, 150, 150, 0.35)';
-        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(150, 170, 200, 0.18)';
         circle(0, 0, body.config.distance * scale);
         ctx.stroke();
-        ctx.setLineDash([]);
       }
-      const radius = Math.max(3, config.radius * scale * (expanded ? 1 : 0.3));
-      ctx.fillStyle = `#${config.color.toString(16).padStart(6, '0')}`;
+      const radius = Math.max(3.5, config.radius * scale * (expanded ? 1 : 0.4));
+      ctx.fillStyle = cssColor(config.color);
       circle(center.x, center.z, radius);
       ctx.fill();
-      if (body && conquered.includes(body.config.name)) {
-        ctx.strokeStyle = '#00ff88';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.lineWidth = 1;
-      }
       if (expanded && body) {
         const [x, y] = toMap(center.x, center.z);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '10px monospace';
+        const free = conquered.includes(body.config.name);
+        ctx.fillStyle = free ? '#7dffc0' : '#ffffff';
+        ctx.font = '600 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${body.config.name} (${body.index + 1})`, Math.max(50, Math.min(size - 50, x)), y - radius - 5);
+        const label = `${free ? '✓ ' : ''}${body.config.name} · ${body.level}`;
+        // Arriba del planeta, o abajo si pisaría otro nombre
+        const half = ctx.measureText(label).width / 2 + 3;
+        const labelX = Math.max(half, Math.min(size - half, x));
+        const overlaps = (labelY) =>
+          labels.some((other) => Math.abs(other.y - labelY) < 13 && Math.abs(other.x - labelX) < other.half + half);
+        const labelY = overlaps(y - radius - 5) ? y + radius + 14 : y - radius - 5;
+        labels.push({ x: labelX, y: labelY, half });
+        ctx.fillText(label, labelX, labelY);
       }
     });
+
+    // Estación: rombo
+    const [stationX, stationY] = toMap(game.station.center.x, game.station.center.z);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(stationX, stationY - 5);
+    ctx.lineTo(stationX + 5, stationY);
+    ctx.lineTo(stationX, stationY + 5);
+    ctx.lineTo(stationX - 5, stationY);
+    ctx.fill();
+    if (expanded) {
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Estación', stationX + 9, stationY - 4);
+    }
 
     enemies.forEach((enemy) => {
       if (enemy.health <= 0) return;
       const { x, z } = enemy.mesh.position;
-      ctx.fillStyle = enemy.data.boss ? '#ff00ff' : enemy.attacking ? '#ff4757' : '#ff9f43';
-      circle(x, z, enemy.data.boss ? 4 : expanded ? 1 : 2);
+      ctx.fillStyle = enemy.data.boss ? '#ff4fe0' : enemy.attacking ? '#ff5a68' : '#ffae5c';
+      circle(x, z, enemy.data.boss ? 4.5 : expanded ? 1.2 : 2);
       ctx.fill();
     });
 
+    ctx.lineWidth = 1;
     otherPlayers.forEach((player) => {
       ctx.fillStyle = `hsl(${hashStringToHue(player.id) * 360}, 70%, 60%)`;
       ctx.strokeStyle = '#ffffff';
       circle(player.position.x, player.position.z, 3);
       ctx.fill();
       ctx.stroke();
-      const [x, y] = toMap(player.position.x, player.position.z);
-      ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
-      ctx.fillRect(x - 6, y - 8, 12, 2);
-      ctx.fillStyle = 'rgba(0, 255, 0, 0.8)';
-      ctx.fillRect(x - 6, y - 8, 12 * (player.health / 1000), 2);
     });
 
     const [playerX, playerY] = toMap(playerPos.x, playerPos.z);
     if (this.waypoint) {
-      ctx.fillStyle = '#feca57';
+      ctx.fillStyle = '#ffd35c';
       ctx.strokeStyle = '#ffffff';
       circle(this.waypoint.x, this.waypoint.z, 3);
       ctx.fill();
       ctx.stroke();
       const dx = this.waypoint.x - playerPos.x;
       const dz = this.waypoint.z - playerPos.z;
-      if (!expanded && Math.hypot(dx, dz) > 5) {
+      if (!expanded && Math.hypot(dx, dz) * scale > size * 0.45) {
         // Flecha en el borde, apuntando al destino
         const angle = Math.atan2(dx, dz);
-        const x = playerX + Math.sin(angle) * size * 0.4;
-        const y = playerY + Math.cos(angle) * size * 0.4;
-        ctx.fillStyle = '#feca57';
+        const x = playerX + Math.sin(angle) * size * 0.43;
+        const y = playerY + Math.cos(angle) * size * 0.43;
+        ctx.fillStyle = '#ffd35c';
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - 8 * Math.sin(angle + 0.5), y - 8 * Math.cos(angle + 0.5));
-        ctx.lineTo(x - 8 * Math.sin(angle - 0.5), y - 8 * Math.cos(angle - 0.5));
+        ctx.lineTo(x - 9 * Math.sin(angle + 0.5), y - 9 * Math.cos(angle + 0.5));
+        ctx.lineTo(x - 9 * Math.sin(angle - 0.5), y - 9 * Math.cos(angle - 0.5));
         ctx.fill();
       }
     }
 
-    ctx.fillStyle = ctx.strokeStyle = '#00f2fe';
-    circle(playerPos.x, playerPos.z, expanded ? 3 : 4);
-    ctx.fill();
-    ctx.lineWidth = 2;
+    // La nave: triángulo que apunta hacia donde mira
+    const tip = (turn, length) => [
+      playerX + Math.sin(playerAngle + turn) * length,
+      playerY + Math.cos(playerAngle + turn) * length
+    ];
+    ctx.fillStyle = '#5ff2ff';
     ctx.beginPath();
-    ctx.moveTo(playerX, playerY);
-    ctx.lineTo(playerX + Math.sin(playerAngle) * 8, playerY + Math.cos(playerAngle) * 8);
-    ctx.stroke();
+    ctx.moveTo(...tip(0, 7));
+    ctx.lineTo(...tip(2.5, 6));
+    ctx.lineTo(...tip(-2.5, 6));
+    ctx.fill();
   }
   clearWaypoint() {
     this.waypoint = null;
   }
 
   getView(playerPos) {
-    if (this.expanded) return { size: 300, scale: 140 / QFWorld.MAP_RADIUS, x: 0, z: 0 };
-    return { size: 120, scale: 0.3, x: playerPos.x, z: playerPos.z };
+    if (this.expanded) {
+      const size = this.expandedSize;
+      return { size, scale: (size * 0.47) / game.world.mapRadius, x: 0, z: 0 };
+    }
+    return { size: 150, scale: 0.42, x: playerPos.x, z: playerPos.z };
   }
 }
 class AudioManager {
@@ -1955,165 +2506,19 @@ class EventLogger {
   }
 
   createEventPanel() {
-    // Create the events panel HTML
-    const eventsPanel = document.createElement('div');
-    eventsPanel.id = 'eventsPanel';
-    eventsPanel.innerHTML = `
-                  <div id="eventsHeader">
-                      <span>EVENTOS</span>
-                      <button id="eventsToggle">×</button>
-                  </div>
-                  <div id="eventsContent"></div>
-              `;
-
-    // Add CSS styles
-    const style = document.createElement('style');
-    style.textContent = `
-                  #eventsPanel {
-                      position: fixed;
-                      top: 20px;
-                      right: 20px;
-                      visibility: hidden;
-                      max-width: calc(100vw - 40px);
-                      max-height: calc(100vh - 40px);
-                      opacity: 0;
-                      width: 300px;
-                      height: 400px;
-                      background: rgba(0, 0, 0, 0.9);
-                      border: 2px solid rgba(0, 242, 254, 0.6);
-                      border-radius: 10px;
-                      z-index: 1000;
-                      transition: opacity 0.3s, visibility 0.3s;
-                      font-family: 'Courier New', monospace;
-                      overflow: hidden;
-                      backdrop-filter: blur(5px);
-                  }
-
-                  #eventsPanel.visible {
-                      visibility: visible;
-                      opacity: 1;
-                  }
-
-                  #eventsHeader {
-                      background: rgba(0, 242, 254, 0.2);
-                      padding: 10px;
-                      display: flex;
-                      justify-content: space-between;
-                      align-items: center;
-                      color: #00f2fe;
-                      font-weight: bold;
-                      font-size: 14px;
-                  }
-
-                  #eventsToggle {
-                      background: none;
-                      border: none;
-                      color: #00f2fe;
-                      font-size: 18px;
-                      cursor: pointer;
-                      width: 20px;
-                      height: 20px;
-                      display: flex;
-                      align-items: center;
-                      justify-content: center;
-                  }
-
-                  #eventsContent {
-                      height: calc(100% - 44px);
-                      overflow-y: auto;
-                      padding: 10px;
-                      scrollbar-width: thin;
-                      scrollbar-color: rgba(0, 242, 254, 0.6) transparent;
-                  }
-
-                  #eventsContent::-webkit-scrollbar {
-                      width: 6px;
-                  }
-
-                  #eventsContent::-webkit-scrollbar-track {
-                      background: transparent;
-                  }
-
-                  #eventsContent::-webkit-scrollbar-thumb {
-                      background: rgba(0, 242, 254, 0.6);
-                      border-radius: 3px;
-                  }
-
-                  .event-entry {
-                      margin-bottom: 8px;
-                      padding: 6px 8px;
-                      border-left: 3px solid #00f2fe;
-                      background: rgba(0, 242, 254, 0.1);
-                      border-radius: 4px;
-                      font-size: 12px;
-                      line-height: 1.4;
-                      color: #e0e0e0;
-                      animation: eventFadeIn 0.3s ease-in;
-                  }
-
-                  .event-timestamp {
-                      color: #888;
-                      font-size: 10px;
-                      display: block;
-                      margin-bottom: 2px;
-                  }
-
-                  .event-content {
-                      color: #fff;
-                  }
-
-                  .event-enemy-defeated {
-                      border-left-color: #feca57;
-                      background: rgba(254, 202, 87, 0.1);
-                  }
-
-                  .event-system {
-                      border-left-color: #a55eea;
-                      background: rgba(165, 94, 234, 0.1);
-                  }
-
-                  @keyframes eventFadeIn {
-                      from { opacity: 0; transform: translateX(10px); }
-                      to { opacity: 1; transform: translateX(0); }
-                  }
-
-                  /* Toggle button when panel is closed */
-                  #eventsOpenBtn {
-                      position: fixed;
-                      top: 152px;
-                      right: 20px;
-                      background: rgba(0, 242, 254, 0.2);
-                      border: 2px solid rgba(0, 242, 254, 0.6);
-                      color: #00f2fe;
-                      padding: 8px 12px;
-                      border-radius: 5px;
-                      cursor: pointer;
-                      font-family: 'Courier New', monospace;
-                      font-size: 12px;
-                      z-index: 999;
-                      transition: all 0.3s ease;
-                  }
-
-                  #eventsOpenBtn:hover {
-                      background: rgba(0, 242, 254, 0.4);
-                      transform: scale(1.05);
-                  }
-
-                  #eventsOpenBtn.hidden {
-                      display: none;
-                  }
-              `;
-
-    document.head.appendChild(style);
-    document.body.appendChild(eventsPanel);
-
-    // Create open button
+    const panel = document.createElement('div');
+    panel.id = 'eventsPanel';
+    panel.className = 'panel';
+    panel.innerHTML = `
+      <div id="eventsHeader"><span>Eventos</span><button id="eventsToggle" aria-label="Cerrar">×</button></div>
+      <div id="eventsContent"></div>
+    `;
     const openBtn = document.createElement('button');
     openBtn.id = 'eventsOpenBtn';
-    openBtn.textContent = 'EVENTOS';
-    document.body.appendChild(openBtn);
-
-    // Setup event listeners
+    openBtn.className = 'panel';
+    openBtn.textContent = 'Eventos';
+    document.getElementById('mapPanel').append(openBtn);
+    document.getElementById('gameContainer').append(panel);
     this.setupEventListeners();
   }
 
@@ -2198,11 +2603,11 @@ const SHIPS = {
 // Mejoras del taller: cada nivel suma step a la base
 const UPGRADES = {
   damage: { name: 'Daño', step: 0.15, detail: '+15% de daño' },
-  rate: { name: 'Cadencia', step: 0.08, detail: '8% menos entre disparos' },
+  rate: { name: 'Cadencia', step: 0.1, detail: '+10% de cadencia' },
   shield: { name: 'Escudo', step: 0.2, detail: '+20% de escudo' },
   engine: { name: 'Motor', step: 0.06, detail: '+6% de velocidad' }
 };
-const UPGRADE_COSTS = [40, 80, 150, 260, 420];
+const UPGRADE_COSTS = [40, 80, 150, 260, 420, 700, 1100, 1700];
 const WEAPON_PRICE = 350;
 
 // Qué ofrece cada planeta al aterrizar. Misiones: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)
@@ -2285,6 +2690,88 @@ const PLANET_SERVICES = {
         reward: 400
       }
     ]
+  },
+  Micelia: {
+    shop: true,
+    missions: [
+      { id: 'micelia-1', text: 'Derriba 20 naves enemigas.', type: 'kill', count: 20, reward: 500 },
+      {
+        id: 'micelia-2',
+        text: 'Busca al piloto perdido: aterriza en Fungaria.',
+        type: 'visit',
+        target: 'Fungaria',
+        reward: 550
+      }
+    ]
+  },
+  Fungaria: {
+    workshop: true,
+    missions: [
+      {
+        id: 'fungaria-1',
+        text: 'Vence a la Madre del Nido, en Nidaria.',
+        type: 'boss',
+        target: 'Nidaria',
+        reward: 800
+      },
+      { id: 'fungaria-2', text: 'Derriba 22 naves enemigas.', type: 'kill', count: 22, reward: 600 }
+    ]
+  },
+  Nidaria: {
+    workshop: true,
+    missions: [
+      { id: 'nidaria-1', text: 'Sigue la carga: aterriza en Abisal.', type: 'visit', target: 'Abisal', reward: 700 },
+      { id: 'nidaria-2', text: 'Derriba 25 naves enemigas.', type: 'kill', count: 25, reward: 750 }
+    ]
+  },
+  Abisal: {
+    workshop: true,
+    shop: true,
+    missions: [
+      {
+        id: 'abisal-1',
+        text: 'Sigue la pista hasta Keth: aterriza en Keth Menor.',
+        type: 'visit',
+        target: 'Keth Menor',
+        reward: 900
+      },
+      { id: 'abisal-2', text: 'Derriba 28 naves enemigas.', type: 'kill', count: 28, reward: 900 }
+    ]
+  },
+  'Keth Menor': {
+    shop: true,
+    missions: [
+      { id: 'keth-1', text: 'Derriba 25 naves enemigas.', type: 'kill', count: 25, reward: 1000 },
+      {
+        id: 'keth-2',
+        text: 'Encuentra el diseño original: aterriza en Obelia.',
+        type: 'visit',
+        target: 'Obelia',
+        reward: 1000
+      }
+    ]
+  },
+  Obelia: {
+    workshop: true,
+    missions: [
+      { id: 'obelia-1', text: 'Vence al Arquitecto, en Ankhara.', type: 'boss', target: 'Ankhara', reward: 1400 },
+      { id: 'obelia-2', text: 'Derriba 28 naves enemigas.', type: 'kill', count: 28, reward: 1200 }
+    ]
+  },
+  Ankhara: {
+    workshop: true,
+    missions: [
+      { id: 'ankhara-1', text: 'Vence al almirante, en Draxis.', type: 'boss', target: 'Draxis', reward: 2000 },
+      { id: 'ankhara-2', text: 'Derriba 30 naves enemigas.', type: 'kill', count: 30, reward: 1400 }
+    ]
+  },
+  Draxis: {
+    workshop: true,
+    shop: true,
+    missions: [
+      { id: 'draxis-1', text: 'Derriba 40 naves enemigas.', type: 'kill', count: 40, reward: 2200 },
+      { id: 'draxis-2', text: 'Lleva la noticia a Micelia, en Nyx.', type: 'visit', target: 'Micelia', reward: 1800 }
+    ]
   }
 };
 
@@ -2293,9 +2780,11 @@ class Progress {
   static KEY = 'quantumfrontier-v1';
   constructor(ship = 'player') {
     this.ship = ship;
+    this.system = 'helios';
     this.score = 0;
     this.scrap = 0;
-    this.weapons = [1, SHIPS[ship].weapon].sort();
+    this.weapons = [1, SHIPS[ship].weapon].sort((a, b) => a - b);
+    this.loadout = [...this.weapons]; // armas equipadas, en el orden de las teclas 1 a 5
     this.upgrades = { damage: 0, rate: 0, shield: 0, engine: 0 };
     this.visited = []; // planetas visitados, para los textos de la historia
     this.conquered = []; // planetas con el jefe vencido: se puede aterrizar aunque vuelva la guardia
@@ -2311,12 +2800,16 @@ class Progress {
     if (!data || !Object.hasOwn(SHIPS, data.ship)) return null;
     const progress = new Progress(data.ship);
     const number = (value, max) => (Number.isFinite(value) ? Math.max(0, Math.min(max, Math.floor(value))) : 0);
-    const names = (list) => (Array.isArray(list) ? list.filter((name) => typeof name === 'string') : []);
+    const list = (value) => (Array.isArray(value) ? value : []);
+    const names = (value) => list(value).filter((name) => typeof name === 'string');
+    if (Object.hasOwn(QFWorld.SYSTEMS, data.system)) progress.system = data.system;
     progress.score = number(data.score, 1e9);
     progress.scrap = number(data.scrap, 1e9);
-    if (Array.isArray(data.weapons)) {
-      progress.weapons = [...new Set([...progress.weapons, ...data.weapons.filter((id) => WEAPONS[id])])].sort();
-    }
+    const owned = new Set([...progress.weapons, ...list(data.weapons).filter((id) => Object.hasOwn(WEAPONS, id))]);
+    progress.weapons = [...owned].map(Number).sort((a, b) => a - b);
+    // Las partidas anteriores no tenían equipo: se arma con las primeras armas
+    const equipped = [...new Set(list(data.loadout))].filter((id) => progress.weapons.includes(id));
+    progress.loadout = (equipped.length ? equipped : progress.weapons).slice(0, LOADOUT_SIZE);
     Object.keys(UPGRADES).forEach((key) => {
       progress.upgrades[key] = number(data.upgrades?.[key], UPGRADE_COSTS.length);
     });
@@ -2347,7 +2840,7 @@ class Progress {
       energy: ship.energy,
       speed: ship.speed * (1 + engine * UPGRADES.engine.step),
       damage: 1 + damage * UPGRADES.damage.step,
-      cooldown: 1 - rate * UPGRADES.rate.step
+      cooldown: 1 / (1 + rate * UPGRADES.rate.step)
     };
   }
 }
@@ -2367,17 +2860,8 @@ class PlanetMenu {
     const tabs = [['story', 'Historia']];
     if (this.services.workshop) tabs.push(['workshop', 'Taller']);
     if (this.services.shop) tabs.push(['shop', 'Tienda']);
-    tabs.push(['missions', 'Misiones']);
-    this.tabs.replaceChildren(
-      ...tabs.map(([id, label]) => {
-        const button = document.createElement('button');
-        button.textContent = label;
-        button.dataset.tab = id;
-        button.addEventListener('click', () => this.show(id));
-        return button;
-      })
-    );
-    this.show('story');
+    tabs.push(['missions', 'Misiones'], ['loadout', 'Equipo']);
+    this.setTabs(tabs);
   }
   show(tab) {
     this.tab = tab;
@@ -2387,10 +2871,17 @@ class PlanetMenu {
     this.render();
   }
   render() {
-    this.scrap.textContent = `Chatarra: ${this.game.progress.scrap}`;
-    if (this.tab === 'workshop') this.panel.replaceChildren(...this.workshopRows());
-    if (this.tab === 'shop') this.panel.replaceChildren(...this.shopRows());
-    if (this.tab === 'missions') this.panel.replaceChildren(...this.missionRows());
+    const { progress } = this.game;
+    this.scrap.textContent = `◆ ${progress.scrap} de chatarra`;
+    const rows = {
+      workshop: () => this.workshopRows(),
+      shop: () => [this.repairRow(), ...this.weaponRows(SHOP_WEAPONS)],
+      armory: () => [this.repairRow(), ...this.weaponRows(STATION_WEAPONS[progress.system])],
+      missions: () => this.missionRows(),
+      loadout: () => this.loadoutRows(),
+      travel: () => this.travelRows()
+    }[this.tab];
+    if (rows) this.panel.replaceChildren(...rows());
   }
   row(title, detail, label, onClick, enabled = true) {
     const row = document.createElement('div');
@@ -2421,32 +2912,10 @@ class PlanetMenu {
       const cost = UPGRADE_COSTS[level];
       const title = `${name} ${level}/${UPGRADE_COSTS.length}`;
       if (cost === undefined) return this.row(title, 'Nivel máximo');
-      return this.row(title, detail, `${cost}`, () => this.game.buyUpgrade(key, cost), scrap >= cost);
+      return this.row(title, detail, `◆ ${cost}`, () => this.game.buyUpgrade(key, cost), scrap >= cost);
     });
   }
-  shopRows() {
-    const { game } = this;
-    const { scrap, weapons } = game.progress;
-    const missing = game.stats.health - game.player.health;
-    const repair = Math.ceil(missing / 20);
-    const rows = [
-      missing > 0
-        ? this.row(
-            'Reparar casco',
-            `Recupera ${missing} de vida`,
-            `${repair}`,
-            () => game.buyRepair(repair),
-            scrap >= repair
-          )
-        : this.row('Reparar casco', 'El casco está intacto')
-    ];
-    Object.entries(WEAPONS).forEach(([id, { name, detail }]) => {
-      if (weapons.includes(Number(id))) return;
-      const buy = () => game.buyWeapon(Number(id), WEAPON_PRICE);
-      rows.push(this.row(name, detail, `${WEAPON_PRICE}`, buy, scrap >= WEAPON_PRICE));
-    });
-    return rows;
-  }
+
   missionRows() {
     const { game } = this;
     const { mission } = game.progress;
@@ -2463,22 +2932,112 @@ class PlanetMenu {
     });
     return rows;
   }
+
+  openStation() {
+    this.setTabs([
+      ['travel', 'Viajar'],
+      ['armory', 'Armería'],
+      ['workshop', 'Taller'],
+      ['loadout', 'Equipo']
+    ]);
+  }
+
+  setTabs(tabs) {
+    this.tabs.replaceChildren(
+      ...tabs.map(([id, label]) => {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.dataset.tab = id;
+        button.addEventListener('click', () => this.show(id));
+        return button;
+      })
+    );
+    this.show(tabs[0][0]);
+  }
+
+  note(text) {
+    const note = document.createElement('p');
+    note.className = 'planet-note';
+    note.textContent = text;
+    return note;
+  }
+
+  weaponRow(id, label, onClick, enabled) {
+    const weapon = WEAPONS[id];
+    const row = this.row(weapon.name, `${weaponTags(weapon)}. ${weapon.detail}`, label, onClick, enabled);
+    row.style.setProperty('--type', cssColor(weaponColor(weapon)));
+    row.classList.add('weapon-row');
+    return row;
+  }
+
+  repairRow() {
+    const { game } = this;
+    const missing = game.stats.health - game.player.health;
+    if (missing <= 0) return this.row('Reparar casco', 'El casco está intacto');
+    const cost = Math.ceil(missing / 20);
+    const enabled = game.progress.scrap >= cost;
+    return this.row('Reparar casco', `Recupera ${missing} de vida`, `◆ ${cost}`, () => game.buyRepair(cost), enabled);
+  }
+
+  weaponRows(ids) {
+    const { game } = this;
+    const { scrap, weapons } = game.progress;
+    const rows = ids
+      .filter((id) => !weapons.includes(id))
+      .map((id) => {
+        const { price = WEAPON_PRICE } = WEAPONS[id];
+        return this.weaponRow(id, `◆ ${price}`, () => game.buyWeapon(id, price), scrap >= price);
+      });
+    return rows.length ? rows : [this.note('Ya tienes todas las armas que se venden aquí.')];
+  }
+
+  loadoutRows() {
+    const { game } = this;
+    const { weapons, loadout } = game.progress;
+    const { CLASSES, DAMAGE_TYPES } = QFWorld;
+    const guide = Object.values(CLASSES).map(({ name, weak }) => `${name}: ${DAMAGE_TYPES[weak].name}`);
+    const rows = [
+      this.note(`Llevas ${loadout.length} de ${LOADOUT_SIZE} armas, en las teclas 1 a ${LOADOUT_SIZE}.`),
+      this.note(`Punto débil de cada nave. ${guide.join(' · ')}`)
+    ];
+    const sorted = [...loadout, ...weapons.filter((id) => !loadout.includes(id))];
+    sorted.forEach((id) => {
+      const slot = loadout.indexOf(id);
+      const equipped = slot >= 0;
+      const enabled = equipped ? loadout.length > 1 : loadout.length < LOADOUT_SIZE;
+      const row = this.weaponRow(id, equipped ? 'Quitar' : 'Equipar', () => game.toggleWeapon(id), enabled);
+      if (equipped) row.querySelector('strong').textContent = `${slot + 1}. ${WEAPONS[id].name}`;
+      rows.push(row);
+    });
+    return rows;
+  }
+
+  travelRows() {
+    const { game } = this;
+    const { system, conquered } = game.progress;
+    return Object.entries(QFWorld.SYSTEMS).map(([id, { name, detail, level, planets }]) => {
+      const free = planets.filter((planet) => conquered.includes(planet.name)).length;
+      const info = `${detail}. Peligro ${level} a ${level + planets.length - 1}. Planetas liberados: ${free} de ${planets.length}`;
+      return this.row(name, info, id === system ? 'Estás aquí' : 'Viajar', () => game.travel(id), id !== system);
+    });
+  }
 }
 
 // Lo que se ve de un enemigo. La vida, la posición y la conducta están en world.js (data)
 class Enemy {
-  constructor(data) {
+  constructor(data, tint) {
     this.data = data;
     this.id = data.id;
     this.name = data.name;
     this.hitRadius = data.boss ? 8 : 3;
-    this.disabled = false;
+    this.glow = null;
+    this.windup = 0; // pasos que faltan para que el jefe embista
+    this.dash = 0; // pasos que le quedan de embestida
+    this.numbers = null; // daño acumulado que todavía no se mostró
     this.mesh = ShipFactory.create(data.ship);
     this.mesh.position.set(data.x, 5, data.z);
-    if (data.boss) {
-      this.mesh.scale.setScalar(2.8);
-      this.mesh.traverse((child) => child.material?.emissive?.setHex(0x330808));
-    }
+    if (data.boss) this.mesh.scale.setScalar(2.8);
+    if (tint) this.mesh.traverse((child) => child.material?.color.lerp(new THREE.Color(tint), 0.45));
   }
   get health() {
     return this.data.hp;
@@ -2491,17 +3050,27 @@ class Enemy {
     const { data, mesh } = this;
     const appeared = !mesh.visible && data.hp > 0;
     mesh.visible = data.hp > 0;
-    if (!mesh.visible) return;
+    if (!mesh.visible) {
+      this.windup = this.dash = 0;
+      return;
+    }
     const distance = Math.hypot(data.x - mesh.position.x, data.z - mesh.position.z);
     const factor = smooth && !appeared && distance < 30 ? 0.2 : 1;
     mesh.position.x += (data.x - mesh.position.x) * factor;
     mesh.position.z += (data.z - mesh.position.z) * factor;
     const turn = data.r - mesh.rotation.y;
     mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.25;
-    const disabled = data.emp > 0;
-    if (disabled === this.disabled) return;
-    this.disabled = disabled;
-    mesh.traverse((child) => child.material?.emissive?.setHex(disabled ? 0x142257 : data.boss ? 0x330808 : 0));
+    if (this.windup > 0 && --this.windup === 0) this.dash = 35;
+    else if (this.dash > 0) this.dash--;
+    // Color según el estado: paralizado, por embestir, con ácido, quemado
+    let glow = data.boss ? 0x330808 : 0;
+    if (data.fx & 2) glow = 0x7a2a00;
+    if (data.fx & 4) glow = 0x1f5a08;
+    if (this.windup || this.dash) glow = 0xaa3300;
+    if (data.fx & 1) glow = 0x142257;
+    if (glow === this.glow) return;
+    this.glow = glow;
+    mesh.traverse((child) => child.material?.emissive?.setHex(glow));
   }
 }
 
@@ -2516,12 +3085,10 @@ class SpaceShooter {
     this.animate(this.lastFrame);
   }
 
-  // 2. Add helper method to find planet by name (add to SpaceShooter class)
   findPlanetByName(planetName) {
     return this.planets.find((planet) => planet.body?.config.name === planetName);
   }
 
-  // 3. Add method to show navigation notification (add to SpaceShooter class)
   showNavigationNotification(targetName) {
     this.showNotification(`Ve a: ${targetName}`);
     this.eventLogger.logSystem(`Nuevo objetivo: ${targetName}`);
@@ -2534,6 +3101,15 @@ class SpaceShooter {
       planet.center.set(planet.body.x, 0, planet.body.z);
       planet.mesh.position.copy(planet.center);
     });
+    this.station.mesh.rotation.y += 0.004;
+    this.threatAreas.forEach((area) => {
+      const { planet, mesh, radius } = area;
+      area.hostile = this.enemies.some((enemy) => enemy.data.planet === planet.body && enemy.health > 0);
+      mesh.position.set(planet.center.x, -1, planet.center.z);
+      mesh.material.color.setHex(area.hostile ? 0xff4646 : 0x50c8ff);
+      mesh.material.opacity = area.hostile ? 0.38 : 0.25;
+      mesh.scale.setScalar(area.hostile ? radius : radius * 0.7);
+    });
   }
   initializeRenderer() {
     this.scene = new THREE.Scene();
@@ -2543,8 +3119,8 @@ class SpaceShooter {
     this.resize();
     document.getElementById('gameContainer').appendChild(this.renderer.domElement);
   }
-  spawnAlly(shipType = 'fighter') {
-    if (this.allies.length >= CONFIG.maxAllies) return;
+  spawnAlly(shipType = 'fighter', life = Infinity) {
+    if (life === Infinity && this.allies.length >= CONFIG.maxAllies) return;
     const mesh = ShipFactory.create(shipType);
     const angle = Math.random() * Math.PI * 2;
     const distance = 15 + Math.random() * 10;
@@ -2553,8 +3129,10 @@ class SpaceShooter {
       5,
       this.playerShip.position.z + Math.sin(angle) * distance
     );
+    if (life !== Infinity) mesh.scale.setScalar(0.6);
     this.allies.push({
       mesh,
+      life,
       health: 100,
       shootCooldown: 0,
       healCooldown: 0,
@@ -2659,8 +3237,7 @@ class SpaceShooter {
   }
 
   showWaypointReachedNotification(waypoint) {
-    const name = waypoint.planet?.config.dialogue?.name;
-    this.showNotification(name ? `Llegaste a: ${name}` : 'Llegaste al destino', true);
+    if (waypoint.type === 'static') this.showNotification('Llegaste al destino', true);
     this.audioManager.playWeaponSwitch();
   }
   showWaypointSetFeedback(x, y) {
@@ -2728,18 +3305,27 @@ class SpaceShooter {
     this.planetHitCooldown = 0;
     this.limitCooldown = 0;
     this.shieldDelay = 0;
+    this.cloakTicks = 0;
+    this.repairTicks = 0;
+    this.lastHit = null; // { source, amount, tick }
 
     this.planets = [];
+    this.station = null;
+    this.threatAreas = []; // área de cada planeta en el piso y en el mapa
+    this.scenery = []; // todo lo que se cambia al viajar a otro sistema
     this.enemies = [];
     this.allies = [];
     this.bullets = [];
     this.enemyBullets = [];
     this.zones = [];
+    this.lanes = [];
     this.artifacts = [];
     this.mines = [];
+    this.charges = [];
+    this.clouds = [];
     this.empBursts = [];
-    this.homingMissiles = [];
     this.explosions = [];
+    this.flashes = [];
     this.trails = [];
     this.laserBeam = null;
     this.tractorBeam = null;
@@ -2756,6 +3342,7 @@ class SpaceShooter {
     this.landingPrompts = new Map();
     this.typewriterSpeed = 7;
     this.typewriterTimer = null;
+    this.isTravelling = false;
 
     this.waypointIndicator = null;
     this.waypointReachedCooldown = 0;
@@ -2770,21 +3357,19 @@ class SpaceShooter {
   initializeScene() {
     this.camera.position.set(0, 60, 60);
     this.camera.lookAt(0, 0, 0);
-    const ambientLight = new THREE.AmbientLight(0x404040, 0.3);
-    this.scene.add(ambientLight);
+    this.scene.add(new THREE.AmbientLight(0x404040, 0.3));
     const directionalLight = new THREE.DirectionalLight(0xffeedd, 0.8);
     directionalLight.position.set(1, 10, 5);
     this.scene.add(directionalLight);
+    this.sunLight = new THREE.PointLight(0xffaa00, 1, 1400);
+    this.scene.add(this.sunLight);
     this.backgroundManager = new BackgroundManager(this.scene);
-    //this.createPlayer();
-    this.createPlanets();
-    this.createEnemies();
-    //this.spawnAlly();
-    //this.spawnAlly('i');
-    //this.spawnAlly('s');
-    //this.spawnAlly('d');
-    //this.spawnAlly('p');
-    //this.spawnAlly('h');
+    // Halo bajo la nave propia, para no confundirla con las enemigas
+    this.playerHalo = createArea(6, 0x5ff2ff, 0.55);
+    this.playerHalo.position.y = 4;
+    this.playerHalo.renderOrder = 30;
+    this.scene.add(this.playerHalo);
+    this.loadSystem('helios');
   }
   createPlayer() {
     if (this.playerShip) this.removeMesh(this.playerShip);
@@ -2793,41 +3378,32 @@ class SpaceShooter {
     this.playerShip.position.copy(this.findSpawnPoint());
     this.scene.add(this.playerShip);
   }
-  createPlanets() {
-    const sun = PlanetFactory.create(0, null, { radius: 10, color: 0xffdf22, irregularity: 0 });
-    const light = new THREE.PointLight(0xffaa00, 1, 1400);
-    this.scene.add(light);
-    this.planets = [sun, ...this.world.planets.map((body, index) => PlanetFactory.create(index, body))];
-    this.planets.forEach((planet) => this.scene.add(planet.mesh));
-  }
-  createEnemies() {
-    this.enemies = this.world.enemies.map((data) => new Enemy(data));
-    this.enemies.forEach((enemy) => this.scene.add(enemy.mesh));
-  }
 
-  switchWeapon(weaponNumber) {
-    if (!this.progress.weapons.includes(weaponNumber)) return;
-    this.player.currentWeapon = weaponNumber;
-    document.getElementById('currentWeapon').textContent = `${weaponNumber}-${WEAPONS[weaponNumber].name}`;
-    document.getElementById('weaponBtn').innerHTML = `W<br>${weaponNumber}`;
+  switchWeapon(id) {
+    if (!this.progress.loadout.includes(id)) return;
+    this.player.currentWeapon = id;
+    const slot = this.progress.loadout.indexOf(id) + 1;
+    document.getElementById('weaponBtn').innerHTML = `ARMA<br>${slot}`;
     this.stopBeams();
     this.audioManager.playWeaponSwitch();
+    this.renderWeaponBar();
   }
   cycleWeapon() {
-    const { weapons } = this.progress;
-    this.switchWeapon(weapons[(weapons.indexOf(this.player.currentWeapon) + 1) % weapons.length]);
+    const { loadout } = this.progress;
+    this.switchWeapon(loadout[(loadout.indexOf(this.player.currentWeapon) + 1) % loadout.length]);
   }
-  isPlanetLandable({ body }) {
+  isPlanetLandable({ body, isStation }) {
+    if (isStation) return true;
     if (!body) return false;
     if (this.progress.conquered.includes(body.config.name)) return true;
     return this.world.enemies.every((enemy) => enemy.planet !== body || enemy.hp <= 0);
   }
   renderLandingPrompts() {
-    this.planets.forEach((planet) => {
+    [...this.planets, this.station].forEach((planet) => {
       let prompt = this.landingPrompts.get(planet);
       const isVisible =
         this.landingState === 'none' &&
-        planet.center.distanceTo(this.playerShip.position) <= 80 &&
+        planet.center.distanceTo(this.playerShip.position) <= this.landingRange(planet) &&
         this.isPlanetLandable(planet);
       if (!isVisible) {
         if (prompt) prompt.style.display = 'none';
@@ -2842,7 +3418,7 @@ class SpaceShooter {
         name.textContent = this.getPlanetName(planet);
         const button = document.createElement('button');
         button.className = 'landing-button';
-        button.textContent = 'Aterrizar [E]';
+        button.textContent = planet.isStation ? 'Entrar [E]' : 'Aterrizar [E]';
         // pointerdown y no click: el planeta se mueve y el botón se corre antes de soltar
         button.addEventListener('pointerdown', (e) => {
           e.preventDefault();
@@ -2855,22 +3431,24 @@ class SpaceShooter {
       const point = planet.center.clone().project(this.camera);
       prompt.style.display = '';
       prompt.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth}px`;
-      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - 70}px`;
+      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - (planet.isStation ? 105 : 70)}px`;
     });
   }
   startLanding(planet = null) {
     if (!this.gameStarted || this.landingState !== 'none') return;
     if (!planet) {
-      let nearestDistance = 80;
-      this.planets.forEach((candidate) => {
+      let nearestDistance = Infinity;
+      [...this.planets, this.station].forEach((candidate) => {
         const distance = candidate.center.distanceTo(this.playerShip.position);
-        if (distance >= nearestDistance || !this.isPlanetLandable(candidate)) return;
+        if (distance > this.landingRange(candidate) || distance >= nearestDistance) return;
+        if (!this.isPlanetLandable(candidate)) return;
         nearestDistance = distance;
         planet = candidate;
       });
     }
     if (!planet) return;
     this.stopBeams();
+    this.endCloak();
     this.landingState = 'landing';
     this.landingTarget = planet;
     this.landingStartPos = this.playerShip.position.clone();
@@ -2882,7 +3460,7 @@ class SpaceShooter {
   }
   updateLanding() {
     if (this.landingState === 'none') return;
-    const center = this.landingTarget.center;
+    const { center, isStation, config } = this.landingTarget;
     const ship = this.playerShip;
     if (this.landingState === 'landed') {
       // La nave acompaña al planeta en su órbita mientras se lee el diálogo
@@ -2890,19 +3468,23 @@ class SpaceShooter {
       this.followPlayer();
       return;
     }
-    this.landingProgress = Math.min((Date.now() - this.landingStartTime) / this.landingDuration, 1);
+    const duration = isStation ? this.landingDuration * 0.3 : this.landingDuration;
+    this.landingProgress = Math.min((Date.now() - this.landingStartTime) / duration, 1);
     const progress = this.easeInOutCubic(this.landingProgress);
     if (this.landingState === 'landing') {
       ship.position.lerpVectors(this.landingStartPos, center, progress);
       ship.scale.setScalar(Math.max(0.05, 1 - this.landingProgress * 0.95));
-      const radius = this.landingTarget.config.radius;
-      const angle = this.landingProgress * 0.3;
-      this.camera.position.set(
-        center.x + Math.cos(angle) * radius * 2.2,
-        center.y + radius * 1.2,
-        center.z + Math.sin(angle) * radius * 2.2
-      );
-      this.camera.lookAt(ship.position);
+      if (isStation) this.followPlayer();
+      else {
+        const { radius } = config;
+        const angle = this.landingProgress * 0.3;
+        this.camera.position.set(
+          center.x + Math.cos(angle) * radius * 2.2,
+          center.y + radius * 1.2,
+          center.z + Math.sin(angle) * radius * 2.2
+        );
+        this.camera.lookAt(ship.position);
+      }
       if (this.landingProgress >= 1) {
         this.removeLandingGlow();
         this.restorePlayerDepth();
@@ -2910,13 +3492,16 @@ class SpaceShooter {
         this.showDialogue();
       }
     } else {
-      const end = center.clone().addScaledVector(this.takeoffDirection, this.landingTarget.config.radius + 20);
+      const end = center.clone().addScaledVector(this.takeoffDirection, config.radius + (isStation ? 8 : 20));
       end.y = 5;
       ship.position.lerpVectors(center, end, progress);
       ship.scale.setScalar(0.05 + this.landingProgress * 0.95);
-      const cameraStart = new THREE.Vector3(center.x, center.y + 20, center.z + 30);
-      this.camera.position.lerpVectors(cameraStart, new THREE.Vector3(end.x, 60, end.z + 60), progress);
-      this.camera.lookAt(ship.position);
+      if (isStation) this.followPlayer();
+      else {
+        const cameraStart = new THREE.Vector3(center.x, center.y + 20, center.z + 30);
+        this.camera.position.lerpVectors(cameraStart, new THREE.Vector3(end.x, 60, end.z + 60), progress);
+        this.camera.lookAt(ship.position);
+      }
       if (this.landingProgress >= 1) {
         this.landingState = 'none';
         this.landingTarget = null;
@@ -2939,25 +3524,13 @@ class SpaceShooter {
   }
 
   showDialogue() {
+    const { isStation } = this.landingTarget;
     const name = this.getPlanetName(this.landingTarget);
-    const { dialogue } = this.landingTarget.config;
-    const image = document.getElementById('planetImage');
-    const img = document.createElement('img');
-    img.src = dialogue.image;
-    img.alt = name;
-    img.onerror = () => (image.textContent = '🪐');
-    image.replaceChildren(img);
-    document.getElementById('dialogueTitle').textContent = name;
-    // "Asteria Prime" marca visited_asteria, que es como lo nombran los flagTexts
-    const { visited } = this.progress;
-    let text = dialogue.baseText;
-    const extra = Object.entries(dialogue.flagTexts || {}).find(([flag]) => visited.includes(flag));
-    if (extra) text += ' ' + extra[1];
-    const flag = `visited_${name.toLowerCase().split(' ')[0]}`;
-    if (!visited.includes(flag)) visited.push(flag);
-    this.advanceMission('visit', name);
-    this.planetMenu.open(name);
-    this.typeWriter(text, 'dialogueText');
+    document.getElementById('dialogueBox').classList.toggle('station', Boolean(isStation));
+    this.setText('dialogueTitle', name);
+    this.setText('takeOffBtn', isStation ? 'Salir' : 'Despegar');
+    if (isStation) this.planetMenu.openStation();
+    else this.showPlanetStory(name);
     document.getElementById('dialogueSystem').classList.remove('hidden');
     this.progress.save();
   }
@@ -2974,7 +3547,7 @@ class SpaceShooter {
     }, this.typewriterSpeed);
   }
   closeDialogue() {
-    if (this.landingState !== 'landed') return;
+    if (this.landingState !== 'landed' || this.isTravelling) return;
     clearInterval(this.typewriterTimer);
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.landingState = 'taking_off';
@@ -2983,24 +3556,63 @@ class SpaceShooter {
     this.makePlayerAlwaysVisible();
     this.createLandingGlow();
     this.audioManager.playTakeoff();
+    if (this.landingTarget.isStation) return;
     // La misión en curso tiene prioridad sobre el destino de la historia
     const { mission } = this.progress;
     const target = mission && Progress.findMission(mission).target;
     this.setStoryWaypoint(target || this.landingTarget.config.dialogue.setStoryWaypoint);
   }
   getPlanetName(planet) {
-    return planet.body.config.name;
+    return planet.isStation ? planet.name : planet.body.config.name;
   }
-  fireWeapon() {
-    const id = this.player.currentWeapon;
-    if (id === 1) this.fireBlaster();
-    else if (id === 2) this.fireScatter(3);
-    else if (id === 3) this.fireScatter(5);
-    else if (id === 4) this.fireMine();
-    else if (id === 5) this.fireLaser();
-    else if (id === 6) this.fireEMPBurst();
-    else if (id === 7) return this.fireHomingMissile();
-    if (id <= 3) this.net.pendingShot = id;
+  fireWeapon(weapon) {
+    const { position, rotation } = this.playerShip;
+    const { audioManager } = this;
+    if (weapon.kind === 'shots') {
+      this.spawnShots(weapon, position, rotation.y);
+      if (weapon.count === 5 && !weapon.homing) audioManager.playShotgun();
+      else if (weapon.count) audioManager.playScatter();
+      else audioManager.playBlaster(position, position);
+      return true;
+    }
+    if (weapon.kind === 'beam') return this.fireLaser(weapon);
+    if (weapon.kind === 'mine') return this.fireMine(weapon);
+    if (weapon.kind === 'emp') return this.fireEMPBurst();
+    if (weapon.kind === 'rail') return this.fireRail(weapon);
+    if (weapon.kind === 'nova') {
+      this.explodeAt(position, weapon.aoe, this.playerDamage(weapon.damage), weapon);
+      audioManager.playExplosion(1, position, position);
+      return true;
+    }
+    if (weapon.kind === 'chain') return this.fireChain(weapon);
+    if (weapon.kind === 'cloud') {
+      const direction = this.getPlayerDirection();
+      this.createCloud(position.clone().addScaledVector(direction, 24), weapon);
+      audioManager.playScatter();
+      return true;
+    }
+    if (weapon.kind === 'drone') {
+      if (this.allies.length >= CONFIG.maxAllies + 2) return false;
+      this.spawnAlly('scout', 1500);
+      audioManager.playPowerUp();
+      return true;
+    }
+    if (weapon.kind === 'blink') return this.blink(weapon);
+    if (weapon.kind === 'repair') {
+      if (this.player.health >= this.stats.health && !this.allies.length) return false;
+      this.repairTicks = 90;
+      this.allies.forEach((ally) => (ally.health = 100));
+      this.flashArea(position, 14, 0x5dffa8);
+      audioManager.playPowerUp();
+      return true;
+    }
+    if (weapon.kind === 'cloak') {
+      this.cloakTicks = 360;
+      this.setShipOpacity(0.25);
+      audioManager.playPowerUp();
+      return true;
+    }
+    return false;
   }
   fireEMPBurst() {
     const mesh = new THREE.Mesh(
@@ -3012,9 +3624,9 @@ class SpaceShooter {
     this.empBursts.push({ mesh, life: 40, maxLife: 40, expansion: 0.8, maxRadius: 25, reached: new Set() });
     this.scene.add(mesh);
     this.audioManager.playWeaponSwitch();
+    return true;
   }
 
-  // 4. TRACTOR BEAM WEAPON
   activateTractorBeam() {
     this.tractorBeam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.5, 2, 40, 12),
@@ -3023,7 +3635,6 @@ class SpaceShooter {
     this.scene.add(this.tractorBeam);
     this.audioManager.playLaser();
   }
-  // 6. UPDATE EMP BURSTS
   updateEMPBursts() {
     this.empBursts = this.empBursts.filter((emp) => {
       emp.life--;
@@ -3046,7 +3657,6 @@ class SpaceShooter {
     });
   }
 
-  // 7. UPDATE TRACTOR BEAM
   updateTractorBeam() {
     if (!this.tractorBeam) return;
     const { position } = this.playerShip;
@@ -3064,110 +3674,26 @@ class SpaceShooter {
       const amount = Math.max(0.5, ((40 - distance) / 40) * 2);
       if (this.net.connected) this.net.pull(enemy.id, amount);
       else this.world.pull(enemy.id, position.x, position.z, amount);
-      this.damageEnemy(enemy, this.playerDamage(2), true);
+      this.damageEnemy(enemy, this.playerDamage(WEAPONS[8].damage), WEAPONS[8], true);
     });
   }
 
-  // 8. UPDATE TIME DILATION
-
-  // 9. UPDATE ENEMY RECOVERY FROM EMP
-
-  updateHomingMissiles() {
-    this.homingMissiles = this.homingMissiles.filter((missile) => {
-      missile.life--;
-      missile.delay--;
-      const position = missile.mesh.position;
-      if (missile.delay <= 0 && missile.target.health > 0) {
-        const heading = new THREE.Vector3().subVectors(missile.target.mesh.position, position).normalize();
-        missile.velocity.lerp(heading.multiplyScalar(missile.speed), missile.turnRate);
-      }
-      position.add(missile.velocity);
-      missile.mesh.lookAt(position.clone().add(missile.velocity));
-      const hit = this.enemies.find((e) => e.health > 0 && position.distanceTo(e.mesh.position) < e.hitRadius);
-      if (hit) {
-        this.createExplosion(position, 3);
-        this.damageEnemy(hit, this.playerDamage(missile.damage));
-      }
-      if (!hit && missile.life > 0) return true;
-      this.removeMesh(missile.mesh);
-      return false;
-    });
-  }
-
-  // Homing Missiles (weapon 7)
-  fireHomingMissile() {
-    let target = null;
-    let minDistance = 80;
-    this.enemies.forEach((enemy) => {
-      if (enemy.health <= 0) return;
-      const distance = enemy.mesh.position.distanceTo(this.playerShip.position);
-      if (distance < minDistance) {
-        minDistance = distance;
-        target = enemy;
-      }
-    });
-    if (!target) return false;
-    const mesh = new THREE.Mesh(sharedSphere(0.4), new THREE.MeshBasicMaterial({ color: 0xfeca57 }));
-    mesh.position.copy(this.playerShip.position);
-    mesh.position.y += 0.5;
-    const tip = new THREE.Mesh(sharedSphere(0.15, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    tip.position.set(0, 0, 0.5);
-    mesh.add(tip);
-    this.homingMissiles.push({
-      mesh,
-      target,
-      velocity: this.getPlayerDirection().multiplyScalar(1.8),
-      speed: 1.8,
-      life: 120,
-      turnRate: 0.12,
-      damage: 35,
-      delay: 20 // pasos en línea recta antes de buscar al objetivo
-    });
-    this.scene.add(mesh);
-    this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position);
-  }
-
-  fireBlaster() {
-    this.createBullet();
-    this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position);
-  }
-
-  fireScatter(count) {
-    const spreadAngle = Math.PI / 6;
-    for (let i = 0; i < count; i++) {
-      const angleOffset = (i - (count - 1) / 2) * (spreadAngle / (count - 1));
-      this.createBullet(angleOffset);
-    }
-    if (count === 3) {
-      this.audioManager.playScatter();
-    } else {
-      this.audioManager.playShotgun();
-    }
-  }
-  createBullet(angleOffset = 0) {
-    this.addBullet(this.playerShip.position, this.playerShip.rotation.y + angleOffset);
-  }
-  fireMine() {
+  fireMine(weapon) {
     const mesh = new THREE.Mesh(
       sharedSphere(0.6, 12),
-      new THREE.MeshBasicMaterial({ color: 0xff4757, transparent: true, opacity: 0.9 })
+      new THREE.MeshBasicMaterial({ color: weaponColor(weapon), transparent: true, opacity: 0.9 })
     );
     mesh.position.copy(this.playerShip.position);
     mesh.position.y += 0.5;
-    this.mines.push({ mesh, life: 600, pulseTime: 0, pulseSpeed: 0.08 + Math.random() * 0.04 });
+    this.mines.push({ mesh, weapon, life: 600, pulseTime: 0, pulseSpeed: 0.08 + Math.random() * 0.04 });
     this.scene.add(mesh);
-    this.audioManager.playWeaponSwitch();
+    this.audioManager.playMine();
+    return true;
   }
 
-  fireLaser() {
-    const start = this.playerShip.position;
-    const end = start.clone().add(this.getPlayerDirection().multiplyScalar(CONFIG.weapons.laser.maxDist));
-    const damage = this.playerDamage(CONFIG.weapons.laser.damage);
-    this.enemies.forEach((enemy) => {
-      if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius - 1) {
-        this.damageEnemy(enemy, damage);
-      }
-    });
+  fireLaser(weapon) {
+    this.hitAlongLine(weapon, CONFIG.weapons.laser.maxDist);
+    return true;
   }
   distancePointToLine(point, lineStart, lineEnd) {
     const lineDir = new THREE.Vector3().subVectors(lineEnd, lineStart);
@@ -3270,26 +3796,31 @@ class SpaceShooter {
     this.updateBullets();
     this.updateEnemyBullets();
     this.updateZones();
+    this.updateLanes();
     this.updateArtifacts();
     this.updateMines();
+    this.updateCharges();
+    this.updateClouds();
     this.updateEMPBursts();
-    this.updateHomingMissiles();
     this.updateTractorBeam();
     this.updateCollisions();
     this.updateBackground();
     this.updateEffects();
     this.updateExplosions();
+    this.updateFlashes();
+    if (this.tick % 14 === 0) this.showDamageNumbers();
     this.net.update(this.tick);
     this.renderLandingPrompts();
     this.minimapManager.updateWaypoint();
     this.updateWaypointIndicator();
     if (this.waypointReachedCooldown > 0) this.waypointReachedCooldown--;
-    this.updateMinimap();
+    if (this.tick % 2 === 0) this.updateMinimap();
     this.updateHUD();
     if (this.tick % 600 === 0) this.progress.save();
   }
   updateAllies() {
     this.allies = this.allies.filter((ally) => {
+      if (--ally.life <= 0) ally.health = 0; // los drones duran un tiempo
       if (ally.health <= 0) {
         this.audioManager.playDamage();
         this.removeMesh(ally.mesh);
@@ -3448,15 +3979,12 @@ class SpaceShooter {
   }
 
   createAllyBullet(ally, target) {
-    const velocity = new THREE.Vector3()
-      .subVectors(target.mesh.position, ally.mesh.position)
-      .normalize()
-      .multiplyScalar(CONFIG.bullet.speed * 1.8);
-    const mesh = new THREE.Mesh(sharedSphere(0.25), new THREE.MeshBasicMaterial({ color: 0x00ff88 }));
-    mesh.position.copy(ally.mesh.position);
-    mesh.position.y += 0.5;
-    this.bullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: 30 });
-    this.scene.add(mesh);
+    const { x, z } = ally.mesh.position;
+    const angle = Math.atan2(target.mesh.position.x - x, target.mesh.position.z - z);
+    this.spawnShots({ type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8 }, { x, z }, angle);
+    const bullet = this.bullets[this.bullets.length - 1];
+    bullet.damage = 30;
+    bullet.mesh.material.color.setHex(0x00ff88);
     this.audioManager.playBlaster(ally.mesh.position, this.playerShip.position);
   }
 
@@ -3520,7 +4048,7 @@ class SpaceShooter {
       if (this.planetHitCooldown === 0) {
         this.planetHitCooldown = 45;
         this.audioManager.playSprite('collision', position, position, 0.8);
-        this.damagePlayer(10);
+        this.damagePlayer(10, 'Choque con un planeta');
       }
     }
     this.keepInsideMap(position);
@@ -3530,14 +4058,19 @@ class SpaceShooter {
     }
     if (!this.isGameOver) this.updateWeapons();
     this.followPlayer();
-    this.updateCoordinates();
   }
 
-  createEnemyBullet({ x, z, a, d }) {
-    const mesh = new THREE.Mesh(sharedSphere(0.4), new THREE.MeshBasicMaterial({ color: 0xff4757 }));
+  createEnemyBullet({ id, x, z, a, d }) {
+    const mesh = new THREE.Mesh(sharedSphere(0.45), new THREE.MeshBasicMaterial({ color: 0xff4757 }));
     mesh.position.set(x, 5, z);
     const velocity = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(CONFIG.bullet.enemySpeed);
-    this.enemyBullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: d });
+    this.enemyBullets.push({
+      mesh,
+      velocity,
+      life: CONFIG.bullet.life,
+      damage: d,
+      source: `Disparo de ${this.enemies[id].name}`
+    });
     this.scene.add(mesh);
     this.audioManager.playEnemyShot(mesh.position, this.playerShip.position);
   }
@@ -3545,14 +4078,44 @@ class SpaceShooter {
   updateBullets() {
     this.bullets = this.bullets.filter((bullet) => {
       const { position } = bullet.mesh;
-      position.add(bullet.velocity);
+      const { weapon } = bullet;
       bullet.life--;
-      const enemy = this.enemies.find((e) => e.health > 0 && position.distanceTo(e.mesh.position) < e.hitRadius);
-      if (enemy && !bullet.visualOnly) {
-        this.damageEnemy(enemy, bullet.damage || this.playerDamage(CONFIG.bullet.damage));
+      if (weapon.homing && bullet.maxLife - bullet.life > weapon.homing.delay) {
+        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.findNearestEnemy(position, 80);
+        if (bullet.target) {
+          const heading = new THREE.Vector3().subVectors(bullet.target.mesh.position, position).normalize();
+          bullet.velocity.lerp(heading.multiplyScalar(bullet.speed), weapon.homing.turn);
+        }
       }
-      const blocked = enemy || this.planets.some((p) => position.distanceTo(p.center) < p.config.radius);
-      if (!blocked && bullet.life > 0) return true;
+      if (weapon.boomerang && bullet.life < bullet.maxLife / 2) {
+        // De vuelta puede golpear otra vez a los mismos
+        if (bullet.life === Math.floor(bullet.maxLife / 2) - 1) bullet.hit.clear();
+        const back = new THREE.Vector3().subVectors(this.playerShip.position, position);
+        if (back.length() < 4) bullet.life = 0;
+        bullet.velocity.lerp(back.normalize().multiplyScalar(bullet.speed), 0.15);
+      }
+      position.add(bullet.velocity);
+      if (weapon.grow) {
+        const age = 1 - bullet.life / bullet.maxLife;
+        bullet.mesh.scale.setScalar(1 + age * weapon.grow);
+        bullet.mesh.material.opacity = 0.75 * (1 - age);
+      }
+      const reach = weapon.reach || 0;
+      const enemy = this.enemies.find(
+        (e) => e.health > 0 && !bullet.hit?.has(e.id) && position.distanceTo(e.mesh.position) < e.hitRadius + reach
+      );
+      if (enemy) bullet.hit?.add(enemy.id);
+      if (enemy && !bullet.visualOnly) {
+        if (weapon.sticky) this.charges.push({ enemy, weapon, damage: bullet.damage, life: weapon.sticky });
+        else if (!weapon.aoe) this.damageEnemy(enemy, bullet.damage, weapon);
+      }
+      const crashed = !weapon.boomerang && this.planets.some((p) => position.distanceTo(p.center) < p.config.radius);
+      if (!crashed && bullet.life > 0 && (!enemy || weapon.pierce)) return true;
+      if (weapon.aoe && !(enemy && weapon.sticky)) {
+        if (bullet.visualOnly) this.flashArea(position, weapon.aoe, weaponColor(weapon));
+        else this.explodeAt(position, weapon.aoe, bullet.damage, weapon);
+        this.audioManager.playExplosion(1, position, this.playerShip.position);
+      }
       this.removeMesh(bullet.mesh);
       return false;
     });
@@ -3565,7 +4128,7 @@ class SpaceShooter {
       if (this.landingState === 'none' && position.distanceTo(this.playerShip.position) < 3) {
         const sound = Math.random() < 0.5 ? 'damage' : 'enemyHit';
         this.audioManager.playSprite(sound, this.playerShip.position, this.playerShip.position, 0.7);
-        this.damagePlayer(bullet.damage);
+        this.damagePlayer(bullet.damage, bullet.source);
         this.removeMesh(bullet.mesh);
         return false;
       }
@@ -3635,12 +4198,19 @@ class SpaceShooter {
     if (!enemy) return;
     this.collisionCooldown = 60;
     this.audioManager.playCollision(enemy.mesh.position, position);
-    this.damagePlayer(enemy.data.boss ? 40 : 10);
+    if (enemy.dash) {
+      this.playerVelocity.copy(position).sub(enemy.mesh.position).setY(0).normalize().multiplyScalar(2);
+      this.damagePlayer(enemy.data.zoneDamage, `Embestida de ${enemy.name}`);
+    } else {
+      this.damagePlayer(enemy.data.boss ? 40 : 10, `Choque con ${enemy.name}`);
+    }
   }
   updateBackground() {
-    if (this.backgroundManager) {
-      this.backgroundManager.update(this.playerShip.position.x, this.playerShip.position.z);
-    }
+    const { x, z } = this.playerShip.position;
+    this.playerHalo.position.x = x;
+    this.playerHalo.position.z = z;
+    this.playerHalo.visible = this.landingState === 'none' && this.cloakTicks === 0;
+    this.backgroundManager.update(x, z, this.look.sky, this.world.mapRadius);
   }
   updateMinimap() {
     this.minimapManager.update(
@@ -3652,21 +4222,17 @@ class SpaceShooter {
       this.progress.conquered
     );
   }
-  updateCoordinates() {
-    document.getElementById('posX').textContent = Math.round(this.playerShip.position.x);
-    document.getElementById('posZ').textContent = Math.round(this.playerShip.position.z);
-  }
+
   updateEffects() {
-    const lines = [];
-    Object.entries({ speed: 'VELOCIDAD', damage: 'DAÑO EXTRA' }).forEach(([type, label]) => {
+    const chips = [];
+    Object.entries({ speed: 'Velocidad', damage: 'Daño doble' }).forEach(([type, label]) => {
       const effect = this.player.effects[type];
       const remaining = Math.ceil((effect.endTime - Date.now()) / 1000);
       if (effect.active && remaining <= 0) effect.active = false;
-      if (effect.active) lines.push(`${label}: ${remaining}s`);
+      if (effect.active) chips.push(`${label} ${remaining} s`);
     });
-    const text = lines.join('\n');
-    const element = document.getElementById('effects');
-    if (element.textContent !== text) element.textContent = text;
+    if (this.cloakTicks > 0) chips.push(`Invisible ${Math.ceil(this.cloakTicks / 60)} s`);
+    this.setText('effects', chips.join('\n'));
   }
   updateExplosions() {
     this.explosions = this.explosions.filter((explosion) => {
@@ -3711,9 +4277,14 @@ class SpaceShooter {
   }
   applyArtifactEffect({ type, amount }) {
     const config = CONFIG.artifacts[type];
-    if (type === 'scrap') this.addScrap(amount);
-    else if (type === 'health') this.player.health = Math.min(this.stats.health, this.player.health + config.amount);
-    else this.player.effects[type] = { active: true, endTime: Date.now() + config.duration };
+    if (type === 'scrap') {
+      this.addScrap(amount);
+      this.floatText(this.playerShip.position, `+${amount} ◆`, config.color, 'gain');
+    } else if (type === 'crate') this.openCrate();
+    else if (type === 'health') {
+      this.player.health = Math.min(this.stats.health, this.player.health + config.amount);
+      this.floatText(this.playerShip.position, `+${config.amount} casco`, 0x5dffa8, 'gain');
+    } else this.player.effects[type] = { active: true, endTime: Date.now() + config.duration };
     this.audioManager.playWeaponSwitch();
   }
   createExplosion(position, size = 5, color = 0xff4757) {
@@ -3730,41 +4301,48 @@ class SpaceShooter {
     this.createExplosion(position, 3, 0xffffff);
   }
 
-  explodeMine(mine) {
-    const { position } = mine.mesh;
-    this.createExplosion(position, 5);
-    this.audioManager.playExplosion(1.5, position, this.playerShip.position);
-    this.enemies.forEach((enemy) => {
-      if (position.distanceTo(enemy.mesh.position) < 7 + enemy.hitRadius) {
-        this.damageEnemy(enemy, this.playerDamage(60), true);
-      }
-    });
+  explodeMine({ mesh, weapon }) {
+    this.explodeAt(mesh.position, weapon.aoe, this.playerDamage(weapon.damage), weapon);
+    this.audioManager.playExplosion(1.5, mesh.position, this.playerShip.position);
   }
   updateHUD() {
-    const { player, stats, progress } = this;
+    const { player, stats, progress, tick } = this;
     ['health', 'shield', 'energy'].forEach((key) => {
-      document.getElementById(`${key}Bar`).style.transform = `scaleX(${player[key] / stats[key]})`;
+      document.getElementById(`${key}Bar`).style.transform = `scaleX(${Math.max(0, player[key] / stats[key])})`;
       this.setText(`${key}Value`, Math.floor(player[key]));
     });
-    document
-      .getElementById('energyHud')
-      .classList.toggle('empty', player.energy < WEAPONS[player.currentWeapon].energy);
+    this.setText('shipName', SHIPS[progress.ship].name);
     this.setText('score', progress.score);
     this.setText('scrap', progress.scrap);
     this.setText('playerCount', this.net.statusText);
+    document.getElementById('lowHealth').classList.toggle('hidden', player.health > stats.health * 0.25);
+
+    this.weaponSlots.forEach(({ id, slot, cooldown }) => {
+      const { energy, cooldown: base } = WEAPONS[id];
+      const left = base ? Math.max(0, ((this.nextShot[id] || 0) - tick) / (base * stats.cooldown)) : 0;
+      // Las recargas muy cortas no se dibujan: solo parpadearían
+      cooldown.style.transform = `scaleY(${base >= 30 ? Math.min(1, left) : 0})`;
+      slot.classList.toggle('empty', player.energy < energy);
+    });
 
     const { x, z } = this.playerShip.position;
-    const level = QFWorld.zoneLevel(Math.hypot(x, z));
-    this.setText('zoneHud', level === 0 ? 'Zona segura' : `Peligro ${level} de ${QFWorld.PLANETS.length}`);
-    const goal = progress.mission && Progress.findMission(progress.mission);
-    const count = goal?.type === 'kill' ? ` ${progress.mission.done}/${goal.count}` : '';
-    this.setText('missionHud', goal ? `Misión: ${goal.text}${count}` : '');
+    const danger = this.world.dangerAt(Math.hypot(x, z));
+    this.setText('systemName', this.world.system.name);
+    this.setText('zoneHud', danger === 0 ? 'Zona segura' : `Peligro ${danger}`);
+    document.getElementById('zoneHud').classList.toggle('safe', danger === 0);
 
-    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 120);
-    document.getElementById('bossHud').classList.toggle('hidden', !boss);
-    if (!boss) return;
-    this.setText('bossName', boss.name);
-    document.getElementById('bossBar').style.transform = `scaleX(${boss.health / boss.data.maxHp})`;
+    const goal = progress.mission && Progress.findMission(progress.mission);
+    document.getElementById('missionHud').classList.toggle('hidden', !goal);
+    if (goal) {
+      this.setText('missionText', goal.text);
+      this.setText('missionCount', goal.type === 'kill' ? `${progress.mission.done} de ${goal.count}` : '');
+    }
+
+    // Último golpe recibido y qué lo causó
+    const hit = this.lastHit && tick - this.lastHit.tick < 200 ? this.lastHit : null;
+    document.getElementById('hitInfo').classList.toggle('hidden', !hit);
+    if (hit) this.setText('hitInfo', `-${hit.amount} ${hit.source}`);
+    this.updateBossHUD(x, z);
   }
   gameOver() {
     if (this.isGameOver) return;
@@ -3780,6 +4358,7 @@ class SpaceShooter {
   }
   showGameOverScreen(lost) {
     this.setText('finalScore', `Puntaje: ${this.progress.score}`);
+    this.setText('deathCause', `Te destruyó: ${this.lastHit?.source ?? 'causa desconocida'}`);
     this.setText('lostScrap', lost ? `Perdiste ${lost} de chatarra. Tus mejoras y armas siguen a salvo.` : '');
     document.getElementById('gameOver').classList.remove('hidden');
   }
@@ -3807,6 +4386,10 @@ class SpaceShooter {
     on('startBtn', () => this.startGame());
     on('continueBtn', () => this.continueGame());
     on('takeOffBtn', () => this.closeDialogue());
+    on('controlsBtn', () => {
+      this.toggleControls(!document.getElementById('controls').classList.contains('open'));
+      document.getElementById('controlsBtn').blur();
+    });
     on('playAgainBtn', () => {
       document.getElementById('gameOver').classList.add('hidden');
       this.resetPlayer();
@@ -3828,7 +4411,8 @@ class SpaceShooter {
       if (e.code === 'KeyE') this.startLanding();
       if (e.code === 'KeyF') this.spawnAlly();
       if (e.code === 'KeyM') this.minimapManager.toggleExpanded();
-      if (e.code.startsWith('Digit')) this.switchWeapon(Number(e.code.slice(5)));
+      if (e.code === 'KeyH') this.toggleControls(!document.getElementById('controls').classList.contains('open'));
+      if (e.code.startsWith('Digit')) this.switchWeapon(this.progress.loadout[Number(e.code.slice(5)) - 1]);
     });
     document.addEventListener('keyup', (e) => (this.keys[e.code] = false));
     // Al cambiar de ventana no llega el keyup: sin esto la nave queda acelerando o disparando
@@ -4023,9 +4607,15 @@ class SpaceShooter {
   setInitialWaypoint() {
     const { mission, conquered } = this.progress;
     const target = mission && Progress.findMission(mission).target;
-    const next = QFWorld.PLANETS.find(({ name }) => !conquered.includes(name));
+    const next = this.world.system.planets.find(({ name }) => !conquered.includes(name));
     const name = target || next?.name;
-    if (name) setTimeout(() => this.setPlanetWaypoint(name), 500);
+    setTimeout(() => {
+      if (name) this.setPlanetWaypoint(name);
+      else {
+        this.setStationWaypoint();
+        this.showNotification('Sistema liberado: viaja a otro desde la estación');
+      }
+    }, 500);
   }
 
   updateWeapons() {
@@ -4037,16 +4627,18 @@ class SpaceShooter {
       this.stopBeams();
       return;
     }
-    if (id === 5) this.updateLaserBeam();
-    if (id === 8) {
+    if (weapon.kind !== 'cloak') this.endCloak();
+    if (weapon.kind === 'beam') this.updateLaserBeam();
+    if (weapon.kind === 'tractor') {
       if (!this.tractorBeam) this.activateTractorBeam();
       this.player.energy -= weapon.energy;
       return;
     }
     if (this.tick < (this.nextShot[id] || 0)) return;
-    if (this.fireWeapon() === false) return;
+    if (this.fireWeapon(weapon) === false) return;
     this.player.energy -= weapon.energy;
     this.nextShot[id] = this.tick + Math.max(1, Math.round(weapon.cooldown * this.stats.cooldown));
+    this.net.pendingShot = id;
   }
 
   stopBeams() {
@@ -4068,55 +4660,50 @@ class SpaceShooter {
     return base * this.stats.damage * bonus;
   }
 
-  damageEnemy(enemy, amount, silent = false) {
+  damageEnemy(enemy, amount, { type = 'kinetic', dot = 0 } = {}, silent = false) {
     if (enemy.health <= 0) return;
-    if (this.net.connected) this.net.hit(enemy.id, amount);
-    else this.world.hit(enemy.id, amount, 'me');
+    const dotDamage = dot && this.playerDamage(dot);
+    if (this.net.connected) this.net.hit(enemy.id, amount, type, dotDamage);
+    else this.world.hit(enemy.id, amount, 'me', { type, dot: dotDamage });
+    const factor = QFWorld.effectiveness(enemy.data.cls, type);
+    enemy.numbers ??= { amount: 0, type, factor };
+    enemy.numbers.amount += amount * factor;
+    enemy.numbers.type = type;
+    enemy.numbers.factor = factor;
     if (!silent) this.audioManager.playEnemyHit();
   }
 
-  damagePlayer(amount) {
+  damagePlayer(amount, source) {
     if (this.isGameOver) return;
+    amount = Math.round(amount);
     const absorbed = Math.min(this.player.shield, amount);
     this.player.shield -= absorbed;
     this.player.health = Math.max(0, Math.round(this.player.health - (amount - absorbed)));
     this.shieldDelay = 180;
-    this.createExplosion(this.playerShip.position, 3, absorbed === amount ? 0x4facfe : 0xffffff);
+    const hull = absorbed < amount;
+    this.createExplosion(this.playerShip.position, 3, hull ? 0xffffff : 0x4facfe);
+    // Los golpes seguidos de lo mismo se suman en un solo aviso
+    const isSame = this.lastHit?.source === source && this.tick - this.lastHit.tick < 90;
+    this.lastHit = { source, amount: isSame ? this.lastHit.amount + amount : amount, tick: this.tick };
+    this.floatText(this.playerShip.position, `-${amount}`, hull ? 0xff6b6b : 0x7cc4ff, 'mine');
+    if (amount >= 40 || hull) this.flashScreen(hull);
     if (this.player.health === 0) this.gameOver();
   }
 
-  addBullet(position, angle, props = {}) {
-    const mesh = new THREE.Mesh(sharedSphere(0.2), new THREE.MeshBasicMaterial({ color: props.color || 0x00f2fe }));
-    mesh.renderOrder = 60;
-    mesh.position.set(position.x, 5.5, position.z);
-    const velocity = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(CONFIG.bullet.speed);
-    this.bullets.push({ mesh, velocity, life: CONFIG.bullet.life, ...props });
-    this.scene.add(mesh);
-  }
-
-  showRemoteShot(weapon, x, z, angle) {
-    const count = { 1: 1, 2: 3, 3: 5 }[weapon];
-    if (!count) return;
-    for (let i = 0; i < count; i++) {
-      const offset = count === 1 ? 0 : (i - (count - 1) / 2) * (Math.PI / 6 / (count - 1));
-      this.addBullet({ x, z }, angle + offset, { color: 0xffd166, visualOnly: true });
-    }
+  showRemoteShot(id, x, z, angle) {
+    const weapon = WEAPONS[id];
+    if (weapon?.kind === 'shots') this.spawnShots(weapon, { x, z }, angle, true);
+    else if (weapon?.kind === 'nova') this.flashArea({ x, z }, weapon.aoe, weaponColor(weapon));
   }
 
   updateLaserBeam() {
     const start = this.playerShip.position.clone();
-    start.y += 0.5;
-    const end = start.clone().add(this.getPlayerDirection().multiplyScalar(CONFIG.weapons.laser.maxDist));
+    const end = start.clone().addScaledVector(this.getPlayerDirection(), CONFIG.weapons.laser.maxDist);
     if (!this.laserBeam) {
-      this.laserBeam = new THREE.Line(
-        new THREE.BufferGeometry(),
-        new THREE.LineBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.8 })
-      );
-      this.laserBeam.frustumCulled = false;
-      this.laserBeam.renderOrder = 100;
+      this.laserBeam = this.createBeam(start, end, 0.35, weaponColor(WEAPONS[5]));
       this.scene.add(this.laserBeam);
     }
-    this.laserBeam.geometry.setFromPoints([start, end]);
+    this.placeBeam(this.laserBeam, start, end, 0.3 + Math.random() * 0.12);
     this.audioManager.playLaser();
   }
 
@@ -4159,7 +4746,7 @@ class SpaceShooter {
 
   getTargets() {
     const { x, z } = this.playerShip.position;
-    const targets = [{ id: 'me', x, z, active: this.landingState === 'none' && !this.isGameOver }];
+    const targets = [{ id: 'me', x, z, active: this.isTargetable() }];
     this.allies.forEach((ally, index) => {
       targets.push({ id: `a${index}`, x: ally.mesh.position.x, z: ally.mesh.position.z, active: ally.health > 0 });
     });
@@ -4169,8 +4756,15 @@ class SpaceShooter {
   handleWorldEvent(event) {
     const enemy = this.enemies[event.id];
     if (event.e === 'shot') this.createEnemyBullet(event);
-    else if (event.e === 'zone') this.createZone(event);
-    else if (event.e === 'boss') {
+    else if (event.e === 'zone') this.createZone(event, enemy);
+    else if (event.e === 'attack') {
+      enemy.attack = { kind: event.k, until: this.tick + event.t + 40 };
+      if (event.k === 'charge') {
+        enemy.windup = event.t;
+        this.createLane(enemy, event.a, event.t);
+      }
+    } else if (event.e === 'boss') {
+      enemy.attack = null;
       const distance = Math.hypot(enemy.data.x - this.playerShip.position.x, enemy.data.z - this.playerShip.position.z);
       if (distance < 200) this.showNotification(`Llegó el jefe: ${enemy.name}`, true);
       this.eventLogger.logSystem(`Jefe a la vista: ${enemy.name}`);
@@ -4183,11 +4777,18 @@ class SpaceShooter {
   }
 
   rewardKill(enemy, position) {
-    this.progress.score += enemy.data.score;
+    const { boss, score, scrap, planet } = enemy.data;
+    this.progress.score += score;
     this.eventLogger.logEnemyDefeated(enemy);
-    this.createArtifact(position, 'scrap', enemy.data.scrap);
+    this.createArtifact(position, 'scrap', scrap);
     if (Math.random() < 0.3) this.dropArtifact(position.clone().add(new THREE.Vector3(4, 0, 3)));
-    if (enemy.data.boss) this.conquerPlanet(enemy.data.planet.config);
+    // Cápsula con un arma: rara en la guardia, más probable en jefes que ya se vencieron
+    const isRepeat = boss && this.progress.conquered.includes(planet.config.name);
+    if (Math.random() < (isRepeat ? 0.4 : boss ? 0 : 0.025)) {
+      this.createArtifact(position.clone().add(new THREE.Vector3(-4, 0, 3)), 'crate');
+      this.showNotification('Soltó una cápsula: recógela', true);
+    }
+    if (boss) this.conquerPlanet(planet.config);
     else this.advanceMission('kill');
   }
 
@@ -4203,26 +4804,21 @@ class SpaceShooter {
     progress.save();
   }
 
-  resetWorld() {
-    this.world = new QFWorld.World();
-    this.enemies.forEach((enemy, index) => (enemy.data = this.world.enemies[index]));
-    this.planets.forEach((planet, index) => {
-      if (planet.body) planet.body = this.world.planets[index - 1];
-    });
-  }
-
   addScrap(amount) {
     this.progress.scrap += amount;
   }
 
   unlockWeapon(id) {
-    const { weapons } = this.progress;
+    const { weapons, loadout } = this.progress;
     if (weapons.includes(id)) return;
     weapons.push(id);
-    weapons.sort();
-    const text = `Nueva arma: ${WEAPONS[id].name} (${id})`;
-    this.showNotification(text, true);
-    this.eventLogger.logSystem(text);
+    weapons.sort((a, b) => a - b);
+    const equipped = loadout.length < LOADOUT_SIZE;
+    if (equipped) loadout.push(id);
+    this.renderWeaponBar();
+    this.showNotification(`Nueva arma: ${WEAPONS[id].name}`, true);
+    if (!equipped) this.showNotification('Equípala al aterrizar o en la estación');
+    this.eventLogger.logSystem(`Nueva arma: ${WEAPONS[id].name}`);
     this.audioManager.playPowerUp();
   }
 
@@ -4281,43 +4877,70 @@ class SpaceShooter {
   }
 
   setPlanetWaypoint(name) {
+    const system = QFWorld.systemOf(name);
+    if (system !== this.world.id) {
+      this.setStationWaypoint();
+      this.showNotification(`${name} está en ${QFWorld.SYSTEMS[system].name}: viaja desde la estación`);
+      return;
+    }
     const planet = this.findPlanetByName(name);
-    if (!planet) return;
     this.minimapManager.waypoint = { x: planet.center.x, z: planet.center.z, planet, type: 'planet' };
     this.showNavigationNotification(name);
   }
 
-  createZone({ x, z, r, t, d }) {
-    const material = () =>
-      new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.35, depthTest: false });
-    const mesh = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.6, r, 48), material());
-    ring.material.opacity = 0.9;
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 48), material());
-    ring.renderOrder = fill.renderOrder = 40;
-    mesh.add(ring, fill);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 4, z);
-    this.scene.add(mesh);
-    this.zones.push({ mesh, fill, radius: r, life: t, total: t, damage: d });
+  createZone({ k, x, z, r, t, d }, enemy) {
+    const isStorm = k === 'storm';
+    const color = isStorm ? 0xb48cff : 0xff8a2a;
+    const mark = createArea(r * 1.25, color, 0.1);
+    mark.position.set(x, 1, z);
+    mark.renderOrder = 40;
+    const body = new THREE.Mesh(
+      sharedSphere(1, 12),
+      new THREE.MeshBasicMaterial({ color: isStorm ? 0xe4d6ff : 0xffd9a0 })
+    );
+    body.renderOrder = 120;
+    this.scene.add(mark, body);
+    const origin = enemy.mesh.position.clone();
+    const source = `${QFWorld.ATTACKS[k].name} de ${enemy.name}`;
+    this.zones.push({ mark, body, isStorm, color, x, z, radius: r, life: t, total: t, damage: d, origin, source });
+    if (isStorm) this.flashBeam(origin, new THREE.Vector3(x, 30, z), 0.25, color, 25);
   }
 
   updateZones() {
     this.zones = this.zones.filter((zone) => {
       zone.life--;
-      zone.fill.scale.setScalar(Math.max(0.01, 1 - zone.life / zone.total));
-      if (zone.life > 0) return true;
-      const { x, z } = zone.mesh.position;
-      const position = new THREE.Vector3(x, 5, z);
-      this.createExplosion(position, zone.radius / 2, 0xff7a30);
-      this.audioManager.playExplosion(1, position, this.playerShip.position);
-      if (this.landingState === 'none' && position.distanceTo(this.playerShip.position) < zone.radius) {
-        this.damagePlayer(zone.damage);
+      const { mark, body, isStorm, x, z, radius, origin } = zone;
+      const progress = 1 - zone.life / zone.total;
+      // La marca se intensifica de forma pareja hasta el impacto, sin parpadear
+      mark.material.opacity = 0.12 + 0.83 * progress * progress;
+      if (isStorm) {
+        body.position.set(x, 30, z);
+        body.scale.setScalar(0.4 + progress * 2.2);
+      } else {
+        body.position.set(
+          origin.x + (x - origin.x) * progress,
+          5 + Math.sin(progress * Math.PI) * 34,
+          origin.z + (z - origin.z) * progress
+        );
+        body.scale.setScalar(1.3);
+        if (zone.life % 3 === 0) this.addSmoke(body.position, zone.color);
       }
-      this.allies.forEach((ally) => {
-        if (position.distanceTo(ally.mesh.position) < zone.radius) ally.health -= zone.damage;
-      });
-      this.removeMesh(zone.mesh);
+      if (zone.life > 0) return true;
+
+      const impact = new THREE.Vector3(x, 5, z);
+      if (isStorm) this.strikeLightning(impact, zone.color);
+      this.createExplosion(impact, radius / 2, zone.color);
+      this.flashArea(impact, radius * 1.25, zone.color, 45);
+      this.audioManager.playExplosion(1.5, impact, this.playerShip.position);
+      // Como el degradé: daño completo en el centro y un tercio en el borde
+      const damageAt = (position) => {
+        const distance = Math.hypot(position.x - x, position.z - z);
+        return distance < radius ? zone.damage * (1 - 0.67 * (distance / radius)) : 0;
+      };
+      const damage = this.landingState === 'none' ? damageAt(this.playerShip.position) : 0;
+      if (damage) this.damagePlayer(damage, zone.source);
+      this.allies.forEach((ally) => (ally.health -= damageAt(ally.mesh.position)));
+      this.removeZone(zone);
       return false;
     });
   }
@@ -4327,6 +4950,13 @@ class SpaceShooter {
     player.energy = Math.min(stats.energy, player.energy + 0.25);
     if (this.shieldDelay > 0) this.shieldDelay--;
     else player.shield = Math.min(stats.shield, player.shield + stats.shield / 300);
+    if (this.repairTicks > 0) {
+      this.repairTicks--;
+      player.health = Math.min(stats.health, player.health + stats.health * 0.002);
+      if (this.repairTicks === 0) player.health = Math.round(player.health);
+    }
+    if (this.cloakTicks === 1) this.endCloak();
+    else if (this.cloakTicks > 0) this.cloakTicks--;
     const { x, z } = this.playerShip.position;
     if (Math.hypot(x, z) < QFWorld.SAFE_RADIUS && this.tick % 2 === 0) {
       player.health = Math.min(stats.health, player.health + 1);
@@ -4336,12 +4966,13 @@ class SpaceShooter {
   keepInsideMap(position) {
     if (this.limitCooldown > 0) this.limitCooldown--;
     const distance = Math.hypot(position.x, position.z);
-    if (distance <= QFWorld.MAP_RADIUS) return;
-    position.x *= QFWorld.MAP_RADIUS / distance;
-    position.z *= QFWorld.MAP_RADIUS / distance;
+    const { mapRadius } = this.world;
+    if (distance <= mapRadius) return;
+    position.x *= mapRadius / distance;
+    position.z *= mapRadius / distance;
     if (this.limitCooldown > 0) return;
     this.limitCooldown = 300;
-    this.showNotification('Límite del sector');
+    this.showNotification('Límite del sistema');
   }
 
   setText(id, text) {
@@ -4367,7 +4998,7 @@ class SpaceShooter {
     this.progress = progress;
     this.selectedShipType = progress.ship;
     this.createPlayer();
-    this.resetWorld();
+    this.loadSystem(progress.system);
     this.resetPlayer();
     this.progress.save();
     await this.audioManager.start();
@@ -4375,6 +5006,10 @@ class SpaceShooter {
     this.gameStarted = true;
     this.setInitialWaypoint();
     this.net.connect();
+    // La ayuda de teclas se muestra al empezar y después se pliega sola
+    this.toggleControls(true);
+    clearTimeout(this.controlsTimer);
+    this.controlsTimer = setTimeout(() => this.toggleControls(false), 14000);
   }
 
   resetPlayer() {
@@ -4386,30 +5021,496 @@ class SpaceShooter {
     this.nextShot = {};
     this.keys = {};
     this.fireQueued = false;
+    this.lastHit = null;
     this.shieldDelay = 0;
+    this.repairTicks = 0;
     this.collisionCooldown = 0;
     this.planetHitCooldown = 0;
     this.playerVelocity.set(0, 0, 0);
-    this.switchWeapon(1);
+    this.clearObjects();
+    this.switchWeapon(this.progress.loadout[0]);
 
     this.landingState = 'none';
     this.landingTarget = null;
     this.removeLandingGlow();
     this.restorePlayerDepth();
-    this.minimapManager.clearWaypoint();
-    this.removeWaypointIndicator();
-    this.waypointReachedCooldown = 0;
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.landingPrompts.forEach((prompt) => (prompt.style.display = 'none'));
-    const lists = ['allies', 'trails', 'bullets', 'enemyBullets', 'zones', 'artifacts', 'mines', 'empBursts'];
-    [...lists, 'homingMissiles', 'explosions'].forEach((list) => {
-      this[list].forEach((item) => this.removeMesh(item.mesh));
-      this[list] = [];
-    });
     this.playerShip.scale.setScalar(1);
     this.playerShip.position.copy(this.findSpawnPoint());
     this.followPlayer();
     this.updateHUD();
+  }
+
+  loadSystem(id) {
+    this.planets.forEach(({ mesh }) => mesh.material.map?.dispose());
+    this.scenery.forEach((mesh) => this.removeMesh(mesh));
+    this.landingPrompts.forEach((prompt) => prompt.remove());
+    this.landingPrompts.clear();
+    this.world = new QFWorld.World(id);
+    this.look = SYSTEM_LOOKS[this.world.id];
+    this.scenery = [];
+    const add = (mesh) => {
+      this.scenery.push(mesh);
+      this.scene.add(mesh);
+      return mesh;
+    };
+    this.sunLight.color.setHex(this.look.light);
+
+    const sun = PlanetFactory.create(null, { radius: this.look.sunRadius, color: this.look.sun, irregularity: 0 });
+    this.planets = [sun, ...this.world.planets.map((body) => PlanetFactory.create(body))];
+    this.planets.forEach((planet) => add(planet.mesh));
+
+    const { name, radius, x, z } = QFWorld.STATION;
+    this.station = {
+      isStation: true,
+      name: `${name} ${this.world.system.name}`,
+      mesh: add(createStation(this.look.light)),
+      center: new THREE.Vector3(x, 0, z),
+      config: { radius, color: 0xffffff }
+    };
+    this.station.mesh.position.copy(this.station.center);
+
+    add(createArea(QFWorld.SAFE_RADIUS * 1.15, 0x00ff96, 0.4));
+    add(createArea(this.world.mapRadius * 1.1, 0xff3c46, 0.55, 'rim'));
+    this.threatAreas = this.planets.slice(1).map((planet) => {
+      const guardRange = 48; // patrulla más alcance de los enemigos
+      const radius = planet.config.radius + guardRange;
+      return { planet, radius, hostile: true, mesh: add(createArea(radius, 0xff4646, 0.4)) };
+    });
+
+    this.enemies = this.world.enemies.map((data) => new Enemy(data, this.look.tint));
+    this.enemies.forEach((enemy) => add(enemy.mesh));
+  }
+
+  isTargetable() {
+    return this.landingState === 'none' && !this.isGameOver && this.cloakTicks === 0;
+  }
+
+  travel(id) {
+    if (this.isTravelling || this.landingState !== 'landed' || id === this.world.id) return;
+    this.isTravelling = true;
+    const screen = document.getElementById('warp');
+    this.setText('warpName', QFWorld.SYSTEMS[id].name);
+    screen.classList.remove('hidden');
+    this.audioManager.playTakeoff();
+    this.net.disconnect();
+    // Se cambia el sistema con la pantalla cubierta
+    setTimeout(() => {
+      document.getElementById('dialogueSystem').classList.add('hidden');
+      this.progress.system = id;
+      this.clearObjects();
+      this.loadSystem(id);
+      this.landingState = 'none';
+      this.landingTarget = null;
+      this.playerShip.scale.setScalar(1);
+      this.playerShip.position.set(this.station.center.x - 14, 5, this.station.center.z + 14);
+      this.playerVelocity.set(0, 0, 0);
+      this.followPlayer();
+      this.progress.save();
+      this.net.connect();
+    }, 700);
+    setTimeout(() => {
+      screen.classList.add('hidden');
+      this.isTravelling = false;
+      this.showNotification(`Sistema ${QFWorld.SYSTEMS[id].name}`, true);
+      this.setInitialWaypoint();
+    }, 1500);
+  }
+
+  setStationWaypoint() {
+    const { x, z } = this.station.center;
+    this.minimapManager.waypoint = { x, z, planet: this.station, type: 'planet' };
+  }
+
+  landingRange({ isStation }) {
+    return isStation ? 24 : 80;
+  }
+
+  showPlanetStory(name) {
+    const { dialogue } = this.landingTarget.config;
+    const image = document.getElementById('planetImage');
+    const img = document.createElement('img');
+    img.src = dialogue.image;
+    img.alt = name;
+    img.onerror = () => (image.textContent = '🪐');
+    image.replaceChildren(img);
+    // "Asteria Prime" marca visited_asteria, que es como lo nombran los flagTexts
+    const { visited } = this.progress;
+    let text = dialogue.baseText;
+    const extra = Object.entries(dialogue.flagTexts || {}).find(([flag]) => visited.includes(flag));
+    if (extra) text += ' ' + extra[1];
+    const flag = `visited_${name.toLowerCase().split(' ')[0]}`;
+    if (!visited.includes(flag)) visited.push(flag);
+    this.advanceMission('visit', name);
+    this.planetMenu.open(name);
+    this.typeWriter(text, 'dialogueText');
+  }
+
+  toggleWeapon(id) {
+    const { loadout } = this.progress;
+    const slot = loadout.indexOf(id);
+    if (slot >= 0 && loadout.length > 1) loadout.splice(slot, 1);
+    else if (slot < 0 && loadout.length < LOADOUT_SIZE) loadout.push(id);
+    if (!loadout.includes(this.player.currentWeapon)) this.switchWeapon(loadout[0]);
+    this.renderWeaponBar();
+    this.progress.save();
+  }
+
+  renderWeaponBar() {
+    const { loadout } = this.progress;
+    this.weaponSlots = loadout.map((id, index) => {
+      const weapon = WEAPONS[id];
+      const slot = document.createElement('button');
+      slot.className = 'weapon-slot';
+      slot.classList.toggle('active', id === this.player.currentWeapon);
+      slot.style.setProperty('--type', cssColor(weaponColor(weapon)));
+      const key = document.createElement('kbd');
+      key.textContent = index + 1;
+      const name = document.createElement('span');
+      name.textContent = weapon.name;
+      const cooldown = document.createElement('i');
+      slot.append(cooldown, key, name);
+      slot.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.switchWeapon(id);
+      });
+      return { id, slot, cooldown };
+    });
+    document.getElementById('weaponBar').replaceChildren(...this.weaponSlots.map(({ slot }) => slot));
+  }
+
+  spawnShots(weapon, position, angle, visualOnly = false) {
+    const { count = 1, spread = 0, jitter = 0, size = 0.25, speed = CONFIG.bullet.speed } = weapon;
+    const { life = CONFIG.bullet.life } = weapon;
+    const color = weaponColor(weapon);
+    for (let i = 0; i < count; i++) {
+      const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
+      const direction = angle + offset + (Math.random() - 0.5) * 2 * jitter;
+      const mesh = new THREE.Mesh(
+        sharedSphere(size),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false })
+      );
+      mesh.renderOrder = 60;
+      mesh.position.set(position.x, 5.5, position.z);
+      this.scene.add(mesh);
+      this.bullets.push({
+        mesh,
+        weapon,
+        velocity: new THREE.Vector3(Math.sin(direction), 0, Math.cos(direction)).multiplyScalar(speed),
+        speed,
+        life,
+        maxLife: life,
+        damage: visualOnly ? 0 : this.playerDamage(weapon.damage),
+        hit: weapon.pierce ? new Set() : null,
+        target: null,
+        visualOnly
+      });
+    }
+  }
+
+  findNearestEnemy(position, range, skip = () => false) {
+    let nearest = null;
+    this.enemies.forEach((enemy) => {
+      if (enemy.health <= 0 || skip(enemy)) return;
+      const distance = enemy.mesh.position.distanceTo(position) - enemy.hitRadius;
+      if (distance >= range) return;
+      range = distance;
+      nearest = enemy;
+    });
+    return nearest;
+  }
+
+  explodeAt(position, radius, damage, weapon) {
+    this.flashArea(position, radius, weaponColor(weapon));
+    this.createExplosion(position, radius * 0.3, weaponColor(weapon));
+    this.enemies.forEach((enemy) => {
+      if (position.distanceTo(enemy.mesh.position) < radius + enemy.hitRadius * 0.6) {
+        this.damageEnemy(enemy, damage, weapon, true);
+      }
+    });
+  }
+
+  updateCharges() {
+    this.charges = this.charges.filter((charge) => {
+      charge.life--;
+      const { position } = charge.enemy.mesh;
+      if (charge.life % 12 === 0) this.createExplosion(position, 1, 0xffffff);
+      if (charge.life > 0 && charge.enemy.health > 0) return true;
+      this.explodeAt(position.clone(), charge.weapon.aoe, charge.damage, charge.weapon);
+      this.audioManager.playExplosion(1, position, this.playerShip.position);
+      return false;
+    });
+  }
+
+  createCloud(position, weapon) {
+    const mesh = createArea(weapon.aoe, weaponColor(weapon), 0.7);
+    mesh.position.set(position.x, 3, position.z);
+    mesh.renderOrder = 45;
+    this.scene.add(mesh);
+    this.clouds.push({ mesh, weapon, life: 300, damage: this.playerDamage(weapon.damage) });
+  }
+
+  updateClouds() {
+    this.clouds = this.clouds.filter((cloud) => {
+      cloud.life--;
+      const { mesh, weapon } = cloud;
+      mesh.material.opacity = Math.min(0.7, cloud.life / 60);
+      if (cloud.life % 30 === 0) {
+        this.enemies.forEach((enemy) => {
+          const { x, z } = enemy.mesh.position;
+          const distance = Math.hypot(x - mesh.position.x, z - mesh.position.z);
+          if (distance < weapon.aoe + enemy.hitRadius * 0.6) this.damageEnemy(enemy, cloud.damage, weapon, true);
+        });
+      }
+      if (cloud.life > 0) return true;
+      this.removeMesh(mesh);
+      return false;
+    });
+  }
+
+  fireRail(weapon) {
+    const end = this.hitAlongLine(weapon, weapon.range);
+    this.flashBeam(this.playerShip.position, end, 0.6, weaponColor(weapon), 22);
+    this.audioManager.playShotgun();
+    return true;
+  }
+
+  hitAlongLine(weapon, range) {
+    const start = this.playerShip.position;
+    const end = start.clone().addScaledVector(this.getPlayerDirection(), range);
+    const damage = this.playerDamage(weapon.damage);
+    this.enemies.forEach((enemy) => {
+      if (enemy.health <= 0) return;
+      if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius) {
+        this.damageEnemy(enemy, damage, weapon);
+      }
+    });
+    return end;
+  }
+
+  fireChain(weapon) {
+    const reached = new Set();
+    let from = this.playerShip.position;
+    let range = weapon.range;
+    for (let i = 0; i < weapon.jumps; i++) {
+      const enemy = this.findNearestEnemy(from, range, (e) => reached.has(e.id));
+      if (!enemy) break;
+      reached.add(enemy.id);
+      this.flashBeam(from, enemy.mesh.position, 0.3, weaponColor(weapon), 12);
+      this.damageEnemy(enemy, this.playerDamage(weapon.damage), weapon);
+      from = enemy.mesh.position.clone();
+      range = 28;
+    }
+    if (reached.size) this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position);
+    return reached.size > 0;
+  }
+
+  blink(weapon) {
+    const { position } = this.playerShip;
+    this.flashArea(position, 7, 0xb9a7ff);
+    const start = position.clone();
+    position.addScaledVector(this.getPlayerDirection(), weapon.range);
+    this.pushOutOfPlanets(position, 4);
+    this.keepInsideMap(position);
+    this.flashBeam(start, position, 0.4, 0xb9a7ff, 16);
+    this.flashArea(position, 7, 0xb9a7ff);
+    this.audioManager.playWeaponSwitch();
+    return true;
+  }
+
+  setShipOpacity(opacity) {
+    this.playerShip.traverse((child) => {
+      if (!child.material) return;
+      child.material.userData.opacity ??= child.material.opacity;
+      child.material.transparent = true;
+      child.material.opacity = Math.min(child.material.userData.opacity, opacity);
+    });
+  }
+
+  endCloak() {
+    if (this.cloakTicks === 0) return;
+    this.cloakTicks = 0;
+    this.setShipOpacity(1);
+  }
+
+  showDamageNumbers() {
+    this.enemies.forEach((enemy) => {
+      if (!enemy.numbers) return;
+      const { amount, type, factor } = enemy.numbers;
+      enemy.numbers = null;
+      const mark = factor > 1 ? ' ▲' : factor < 1 ? ' ▼' : '';
+      const className = factor > 1 ? 'weak' : factor < 1 ? 'resist' : '';
+      this.floatText(enemy.mesh.position, Math.round(amount) + mark, QFWorld.DAMAGE_TYPES[type].color, className);
+    });
+  }
+
+  floatText(position, text, color, className = '') {
+    const layer = document.getElementById('floatingTexts');
+    if (layer.childElementCount > 40) return;
+    const point = new THREE.Vector3(position.x, 9, position.z).project(this.camera);
+    if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return;
+    const element = document.createElement('span');
+    element.className = `floating-text ${className}`;
+    element.textContent = text;
+    element.style.color = cssColor(color);
+    element.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 30}px`;
+    element.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight}px`;
+    layer.append(element);
+    setTimeout(() => element.remove(), 900);
+  }
+
+  flashScreen(hull) {
+    const element = document.getElementById('hitFlash');
+    element.className = hull ? 'hull' : 'shield';
+    element.getAnimations().forEach((animation) => animation.cancel());
+    element.animate([{ opacity: 0.9 }, { opacity: 0 }], 450);
+  }
+
+  removeZone({ mark, body }) {
+    this.removeMesh(mark);
+    this.removeMesh(body);
+  }
+
+  strikeLightning(impact, color) {
+    let from = new THREE.Vector3(impact.x, 32, impact.z);
+    for (let i = 1; i <= 5; i++) {
+      const wobble = i === 5 ? 0 : 5;
+      const to = new THREE.Vector3(
+        impact.x + (Math.random() - 0.5) * wobble,
+        32 - (27 * i) / 5,
+        impact.z + (Math.random() - 0.5) * wobble
+      );
+      this.flashBeam(from, to, 0.5, i % 2 ? 0xffffff : color, 16);
+      from = to;
+    }
+  }
+
+  addSmoke(position, color) {
+    const mesh = new THREE.Mesh(
+      sharedSphere(1, 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false })
+    );
+    mesh.position.copy(position);
+    mesh.renderOrder = 110;
+    this.trails.push({ mesh, life: 28, maxLife: 28, size: 0.8 });
+    this.scene.add(mesh);
+  }
+
+  createLane(enemy, angle, windup) {
+    const length = 78;
+    const lane = createArea(1, 0xff5a2a, 0.1, 'lane');
+    lane.scale.set(10, length / 2, 1);
+    lane.position.set(0, 0, -length / 2);
+    const mesh = new THREE.Group();
+    mesh.add(lane);
+    mesh.position.set(enemy.data.x, 1, enemy.data.z);
+    mesh.rotation.y = angle + Math.PI;
+    lane.renderOrder = 40;
+    this.scene.add(mesh);
+    this.lanes.push({ mesh, lane, enemy, life: windup + 25, total: windup + 25, windup });
+  }
+
+  updateLanes() {
+    this.lanes = this.lanes.filter((item) => {
+      item.life--;
+      const age = item.total - item.life;
+      item.lane.material.opacity = age < item.windup ? 0.15 + 0.75 * (age / item.windup) : item.life / 28;
+      // El pulso EMP o la muerte del jefe cancelan la embestida
+      const cancelled = item.enemy.health <= 0 || item.enemy.data.fx & 1;
+      if (cancelled) item.enemy.windup = item.enemy.dash = 0;
+      if (item.life > 0 && !cancelled) return true;
+      this.removeMesh(item.mesh);
+      return false;
+    });
+  }
+
+  flashArea(position, radius, color, life = 26) {
+    const mesh = createArea(radius, color, 0.9);
+    mesh.position.set(position.x, 2, position.z);
+    mesh.renderOrder = 42;
+    this.scene.add(mesh);
+    this.flashes.push({ mesh, material: mesh.material, life, total: life });
+  }
+
+  createBeam(start, end, width, color) {
+    const mesh = new THREE.Mesh(
+      unitCylinder,
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    mesh.renderOrder = 100;
+    this.placeBeam(mesh, start, end, width);
+    return mesh;
+  }
+
+  placeBeam(mesh, start, end, width) {
+    const direction = new THREE.Vector3().subVectors(end, start);
+    mesh.position.copy(start).addScaledVector(direction, 0.5);
+    mesh.scale.set(width, direction.length() || 0.01, width);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  }
+
+  flashBeam(start, end, width, color, life) {
+    const mesh = this.createBeam(start, end, width, color);
+    this.scene.add(mesh);
+    this.flashes.push({ mesh, material: mesh.material, life, total: life });
+  }
+
+  updateFlashes() {
+    this.flashes = this.flashes.filter((flash) => {
+      flash.life--;
+      flash.material.opacity = 0.9 * (flash.life / flash.total);
+      if (flash.life > 0) return true;
+      this.removeMesh(flash.mesh);
+      return false;
+    });
+  }
+
+  openCrate() {
+    const missing = CRATE_WEAPONS.filter((id) => !this.progress.weapons.includes(id));
+    if (missing.length) this.unlockWeapon(missing[Math.floor(Math.random() * missing.length)]);
+    else {
+      this.addScrap(150);
+      this.showNotification('Cápsula: +150 de chatarra', true);
+    }
+    this.progress.save();
+  }
+
+  updateBossHUD(x, z) {
+    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 120);
+    document.getElementById('bossHud').classList.toggle('hidden', !boss);
+    if (!boss) return;
+    const { CLASSES, DAMAGE_TYPES, ATTACKS } = QFWorld;
+    const weak = DAMAGE_TYPES[CLASSES[boss.data.cls].weak];
+    this.setText('bossName', boss.name);
+    this.setText('bossWeak', `Débil a ${weak.name.toLowerCase()}`);
+    document.getElementById('bossWeak').style.color = cssColor(weak.color);
+    document.getElementById('bossBar').style.transform = `scaleX(${boss.health / boss.data.maxHp})`;
+    const attack = boss.attack && this.tick < boss.attack.until ? ATTACKS[boss.attack.kind] : null;
+    document.getElementById('bossAttack').classList.toggle('hidden', !attack);
+    if (!attack) return;
+    this.setText('attackName', attack.name);
+    this.setText('attackTip', attack.tip);
+  }
+
+  toggleControls(open) {
+    document.getElementById('controls').classList.toggle('open', open);
+  }
+
+  clearObjects() {
+    this.stopBeams();
+    this.endCloak();
+    this.zones.forEach((zone) => this.removeZone(zone));
+    this.zones = [];
+    this.charges = [];
+    const lists = ['allies', 'trails', 'bullets', 'enemyBullets', 'lanes', 'artifacts', 'mines', 'clouds'];
+    [...lists, 'empBursts', 'explosions', 'flashes'].forEach((list) => {
+      this[list].forEach((item) => this.removeMesh(item.mesh));
+      this[list] = [];
+    });
+    this.minimapManager.clearWaypoint();
+    this.removeWaypointIndicator();
+    this.waypointReachedCooldown = 0;
   }
 }
 const game = new SpaceShooter();

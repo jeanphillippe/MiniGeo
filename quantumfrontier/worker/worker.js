@@ -1,20 +1,20 @@
 // Servidor multijugador de Quantum Frontier.
-// Un Durable Object por sala: reenvía las naves y controla la vida de los enemigos y jefes.
+// Un Durable Object por sala y sistema solar: reenvía las naves y controla la vida de los enemigos y jefes.
 import { DurableObject } from 'cloudflare:workers';
 import '../assets/world.js'; // el mismo mundo que usa el juego en modo solo
 
-const { World } = globalThis.QFWorld;
+const { World, SYSTEMS, TYPE_LIST } = globalThis.QFWorld;
 const STEP = 1000 / 60;
 const EPOCH = Date.UTC(2026, 11, 1); // debe coincidir con NetClient.worldTicks()
 const TICK_MS = 100; // cada cuánto se envía el estado de los enemigos
 const MAX_STEPS = 60; // si el servidor estuvo detenido no recupera más de un segundo
 const HIT_RANGE = 140; // distancia máxima a la que un jugador puede dañar
-const MAX_DAMAGE_PER_SECOND = 4000; // por jugador, sumando todos los enemigos
+const MAX_DAMAGE_PER_SECOND = 6000; // por jugador, sumando todos los enemigos
 
 const MAX_PLAYERS = 12;
 const MAX_MESSAGES_PER_SECOND = 20;
 const IDLE_MS = 2 * 60 * 1000; // sin mensajes durante este tiempo, se corta la conexión
-const MAX_MESSAGE_LENGTH = 1500;
+const MAX_MESSAGE_LENGTH = 2500;
 
 // Códigos de cierre que entiende el cliente
 const CLOSE_IDLE = 4000;
@@ -23,13 +23,16 @@ const CLOSE_ABUSE = 4002;
 
 const number = (value, min, max) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : 0);
 
+const readSystem = (request) => new URL(request.url).searchParams.get('system') || 'helios';
+
 export class Room extends DurableObject {
   players = new Map(); // socket -> jugador
   timer = null;
   loop = null;
-  world = new World();
+  world = null;
 
-  async fetch() {
+  async fetch(request) {
+    this.world ??= new World(readSystem(request));
     const { 0: client, 1: ws } = new WebSocketPair();
     ws.accept();
     if (this.players.size >= MAX_PLAYERS) {
@@ -40,7 +43,7 @@ export class Room extends DurableObject {
       id: crypto.randomUUID().slice(0, 8),
       joined: false,
       state: { x: 0, z: 0, r: 0, h: 0 },
-      landed: false,
+      hidden: false, // aterrizado o camuflado: los enemigos no lo atacan
       damageLeft: MAX_DAMAGE_PER_SECOND,
       ship: 'player',
       lastSeen: Date.now(),
@@ -95,13 +98,13 @@ export class Room extends DurableObject {
       this.broadcast({ t: 'join', p: this.describe(player) }, ws);
     } else if (msg.t === 's' && player.joined) {
       player.state = state;
-      player.landed = msg.l === 1;
+      player.hidden = msg.l === 1;
       this.applyActions(player, msg);
-      this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 8)) }, ws);
+      this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 99)) }, ws);
     }
   }
 
-  // k: daño [enemigo, cantidad] · p: rayo tractor [enemigo, distancia] · m: paralizados por el EMP
+  // k: daño [enemigo, cantidad, tipo, daño continuo] · p: rayo tractor [enemigo, distancia] · m: paralizados por el EMP
   applyActions(player, { k, p, m }) {
     const { x, z, h } = player.state;
     if (h === 0) return;
@@ -119,8 +122,10 @@ export class Room extends DurableObject {
     list(k).forEach((item) => {
       if (!Array.isArray(item) || !reachable(item[0])) return;
       const damage = number(item[1], 0, player.damageLeft);
-      player.damageLeft -= damage;
-      this.world.hit(item[0], damage, player.id, this.joined().length);
+      const dot = number(item[3], 0, player.damageLeft - damage);
+      player.damageLeft -= damage + dot;
+      const type = TYPE_LIST[item[2]] ?? 'kinetic';
+      this.world.hit(item[0], damage, player.id, { type, dot, players: this.joined().length });
     });
   }
 
@@ -140,11 +145,11 @@ export class Room extends DurableObject {
     const { world } = this;
     const now = Math.floor((Date.now() - EPOCH) / STEP);
     if (now - world.ticks > MAX_STEPS) world.ticks = now - MAX_STEPS;
-    const targets = this.joined().map(({ id, state, landed }) => ({
+    const targets = this.joined().map(({ id, state, hidden }) => ({
       id,
       x: state.x,
       z: state.z,
-      active: state.h > 0 && !landed
+      active: state.h > 0 && !hidden
     }));
     while (world.ticks < now) world.step(targets);
     const e = world.packChanges();
@@ -206,6 +211,8 @@ export default {
     }
     const room = new URL(request.url).searchParams.get('room') || 'lobby';
     if (!/^[\w-]{1,40}$/.test(room)) return new Response('Sala inválida', { status: 400 });
-    return env.ROOM.get(env.ROOM.idFromName(room)).fetch(request);
+    const system = readSystem(request);
+    if (!Object.hasOwn(SYSTEMS, system)) return new Response('Sistema inválido', { status: 400 });
+    return env.ROOM.get(env.ROOM.idFromName(`${room}/${system}`)).fetch(request);
   }
 };

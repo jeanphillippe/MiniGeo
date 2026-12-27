@@ -846,27 +846,13 @@ const BOSS_TEMPLATES = {
   }
 };
 const BOSS_SCALE = 2.8;
-const STATION_TEMPLATE = {
-  type: 'tie',
-  scale: 2.3,
-  cockpit: 'cylinder',
-  cockpitScale: 1.5,
-  panelCount: 4,
-  panelShape: 'square',
-  panelSize: 1.3,
-  panelDist: 3.5,
-  panelThick: 0.7,
-  panelRotX: 25,
-  strutThick: 0.22,
-  ring: 3.3,
-  ringThick: 0.32,
-  ringPods: 8,
-  core: 1.1,
-  primaryColor: 0xb4c0d0,
-  secondaryColor: 0x5c6880,
-  accentColor: 0x7ae0ff,
-  cockpitColor: 0x4ac8ff
-};
+// Naves de la patrulla de la estación, en el orden de PATROL (world.js): blanco y verde agua, como la zona segura
+const PATROL_COLORS = { primaryColor: 0xe8eef4, secondaryColor: 0x1f7a68, accentColor: 0x3dffc0, cockpitColor: 0x0e3a40 };
+const PATROL_TEMPLATES = [
+  { ...SHIP_TEMPLATES.interceptor, ...PATROL_COLORS },
+  { ...SHIP_TEMPLATES.heavy, ...PATROL_COLORS, scale: (SHIP_TEMPLATES.heavy.scale || 1) * 1.35, turrets: 2 },
+  { ...SHIP_TEMPLATES.scout, ...PATROL_COLORS }
+];
 
 // ---------- Construcción ----------
 // Junta las piezas de una nave en una malla por material: muchas piezas, pocas órdenes de dibujo

@@ -1,11 +1,11 @@
 /*
  * Quantum Frontier
  * Índice: CONFIG y WEAPONS (balance) · áreas del piso · PlanetFactory (historias) ·
- * NetClient (cooperativo) · MinimapManager · AudioManager · EventLogger · Enemy ·
+ * NetClient (cooperativo) · MinimapManager · AudioManager · EventLogger · Enemy · PatrolShip ·
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
- * El chat y los grupos están en chat.js.
+ * El chat y los grupos están en chat.js. El mapa estelar y el salto entre sistemas, en travel.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
  */
 const CONFIG = {
@@ -19,7 +19,8 @@ const CONFIG = {
   player: {
     acc: 0.1,
     maxSpeed: 0.8,
-    friction: 0.92
+    friction: 0.92,
+    cruise: 1.4 // cuánto más rápido va, como máximo, al viajar sin enemigos cerca
   },
   bullet: {
     speed: 2,
@@ -399,14 +400,7 @@ function softTexture(kind) {
       [0.7, 0.3],
       [0.9, 0.08],
       [1, 0]
-    ], // intenso en el centro, se desvanece
-    rim: [
-      [0, 0],
-      [0.6, 0],
-      [0.67, 0.35],
-      [0.76, 0.9],
-      [1, 0.9]
-    ] // borde del mapa
+    ] // intenso en el centro, se desvanece
   };
   let gradient;
   if (kind === 'lane') {
@@ -619,13 +613,13 @@ class PlanetFactory {
     }
   ];
 
-  static create(body) {
+  static create(body, clouds) {
     const { name, radius } = body.config;
     const { kind, colors, glow } = PLANET_LOOKS[name];
     const config = this.configs.find((item) => item.dialogue.name === name);
     const center = new THREE.Vector3(body.x, 0, body.z);
     return {
-      mesh: createPlanetMesh(name, radius),
+      mesh: createPlanetMesh(name, radius, clouds),
       air: createAtmosphere(radius, name, center),
       body,
       center,
@@ -725,6 +719,7 @@ class NetClient {
   handle(msg) {
     if (msg.t === 'w') {
       this.game.world.unpack(msg.e);
+      this.game.world.unpackPatrol(msg.g);
       msg.v.forEach((event) => this.game.handleWorldEvent(event));
     } else if (msg.t === 'hi') {
       this.id = msg.id;
@@ -732,6 +727,7 @@ class NetClient {
       this.retryDelay = 2000;
       this.clearActions();
       this.game.world.unpack(msg.w);
+      this.game.world.unpackPatrol(msg.g);
       msg.players.forEach((p) => this.addPlayer(p));
       this.introduce();
       this.game.eventLogger.logSystem(`Conectado a la sala (${this.players.size + 1} en línea)`);
@@ -804,6 +800,12 @@ class NetClient {
   }
   interpolate() {
     const time = performance.now() - CONFIG.net.delay;
+    const { world, playerShip } = this.game;
+    // El mapa da la vuelta: cada nave se dibuja del lado que queda más cerca
+    const place = (ship, x, z) => {
+      const { position } = playerShip;
+      ship.position.set(position.x + world.wrap(x - position.x), 5, position.z + world.wrap(z - position.z));
+    };
     this.players.forEach(({ ship, snaps }) => {
       while (snaps.length > 1 && snaps[1].time <= time) {
         snaps.shift();
@@ -812,12 +814,12 @@ class NetClient {
       }
       const [a, b] = snaps;
       if (!b) {
-        ship.position.set(a.x, 5, a.z);
+        place(ship, a.x, a.z);
         ship.rotation.y = a.r;
         return;
       }
       const k = Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time || 1)));
-      ship.position.set(a.x + (b.x - a.x) * k, 5, a.z + (b.z - a.z) * k);
+      place(ship, a.x + world.wrap(b.x - a.x) * k, a.z + world.wrap(b.z - a.z) * k);
       const turn = Math.atan2(Math.sin(b.r - a.r), Math.cos(b.r - a.r));
       ship.rotation.y = a.r + turn * k;
     });
@@ -892,7 +894,8 @@ class NetClient {
     this.clearActions();
   }
 }
-const MAP_TILT = Math.SQRT1_2; // cuánto achica lo vertical la cámara, inclinada 45 grados
+const MAP_TILT = QFWorld.TILT; // cuánto achica lo vertical la cámara, inclinada 45 grados
+const MAP_SPAN = 980; // cuánto se ve en el mapa chico, de lado a lado
 class MinimapManager {
   constructor() {
     this.canvas = document.getElementById('minimapCanvas');
@@ -925,8 +928,11 @@ class MinimapManager {
   setWaypoint(event) {
     const rect = this.canvas.getBoundingClientRect();
     const view = this.getView(game.playerShip.position);
-    const x = (((event.clientX - rect.left) / rect.width - 0.5) * view.width) / view.scale + view.x;
-    const z = (((event.clientY - rect.top) / rect.height - 0.5) * view.height) / (view.scale * MAP_TILT) + view.z;
+    const { world } = game;
+    const x = world.wrap((((event.clientX - rect.left) / rect.width - 0.5) * view.width) / view.scale + view.x);
+    const z = world.wrap(
+      (((event.clientY - rect.top) / rect.height - 0.5) * view.height) / (view.scale * MAP_TILT) + view.z
+    );
     let planet = null;
     let nearest = Infinity;
     [...game.planets, game.station].forEach((candidate) => {
@@ -964,155 +970,182 @@ class MinimapManager {
       canvas.height = pixelsY;
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    // El mapa tiene la misma inclinación que la vista: lo que en el mapa queda en diagonal, en pantalla también
-    const toMap = (x, z) => [(x - view.x) * scale + width / 2, (z - view.z) * scale * MAP_TILT + height / 2];
-    const circle = (x, z, radius) => {
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = expanded ? 'rgba(4, 8, 24, 0.66)' : 'rgba(4, 8, 24, 0.7)'; // deja ver el espacio detrás
+    ctx.fillRect(0, 0, width, height);
+
+    // El mapa no tiene bordes: se dibuja repetido hacia los lados que entran en la vista
+    const side = game.world.half * 2;
+    const labels = [];
+    for (let i = -1; i <= 1; i++) {
+      for (let k = -1; k <= 1; k++) {
+        const x = (i * side - view.x) * scale + width / 2;
+        const y = (k * side - view.z) * scale * MAP_TILT + height / 2;
+        const [halfX, halfY] = [(side / 2) * scale, (side / 2) * scale * MAP_TILT];
+        if (x + halfX < 0 || y + halfY < 0 || x - halfX > width || y - halfY > height) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        const isMain = i === 0 && k === 0;
+        if (expanded && !isMain) ctx.globalAlpha = 0.4;
+        this.drawSystem({ planets, enemies, conquered, scale, labels: isMain && expanded ? labels : null });
+        ctx.restore();
+      }
+    }
+    // Lo que sigue se ubica del lado más cercano al centro de la vista
+    const toMap = (x, z) => [
+      game.world.wrap(x - view.x) * scale + width / 2,
+      game.world.wrap(z - view.z) * scale * MAP_TILT + height / 2
+    ];
+    const dot = ([x, y], radius, color, border) => {
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(...toMap(x, z), radius, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      if (!border) return;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = border;
+      ctx.stroke();
+    };
+    otherPlayers.forEach(({ id, position, isGroup }) => {
+      const color = isGroup ? '#4dffa6' : `hsl(${hashStringToHue(id) * 360}, 70%, 60%)`;
+      dot(toMap(position.x, position.z), isGroup ? 4 : 3, color, '#ffffff');
+    });
+
+    const [playerX, playerY] = toMap(playerPos.x, playerPos.z);
+    if (this.waypoint) this.drawWaypoint(playerPos, toMap, dot, scale);
+    // La nave: punta que mira hacia donde vuela
+    const heading = Math.atan2(Math.sin(playerAngle), Math.cos(playerAngle) * MAP_TILT);
+    this.drawArrow(playerX, playerY, Math.PI - heading, expanded ? 6.5 : 7.5, '#6ff4ff', '#03222b');
+  }
+  // Punta de navegación con borde. angle: 0 apunta hacia arriba
+  drawArrow(x, y, angle, size, color, border) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    arrowPath(ctx, size);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = border;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+  drawWaypoint(playerPos, toMap, dot, scale) {
+    const { ctx, width, height, expanded, waypoint } = this;
+    const { world } = game;
+    const dx = world.wrap(waypoint.x - playerPos.x) * scale;
+    const dy = world.wrap(waypoint.z - playerPos.z) * scale * MAP_TILT;
+    const distance = Math.hypot(dx, dy);
+    if (expanded || distance < width * 0.4) {
+      const spot = toMap(waypoint.x, waypoint.z);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffd35c';
+      ctx.beginPath();
+      ctx.arc(...spot, 7 + 1.5 * Math.sin(performance.now() / 220), 0, Math.PI * 2);
+      ctx.stroke();
+      dot(spot, 2.5, '#ffd35c', '#3a2602');
+      return;
+    }
+    // Fuera de la vista: punta en el borde del mapa, orientada al destino
+    const edge = width / 2 - 11;
+    this.drawArrow(
+      width / 2 + (dx / distance) * edge,
+      height / 2 + (dy / distance) * edge,
+      Math.atan2(dx, -dy),
+      7.5,
+      '#ffd35c',
+      '#3a2602'
+    );
+  }
+  // Un sistema completo con el centro en el origen del dibujo. labels: nombres ya ubicados, o nulo si no van
+  drawSystem({ planets, enemies, conquered, scale, labels }) {
+    const { ctx, expanded, width } = this;
+    const { station, look, world } = game;
+    const at = ({ x, z }) => [x * scale, z * scale * MAP_TILT];
+    const circle = (spot, radius, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(...at(spot), radius, 0, Math.PI * 2);
+      ctx.fill();
     };
     // Área difusa: intensa en el centro y transparente en el borde, igual que en el espacio
-    const area = (x, z, radius, hex, alpha) => {
-      const [mapX, mapY] = toMap(x, z);
+    const area = (spot, radius, hex, alpha, tilt = MAP_TILT) => {
       const r = radius * scale;
-      if (mapX + r < 0 || mapY + r < 0 || mapX - r > width || mapY - r > height) return;
       const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       gradient.addColorStop(0, rgba(hex, alpha));
       gradient.addColorStop(0.55, rgba(hex, alpha * 0.55));
       gradient.addColorStop(1, rgba(hex, 0));
       ctx.save();
-      ctx.translate(mapX, mapY);
-      ctx.scale(1, MAP_TILT);
+      ctx.translate(...at(spot));
+      ctx.scale(1, tilt);
       ctx.fillStyle = gradient;
       ctx.fillRect(-r, -r, r * 2, r * 2);
       ctx.restore();
     };
-
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = expanded ? 'rgba(4, 8, 24, 0.6)' : 'rgba(4, 8, 24, 0.7)'; // deja ver el espacio detrás
-    ctx.fillRect(0, 0, width, height);
-
-    // Fuera del sistema: rojo que crece hacia afuera
-    const [sunX, sunY] = toMap(0, 0);
-    const edge = game.world.mapRadius * scale;
-    const rim = ctx.createRadialGradient(0, 0, edge * 0.86, 0, 0, edge * 1.08);
-    rim.addColorStop(0, rgba(game.look.threat, 0));
-    rim.addColorStop(1, rgba(game.look.threat, 0.22));
-    ctx.save();
-    ctx.translate(sunX, sunY);
-    ctx.scale(1, MAP_TILT);
-    ctx.fillStyle = rim;
-    ctx.fillRect(-sunX, -sunY / MAP_TILT, width, height / MAP_TILT);
-    ctx.restore();
-
-    area(0, 0, QFWorld.SAFE_RADIUS * 1.15, game.look.safe, 0.75);
+    // Órbitas
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = expanded ? 'rgba(160, 190, 230, 0.32)' : 'rgba(160, 190, 230, 0.42)';
+    planets.forEach(({ body }) => {
+      if (!body) return;
+      const orbit = body.config.distance * scale;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, orbit, orbit * MAP_TILT, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    area(station.center, QFWorld.SAFE_RADIUS * 1.2, look.safe, 0.7);
     game.threatAreas.forEach(({ planet, radius, hostile }) => {
-      if (hostile) area(planet.center.x, planet.center.z, radius, game.look.threat, 0.6);
-      else area(planet.center.x, planet.center.z, radius * 0.7, 0x50c8ff, 0.45);
+      if (hostile) area(planet.center, radius * 1.15, look.threat, 0.85, 1);
+      else area(planet.center, radius * 0.8, 0x50c8ff, 0.45, 1);
     });
-    game.zones.forEach((zone) => area(zone.x, zone.z, zone.radius * 1.4, 0xffaa3c, 0.9));
+    game.zones.forEach((zone) => area(zone, zone.radius * 1.4, 0xffaa3c, 0.9));
 
-    const stationSpot = toMap(game.station.center.x, game.station.center.z);
-    const labels = [{ x: stationSpot[0] + 33, y: stationSpot[1] - 4, half: 28 }];
-    planets.forEach((planet) => {
-      const { center, body, config } = planet;
-      if (expanded && body) {
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(150, 170, 200, 0.18)';
-        const orbit = body.config.distance * scale;
-        ctx.beginPath();
-        ctx.ellipse(sunX, sunY, orbit, orbit * MAP_TILT, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      const radius = Math.max(expanded ? 3 : 2.5, config.radius * scale * (expanded ? 0.9 : 0.4));
-      ctx.fillStyle = cssColor(config.color);
-      circle(center.x, center.z, radius);
-      ctx.fill();
-      if (expanded && body) {
-        const [x, y] = toMap(center.x, center.z);
-        const free = conquered.includes(body.config.name);
-        ctx.fillStyle = free ? '#7dffc0' : '#ffffff';
-        ctx.font = '600 11px Oxanium, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        const label = `${free ? '✓ ' : ''}${body.config.name} · ${body.level}`;
-        // Arriba del planeta, o abajo si pisaría otro nombre
-        const half = ctx.measureText(label).width / 2 + 3;
-        const labelX = Math.max(half, Math.min(width - half, x));
-        const overlaps = (labelY) =>
-          labels.some((other) => Math.abs(other.y - labelY) < 13 && Math.abs(other.x - labelX) < other.half + half);
-        const labelY = overlaps(y - radius - 5) ? y + radius + 14 : y - radius - 5;
-        labels.push({ x: labelX, y: labelY, half });
-        ctx.fillText(label, labelX, labelY);
-      }
+    const spot = at(station.center);
+    if (labels) labels.push({ x: spot[0] + 33, y: spot[1] - 4, half: 30 });
+    planets.forEach(({ center, body, sun, config }) => {
+      if (sun) area(center, config.radius * 2.6, config.color, 0.75, 1);
+      const radius = Math.max(expanded ? 3 : 2.5, config.radius * scale);
+      circle(center, radius, sun ? '#fff6dc' : cssColor(config.color));
+      if (!body) return;
+      const free = conquered.includes(body.config.name);
+      if (!labels) return;
+      const [x, y] = at(center);
+      ctx.fillStyle = free ? '#7dffc0' : '#ffffff';
+      ctx.font = '600 11px Oxanium, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const label = `${free ? '✓ ' : ''}${body.config.name} · ${body.level}`;
+      // Arriba del planeta, o abajo si pisaría otro nombre
+      const half = ctx.measureText(label).width / 2 + 3;
+      const labelX = Math.max(half - width / 2, Math.min(width / 2 - half, x));
+      const overlaps = (labelY) =>
+        labels.some((other) => Math.abs(other.y - labelY) < 13 && Math.abs(other.x - labelX) < other.half + half);
+      const labelY = overlaps(y - radius - 5) ? y + radius + 14 : y - radius - 5;
+      labels.push({ x: labelX, y: labelY, half });
+      ctx.fillText(label, labelX, labelY);
     });
 
-    // Estación: rombo
-    const [stationX, stationY] = toMap(game.station.center.x, game.station.center.z);
+    // Estación: rombo, con su patrulla
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(stationX, stationY - 5);
-    ctx.lineTo(stationX + 5, stationY);
-    ctx.lineTo(stationX, stationY + 5);
-    ctx.lineTo(stationX - 5, stationY);
+    ctx.moveTo(spot[0], spot[1] - 5);
+    ctx.lineTo(spot[0] + 5, spot[1]);
+    ctx.lineTo(spot[0], spot[1] + 5);
+    ctx.lineTo(spot[0] - 5, spot[1]);
     ctx.fill();
-    if (expanded) {
-      ctx.fillStyle = '#ffffff';
+    if (labels) {
       ctx.font = '600 11px Oxanium, system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText('Estación', stationX + 9, stationY - 4);
+      ctx.fillText('Estación', spot[0] + 9, spot[1] - 4);
     }
-
-    enemies.forEach((enemy) => {
-      if (enemy.health <= 0) return;
-      const { x, z } = enemy.mesh.position;
-      ctx.fillStyle = enemy.data.boss ? '#ff4fe0' : enemy.attacking ? '#ff5a68' : '#ffae5c';
-      circle(x, z, enemy.data.boss ? 4.5 : expanded ? 1.2 : 2);
-      ctx.fill();
+    world.patrol.forEach((ship) => {
+      if (!expanded || ship.state !== 0) circle(ship, 1.5, '#8dffd8');
     });
-
-    ctx.lineWidth = 1;
-    otherPlayers.forEach((player) => {
-      ctx.fillStyle = player.isGroup ? '#4dffa6' : `hsl(${hashStringToHue(player.id) * 360}, 70%, 60%)`;
-      ctx.strokeStyle = '#ffffff';
-      circle(player.position.x, player.position.z, player.isGroup ? 4 : 3);
-      ctx.fill();
-      ctx.stroke();
+    // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
+    enemies.forEach(({ health, data, attacking, mesh }) => {
+      if (health <= 0 || (!data.boss && data.state === 0)) return;
+      circle(mesh.position, data.boss ? 4 : 1.8, data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
     });
-
-    const [playerX, playerY] = toMap(playerPos.x, playerPos.z);
-    if (this.waypoint) {
-      ctx.fillStyle = '#ffd35c';
-      ctx.strokeStyle = '#ffffff';
-      circle(this.waypoint.x, this.waypoint.z, 3);
-      ctx.fill();
-      ctx.stroke();
-      const dx = (this.waypoint.x - playerPos.x) * scale;
-      const dy = (this.waypoint.z - playerPos.z) * scale * MAP_TILT;
-      if (!expanded && Math.hypot(dx, dy) > width * 0.42) {
-        // Flecha en el borde, apuntando al destino
-        const angle = Math.atan2(dx, dy);
-        const x = playerX + Math.sin(angle) * width * 0.44;
-        const y = playerY + Math.cos(angle) * width * 0.44;
-        ctx.fillStyle = '#ffd35c';
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - 9 * Math.sin(angle + 0.5), y - 9 * Math.cos(angle + 0.5));
-        ctx.lineTo(x - 9 * Math.sin(angle - 0.5), y - 9 * Math.cos(angle - 0.5));
-        ctx.fill();
-      }
-    }
-
-    // La nave: triángulo que apunta hacia donde mira
-    const heading = Math.atan2(Math.sin(playerAngle), Math.cos(playerAngle) * MAP_TILT);
-    const tip = (turn, length) => [
-      playerX + Math.sin(heading + turn) * length,
-      playerY + Math.cos(heading + turn) * length
-    ];
-    ctx.fillStyle = '#5ff2ff';
-    ctx.beginPath();
-    ctx.moveTo(...tip(0, 7));
-    ctx.lineTo(...tip(2.5, 6));
-    ctx.lineTo(...tip(-2.5, 6));
-    ctx.fill();
   }
   clearWaypoint() {
     this.waypoint = null;
@@ -1123,9 +1156,9 @@ class MinimapManager {
     const { width, height } = this;
     if (this.expanded) {
       const fit = Math.min(width, height / MAP_TILT);
-      return { width, height, scale: (fit * 0.47) / game.world.mapRadius, x: 0, z: 0 };
+      return { width, height, scale: fit / (game.world.half * 2), x: 0, z: 0 };
     }
-    return { width, height, scale: width / 360, x: playerPos.x, z: playerPos.z };
+    return { width, height, scale: width / MAP_SPAN, x: playerPos.x, z: playerPos.z };
   }
 }
 class AudioManager {
@@ -2052,12 +2085,9 @@ class PlanetMenu {
 
   travelRows() {
     const { game } = this;
-    const { system, conquered } = game.progress;
-    return Object.entries(QFWorld.SYSTEMS).map(([id, { name, detail, level, planets }]) => {
-      const free = planets.filter((planet) => conquered.includes(planet.name)).length;
-      const info = `${detail}. Peligro ${level} a ${level + planets.length - 1}. Planetas liberados: ${free} de ${planets.length}`;
-      return this.row(name, info, id === system ? 'Estás aquí' : 'Viajar', () => game.travel(id), id !== system);
-    });
+    const { name } = game.world.system;
+    const detail = `Estás en ${name}. El color de cada sistema indica su dificultad: de azul, el más fácil, a rojo.`;
+    return [this.row('Mapa estelar', detail, 'Abrir mapa', () => game.starMap.open())];
   }
 }
 
@@ -2115,6 +2145,27 @@ class Enemy {
   }
 }
 
+// Lo que se ve de una nave de la patrulla. Su conducta está en world.js (data)
+class PatrolShip {
+  constructor(data) {
+    this.data = data;
+    this.mesh = ShipFactory.assemble(PATROL_TEMPLATES[data.id]);
+    this.mesh.userData.halo.material.opacity = 0.5;
+    this.mesh.position.set(data.x, 5, data.z);
+  }
+  update(smooth) {
+    const { data, mesh } = this;
+    const distance = Math.hypot(data.x - mesh.position.x, data.z - mesh.position.z);
+    const factor = smooth && distance < 30 ? 0.2 : 1;
+    mesh.position.x += (data.x - mesh.position.x) * factor;
+    mesh.position.z += (data.z - mesh.position.z) * factor;
+    const turn = data.r - mesh.rotation.y;
+    mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.15;
+    ShipFactory.setThrust(mesh, data.state ? 0.9 : 0.4);
+    ShipFactory.refresh(mesh);
+  }
+}
+
 class SpaceShooter {
   constructor() {
     this.initializeRenderer();
@@ -2136,22 +2187,29 @@ class SpaceShooter {
   }
 
   updatePlanets() {
-    this.planets.forEach(({ mesh, air, body, center }) => {
-      mesh.userData.tick?.();
-      if (!body) return;
-      mesh.rotation.y += 0.002;
-      center.set(body.x, 0, body.z);
+    this.planets.forEach(({ mesh, air, body, sun, center, config }) => {
+      const { x, z } = body || sun;
+      center.set(x, 0, z);
       mesh.position.copy(center);
+      mesh.userData.tick(sun?.flaring);
+      if (sun) return;
+      mesh.rotation.y += 0.05 / config.radius; // los grandes giran más lento
       air.position.copy(center);
     });
-    this.station.mesh.rotation.y += 0.002;
+    this.world.suns.forEach(({ x, z }, i) => {
+      this.sunLights[i].position.set(x, 20, z);
+      SUNLIGHT.suns.value[i].x = x;
+      SUNLIGHT.suns.value[i].y = z;
+    });
+    this.station.mesh.userData.tick();
     this.threatAreas.forEach((area) => {
       const { planet, mesh, radius } = area;
       area.hostile = this.enemies.some((enemy) => enemy.data.planet === planet.body && enemy.health > 0);
       mesh.position.set(planet.center.x, -1, planet.center.z);
       mesh.material.color.setHex(area.hostile ? this.look.threat : 0x50c8ff);
       mesh.material.opacity = area.hostile ? 0.45 : 0.25;
-      mesh.scale.setScalar(area.hostile ? radius : radius * 0.7);
+      const reach = area.hostile ? radius : radius * 0.85;
+      mesh.scale.set(reach, reach / QFWorld.TILT, 1); // rodea el disco del planeta, como se lo ve
     });
   }
   initializeRenderer() {
@@ -2216,6 +2274,7 @@ class SpaceShooter {
     if (this.waypointIndicator) {
       this.removeMesh(this.waypointIndicator);
       this.waypointIndicator = null;
+      document.getElementById('waypointLabel').classList.add('hidden');
     }
   }
 
@@ -2227,50 +2286,43 @@ class SpaceShooter {
       return;
     }
 
-    // Check if we've reached the waypoint
-    const distance = Math.sqrt(
-      Math.pow(this.playerShip.position.x - waypoint.x, 2) + Math.pow(this.playerShip.position.z - waypoint.z, 2)
+    // El mapa da la vuelta: se apunta por el camino más corto
+    const { position } = this.playerShip;
+    const direction = new THREE.Vector3(
+      this.world.wrap(waypoint.x - position.x),
+      0,
+      this.world.wrap(waypoint.z - position.z)
     );
-
-    const reachDistance = waypoint.type === 'planet' ? (waypoint.planet ? waypoint.planet.config.radius + 25 : 20) : 20;
-
-    if (distance < reachDistance) {
+    const { planet } = waypoint;
+    const distance = Math.max(0, direction.length() - (planet ? planet.config.radius : 0));
+    const isThere = planet ? this.gapTo(planet) < 30 : distance < 20;
+    if (isThere) {
       if (this.waypointReachedCooldown <= 0) {
         this.showWaypointReachedNotification(waypoint);
-        this.minimapManager.waypoint = null; // Clear waypoint
+        this.minimapManager.waypoint = null;
         this.removeWaypointIndicator();
-        this.waypointReachedCooldown = 180; // 3 second cooldown
+        this.waypointReachedCooldown = 180; // 3 segundos
       }
       return;
     }
+    if (!this.waypointIndicator) this.createWaypointIndicator();
 
-    // Create indicator if it doesn't exist
-    if (!this.waypointIndicator) {
-      this.createWaypointIndicator();
-    }
-
-    // Position the indicator
-    const direction = new THREE.Vector3(
-      waypoint.x - this.playerShip.position.x,
-      0,
-      waypoint.z - this.playerShip.position.z
-    ).normalize();
-
-    // Place indicator in front of player
-    const indicatorDistance = 8;
-    this.waypointIndicator.position.copy(this.playerShip.position);
-    this.waypointIndicator.position.add(direction.multiplyScalar(indicatorDistance));
-    this.waypointIndicator.position.y = 6;
-
-    // Point toward waypoint
-    // Point toward waypoint - UPDATED FOR PROPER DIRECTION
-    const waypointTarget = new THREE.Vector3(waypoint.x, this.waypointIndicator.position.y, waypoint.z);
-    this.waypointIndicator.lookAt(waypointTarget);
-    this.waypointIndicator.rotateX(Math.PI / 2); // ADDED: Adjust for cone orientation
-
-    // Add subtle pulsing animation
-    const pulse = 0.8 + 0.2 * Math.sin(Date.now() * 0.005);
-    this.waypointIndicator.scale.setScalar(pulse);
+    // Se dibuja en el plano de la pantalla, a la misma distancia de la nave en cualquier dirección
+    const arrow = this.waypointIndicator;
+    const way = direction.addScaledVector(VIEW, -direction.dot(VIEW)).normalize();
+    const push = 13 + 0.9 * Math.sin(performance.now() / 260);
+    arrow.position.set(position.x, 6, position.z).addScaledVector(way, push);
+    faceStrip(arrow, way);
+    const isFlying = this.landingState === 'none';
+    arrow.visible = isFlying;
+    const label = document.getElementById('waypointLabel');
+    label.classList.toggle('hidden', !isFlying);
+    if (!isFlying) return;
+    this.setText('waypointLabel', Math.round(distance));
+    const point = arrow.position.clone().addScaledVector(way, 5.2).project(this.camera);
+    const x = (point.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (point.y * -0.5 + 0.5) * window.innerHeight;
+    label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
   }
 
   showWaypointReachedNotification(waypoint) {
@@ -2342,7 +2394,13 @@ class SpaceShooter {
     this.nextShot = {};
     this.collisionCooldown = 0;
     this.planetHitCooldown = 0;
-    this.limitCooldown = 0;
+    this.sunHitCooldown = 0;
+    this.heatCooldown = 0; // pasos hasta repetir el aviso de calor
+    this.cruise = 0; // 0 a 1: velocidad de crucero
+    this.quietTicks = 0; // pasos sin disparar ni recibir daño
+    this.thrust = 0; // empuje de los motores que se dibuja
+    this.bank = 0; // inclinación al doblar
+    this.sky = { x: 0, z: 0 }; // corrimiento del fondo, para que no salte cuando cambia la posición
     this.shieldDelay = 0;
     this.cloakTicks = 0;
     this.repairTicks = 0;
@@ -2353,6 +2411,7 @@ class SpaceShooter {
     this.threatAreas = []; // área de cada planeta en el piso y en el mapa
     this.scenery = []; // todo lo que se cambia al viajar a otro sistema
     this.enemies = [];
+    this.patrol = [];
     this.allies = [];
     this.bullets = [];
     this.enemyBullets = [];
@@ -2368,7 +2427,7 @@ class SpaceShooter {
     this.laserBeam = null;
     this.tractorBeam = null;
 
-    this.landingState = 'none'; // none, landing, landed, taking_off
+    this.landingState = 'none'; // none, landing, landed, taking_off, warp
     this.landingTarget = null;
     this.landingStartPos = null;
     this.landingStartTime = 0;
@@ -2378,7 +2437,7 @@ class SpaceShooter {
     this.landingPrompts = new Map();
     this.typewriterSpeed = 7;
     this.typewriterTimer = null;
-    this.isTravelling = false;
+    this.warp = null; // el salto en curso
 
     this.waypointIndicator = null;
     this.waypointReachedCooldown = 0;
@@ -2386,14 +2445,15 @@ class SpaceShooter {
     this.minimapManager = new MinimapManager();
     this.eventLogger = new EventLogger();
     this.planetMenu = new PlanetMenu(this);
+    this.starMap = new StarMap(this);
     this.net = new NetClient(this);
     this.chat = new GameChat(this);
   }
   initializeScene() {
     addShipLights(this.scene);
-    this.sunLight = new THREE.PointLight(0xffaa00, 0.9, 1400);
-    this.sunLight.position.y = 20;
-    this.scene.add(this.sunLight);
+    // Una luz por sol, hasta tres. Las que sobran quedan apagadas
+    this.sunLights = [0, 1, 2].map(() => new THREE.PointLight(0xffffff, 0, 3200));
+    this.scene.add(...this.sunLights);
     this.backdrop = new Backdrop(this.scene);
     // Halo bajo la nave propia, para no confundirla con las enemigas
     this.playerHalo = createArea(7, 0x5ff2ff, 0.4);
@@ -2407,7 +2467,7 @@ class SpaceShooter {
     });
     this.scene.add(this.playerHalo, this.playerBubble);
     this.loadSystem('helios');
-    this.backdrop.update(0, 0, this.camera);
+    this.driftCamera();
   }
   createPlayer() {
     if (this.playerShip) this.removeMesh(this.playerShip);
@@ -2415,6 +2475,14 @@ class SpaceShooter {
     this.playerShip.userData.shipType = this.selectedShipType;
     this.playerShip.position.copy(this.findSpawnPoint());
     this.scene.add(this.playerShip);
+    // Luces de posición en las puntas
+    const { size } = this.playerShip.userData;
+    this.navLights = [0xff4a4a, 0x4aff8a].map((color, i) => {
+      const lamp = createSprite(glowTexture(), 1.7, { color, additive: true, order: 12, face: true });
+      lamp.position.set((i ? -1 : 1) * size * 0.42, 0.5, -size * 0.12);
+      this.playerShip.add(lamp);
+      return lamp;
+    });
   }
 
   switchWeapon(id) {
@@ -2458,7 +2526,7 @@ class SpaceShooter {
       let prompt = this.landingPrompts.get(planet);
       const isVisible =
         this.landingState === 'none' &&
-        planet.center.distanceTo(this.playerShip.position) <= this.landingRange(planet) &&
+        this.gapTo(planet) <= this.landingRange(planet) &&
         this.isPlanetLandable(planet);
       if (!isVisible) {
         if (prompt) prompt.style.display = 'none';
@@ -2483,10 +2551,13 @@ class SpaceShooter {
         document.getElementById('landingPrompts').appendChild(prompt);
         this.landingPrompts.set(planet, prompt);
       }
-      const point = planet.center.clone().project(this.camera);
+      // Sobre la nave: el centro de un planeta grande puede quedar fuera de la pantalla.
+      // En el celular, con el mapa ampliado, va debajo para no taparlo
+      const lift = this.minimapManager.expanded && isSmallScreen() ? -120 : 150;
+      const point = this.playerShip.position.clone().project(this.camera);
       prompt.style.display = '';
       prompt.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth}px`;
-      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - (planet.isStation ? 115 : 70)}px`;
+      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - lift}px`;
     });
   }
   startLanding(planet = null) {
@@ -2494,7 +2565,7 @@ class SpaceShooter {
     if (!planet) {
       let nearestDistance = Infinity;
       [...this.planets, this.station].forEach((candidate) => {
-        const distance = candidate.center.distanceTo(this.playerShip.position);
+        const distance = this.gapTo(candidate);
         if (distance > this.landingRange(candidate) || distance >= nearestDistance) return;
         if (!this.isPlanetLandable(candidate)) return;
         nearestDistance = distance;
@@ -2512,10 +2583,10 @@ class SpaceShooter {
     this.audioManager.playLanding();
   }
   updateLanding() {
-    if (this.landingState === 'none') return;
+    if (this.landingState === 'none' || this.landingState === 'warp') return;
     const { isStation, config } = this.landingTarget;
     // Se posa en la cara del planeta que mira a la cámara: así la nave se ve todo el tiempo
-    const lift = isStation ? 6 : config.radius * Math.SQRT1_2;
+    const lift = isStation ? 8 : config.radius * Math.SQRT1_2;
     const center = this.landingTarget.center.clone().add(new THREE.Vector3(0, lift, lift));
     const ship = this.playerShip;
     if (this.landingState === 'landed') {
@@ -2538,9 +2609,9 @@ class SpaceShooter {
         this.showDialogue();
       }
     } else {
-      const end = this.landingTarget.center
-        .clone()
-        .addScaledVector(this.takeoffDirection, config.radius + (isStation ? 8 : 20));
+      const { x, z } = this.takeoffDirection;
+      const away = (config.radius + (isStation ? 16 : 14)) / QFWorld.seen(x, z);
+      const end = this.landingTarget.center.clone().addScaledVector(this.takeoffDirection, away);
       end.y = 5;
       ship.position.lerpVectors(center, end, progress);
       ship.scale.setScalar(0.05 + this.landingProgress * 0.95);
@@ -2561,7 +2632,7 @@ class SpaceShooter {
     if (this.tick % 2 === 0) this.createTrail();
   }
   findSafeTakeoffDirection(planetCenter) {
-    // Hacia afuera del sol: los planetas no comparten órbita, así que ese lado está libre
+    // Hacia afuera de los soles: los planetas no comparten órbita, así que ese lado está libre
     return planetCenter.clone().setY(0).normalize();
   }
 
@@ -2593,7 +2664,7 @@ class SpaceShooter {
     }, this.typewriterSpeed);
   }
   closeDialogue() {
-    if (this.landingState !== 'landed' || this.isTravelling) return;
+    if (this.landingState !== 'landed') return;
     clearInterval(this.typewriterTimer);
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.landingState = 'taking_off';
@@ -2765,6 +2836,8 @@ class SpaceShooter {
     }
     this.updatePlanets();
     this.enemies.forEach((enemy) => enemy.update(this.net.connected));
+    this.patrol.forEach((ship) => ship.update(this.net.connected));
+    if (this.warp && !this.warp.update()) this.arrive();
     this.updateLanding();
     if (this.landingState === 'none') this.updatePlayer();
     this.updateRecovery();
@@ -2890,7 +2963,7 @@ class SpaceShooter {
         // Follow mode - standard following behavior
         if (distanceToPlayer > followDistance) {
           moveDirection.subVectors(this.playerShip.position, ally.mesh.position).normalize();
-          ally.mesh.position.add(moveDirection.multiplyScalar(0.7));
+          ally.mesh.position.add(moveDirection.multiplyScalar(Math.max(0.7, distanceToPlayer * 0.035))); // sigue el crucero
           targetLookAt = this.playerShip.position;
         } else {
           // Escort positioning with smoother movement
@@ -2988,7 +3061,9 @@ class SpaceShooter {
     if (keys.KeyS || keys.ArrowDown || touchControls.moveY > 0.3) moveZ += 1;
     if (keys.KeyA || keys.ArrowLeft || touchControls.moveX < -0.3) moveX -= 1;
     if (keys.KeyD || keys.ArrowRight || touchControls.moveX > 0.3) moveX += 1;
-    const boost = this.stats.speed * (this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1);
+    this.updateCruise(moveX || moveZ);
+    const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
+    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise);
     if (moveX || moveZ) {
       const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
       this.playerVelocity.x += moveX * acceleration;
@@ -3000,20 +3075,20 @@ class SpaceShooter {
     position.y = 5;
 
     if (this.planetHitCooldown > 0) this.planetHitCooldown--;
-    const bounce = this.pushOutOfPlanets(position, 3);
-    if (bounce) {
-      this.playerVelocity.copy(bounce).multiplyScalar(0.5);
-      if (this.planetHitCooldown === 0) {
-        this.planetHitCooldown = 45;
-        this.audioManager.playSprite('collision', position, position, 0.8);
-        this.damagePlayer(10, 'Choque con un planeta');
-      }
-    }
-    this.keepInsideMap(position);
+    if (this.sunHitCooldown > 0) this.sunHitCooldown--;
+    const crash = this.pushOutOfPlanets(position, 3);
+    if (crash) this.crashInto(crash);
+    this.updateHeat(position);
+    this.wrapAround(position);
+    let turn = 0;
     if (this.playerVelocity.length() > 0.1) {
       this.createTrail();
-      this.playerShip.rotation.y = Math.atan2(this.playerVelocity.x, this.playerVelocity.z);
+      const angle = Math.atan2(this.playerVelocity.x, this.playerVelocity.z);
+      turn = angle - this.playerShip.rotation.y;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.playerShip.rotation.y = angle;
     }
+    this.animateHull(turn);
     if (!this.isGameOver) this.updateWeapons();
     this.followPlayer();
   }
@@ -3059,7 +3134,7 @@ class SpaceShooter {
         if (weapon.sticky) this.charges.push({ enemy, weapon, damage: bullet.damage, life: weapon.sticky });
         else if (!weapon.aoe) this.damageEnemy(enemy, bullet.damage, weapon);
       }
-      const crashed = !weapon.boomerang && this.planets.some((p) => position.distanceTo(p.center) < p.config.radius);
+      const crashed = !weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0);
       if (!crashed && bullet.life > 0 && (!enemy || weapon.pierce)) return true;
       if (weapon.aoe && !(enemy && weapon.sticky)) {
         if (bullet.visualOnly) this.flashArea(position, weapon.aoe, weaponColor(weapon));
@@ -3092,7 +3167,9 @@ class SpaceShooter {
           this.audioManager.playExplosion();
         }
       }
-      if (!ally && bullet.life > 0) return true;
+      const guard = !ally && this.patrol.find(({ mesh }) => position.distanceTo(mesh.position) < 4);
+      if (guard) ShipFactory.flash(guard.mesh, 0.5);
+      if (!ally && !guard && bullet.life > 0) return true;
       this.removeMesh(bullet.mesh);
       return false;
     });
@@ -3155,13 +3232,18 @@ class SpaceShooter {
   }
   updateBackground() {
     const { x, z } = this.playerShip.position;
-    this.backdrop.update(this.ground.x, this.ground.z, this.camera);
+    if (!this.warp) this.driftDust(x, z);
+    this.backdrop.update(this.ground.x + this.sky.x, this.ground.z + this.sky.z, this.camera);
     this.playerHalo.position.set(x, 3, z);
     this.playerHalo.visible = this.landingState === 'none' && this.cloakTicks === 0;
     this.playerBubble.position.set(x, 6, z);
     this.playerBubble.material.opacity *= 0.93;
     ShipFactory.refresh(this.playerShip);
-    ShipFactory.setThrust(this.playerShip, Math.min(1, this.playerVelocity.length() / CONFIG.player.maxSpeed));
+    if (!this.warp) {
+      const push = Math.min(1.5, this.playerVelocity.length() / CONFIG.player.maxSpeed);
+      this.thrust = push + (1 - Math.min(1, push)) * (0.1 + 0.07 * Math.sin(this.tick * 0.06)); // motores en espera
+    }
+    ShipFactory.setThrust(this.playerShip, this.thrust);
     this.allies.forEach(({ mesh }) => ShipFactory.setThrust(mesh, 0.6));
   }
   updateMinimap() {
@@ -3269,7 +3351,7 @@ class SpaceShooter {
     });
 
     const { x, z } = this.playerShip.position;
-    const danger = this.world.dangerAt(Math.hypot(x, z));
+    const danger = this.world.dangerAt(x, z);
     this.setText('systemName', this.world.system.name);
     this.setText('zoneHud', danger === 0 ? 'Zona segura' : `Peligro ${danger}`);
     document.getElementById('zoneHud').classList.toggle('safe', danger === 0);
@@ -3486,7 +3568,7 @@ class SpaceShooter {
   resize() {
     const aspectRatio = window.innerWidth / window.innerHeight;
     // En pantallas angostas se aleja, para que entren la nave y un jefe a la vez
-    const distance = Math.max(44, 32 / aspectRatio);
+    const distance = Math.max(50, 35 / aspectRatio);
     this.camera.left = -distance * aspectRatio;
     this.camera.right = distance * aspectRatio;
     this.camera.top = distance;
@@ -3497,8 +3579,10 @@ class SpaceShooter {
   }
 
   findSpawnPoint() {
-    const angle = Math.random() * Math.PI * 2;
-    return new THREE.Vector3(Math.cos(angle) * 35, 5, Math.sin(angle) * 35);
+    // Junto a la estación, con ella a la vista
+    const { x, z } = this.world.station;
+    const angle = Math.PI * (0.2 + Math.random() * 0.6);
+    return new THREE.Vector3(x + Math.cos(angle) * 52, 5, z + Math.sin(angle) * 52);
   }
 
   showNotification(text, isGoal = false) {
@@ -3541,6 +3625,7 @@ class SpaceShooter {
     }
     if (this.tick < (this.nextShot[id] || 0)) return;
     if (this.fireWeapon(weapon) === false) return;
+    this.quietTicks = 0;
     this.player.energy -= weapon.energy;
     this.nextShot[id] = this.tick + Math.max(1, Math.round(weapon.cooldown * this.stats.cooldown));
     this.net.pendingShot = id;
@@ -3586,6 +3671,7 @@ class SpaceShooter {
     this.player.shield -= absorbed;
     this.player.health = Math.max(0, Math.round(this.player.health - (amount - absorbed)));
     this.shieldDelay = 180;
+    this.quietTicks = 0;
     const hull = absorbed < amount;
     this.fx.burst(this.playerShip.position.x, this.playerShip.position.z, 8, { color: hull ? 0xff8a4a : 0x6ac8ff });
     ShipFactory.flash(this.playerShip, hull ? 0.9 : 0.4);
@@ -3630,20 +3716,110 @@ class SpaceShooter {
     this.lookAtGround(x, z);
   }
 
+  // Distancia a la superficie de un planeta, un sol o la estación, medida como se la ve en la pantalla
+  gapTo({ center, config }, { x, z } = this.playerShip.position) {
+    return QFWorld.seen(this.world.wrap(x - center.x), this.world.wrap(z - center.z)) - config.radius;
+  }
+  // Saca la nave del planeta o sol en el que entró. Devuelve contra cuál chocó y hacia dónde rebota
   pushOutOfPlanets(position, margin) {
-    let exit = null;
-    for (const planet of this.planets) {
-      const height = position.y - planet.center.y;
-      const minDistance = Math.sqrt((planet.config.radius + margin) ** 2 - height * height);
-      const normal = new THREE.Vector3(position.x - planet.center.x, 0, position.z - planet.center.z);
-      if (normal.length() >= minDistance) continue;
+    let crash = null;
+    this.planets.forEach((planet) => {
+      const gap = this.gapTo(planet, position);
+      if (gap >= margin) return;
+      const { center, config } = planet;
+      const normal = new THREE.Vector3(position.x - center.x, 0, position.z - center.z);
       if (normal.lengthSq() === 0) normal.x = 1;
       normal.normalize();
-      position.x = planet.center.x + normal.x * minDistance;
-      position.z = planet.center.z + normal.z * minDistance;
-      exit = normal;
+      const away = (config.radius + margin) / QFWorld.seen(normal.x, normal.z);
+      position.x = center.x + normal.x * away;
+      position.z = center.z + normal.z * away;
+      crash = { normal, sun: planet.sun };
+    });
+    return crash;
+  }
+  // Chocar un planeta raspa la nave. Un sol le quita entre un tercio y dos tercios de la vida total
+  crashInto({ normal, sun }) {
+    this.playerVelocity.copy(normal).multiplyScalar(sun ? 1.2 : 0.5);
+    this.cruise = 0;
+    const key = sun ? 'sunHitCooldown' : 'planetHitCooldown';
+    if (this[key] > 0) return;
+    this[key] = 45;
+    const { position } = this.playerShip;
+    this.audioManager.playSprite('collision', position, position, 0.8);
+    if (!sun) {
+      this.damagePlayer(20, 'Choque con un planeta');
+      return;
     }
-    return exit;
+    this.createExplosion(position, 9, SUN_LOOKS[sun.kind].light);
+    this.audioManager.playExplosion(1.5, position, position);
+    this.damagePlayer((this.stats.health + this.stats.shield) * sun.crash, `Choque con una ${sun.name.toLowerCase()}`);
+  }
+  // Calor cerca de los soles: crece al acercarse. La enana blanca además atrae a la nave
+  updateHeat(position) {
+    if (this.heatCooldown > 0) this.heatCooldown--;
+    this.world.suns.forEach((sun) => {
+      const dx = sun.x - position.x;
+      const dz = sun.z - position.z;
+      const distance = QFWorld.seen(dx, dz);
+      const grip = 1 - distance / (sun.radius * 7);
+      if (sun.pull && grip > 0) {
+        const length = Math.hypot(dx, dz) || 1;
+        this.playerVelocity.x += (dx / length) * sun.pull * grip;
+        this.playerVelocity.z += (dz / length) * sun.pull * grip;
+      }
+      const reach = sun.radius * sun.heat * (1 + 0.45 * sun.flaring);
+      if (distance > reach || this.tick % 20) return;
+      const depth = (reach - distance) / (reach - sun.radius);
+      const total = this.stats.health + this.stats.shield;
+      this.damagePlayer((total * sun.burn * (0.35 + 0.65 * depth)) / 3, `Calor de la ${sun.name.toLowerCase()}`);
+      if (this.heatCooldown === 0) this.showNotification('Demasiado calor: aléjate de la estrella');
+      this.heatCooldown = 240;
+    });
+  }
+  // Lejos del combate la nave acelera sola: las distancias son grandes y así no se hacen largas
+  updateCruise(isMoving) {
+    this.quietTicks++;
+    const { position } = this.playerShip;
+    const isBusy =
+      !isMoving ||
+      this.quietTicks < 90 ||
+      this.planets.some((planet) => this.gapTo(planet) < 45) ||
+      this.gapTo(this.station) < 20 ||
+      this.enemies.some((enemy) => enemy.health > 0 && enemy.mesh.position.distanceTo(position) < 95);
+    this.cruise = Math.max(0, Math.min(1, this.cruise + (isBusy ? -0.035 : 0.014)));
+    const zoom = 1 - 0.13 * this.cruise;
+    if (Math.abs(zoom - this.camera.zoom) > 0.0005) this.setZoom(zoom);
+  }
+  // Vida de la nave aunque nadie la toque: flota, se balancea y destella. Al doblar se inclina
+  animateHull(turn) {
+    const ship = this.playerShip;
+    const still = 1 - Math.min(1, this.playerVelocity.length() / 0.5);
+    this.still = (this.still ?? 1) + (still - (this.still ?? 1)) * 0.05;
+    const t = this.tick / 60;
+    this.bank += (Math.max(-0.6, Math.min(0.6, -turn * 5)) - this.bank) * 0.09;
+    ship.position.y = 5 + this.still * (0.55 * Math.sin(t * 1.7) + 0.2 * Math.sin(t * 2.9));
+    ship.rotation.z = this.bank + this.still * 0.13 * Math.sin(t * 1.15);
+    this.navLights.forEach((lamp, i) => {
+      const beat = (t * 0.7 + i * 0.5) % 1;
+      lamp.visible = this.cloakTicks === 0;
+      lamp.material.opacity = beat < 0.12 ? 1 : 0.18;
+    });
+  }
+  // Polvo suelto alrededor de la nave y fondo que deriva: siempre hay algo en movimiento
+  driftDust(x, z) {
+    this.sky.x += 0.045;
+    this.sky.z += 0.02;
+    if (this.tick % 7) return;
+    const { right, top, zoom } = this.camera;
+    const at = (half) => ((Math.random() - 0.5) * 2 * half) / zoom;
+    this.fx.emit(x + at(right), z + at(top / QFWorld.TILT), {
+      angle: 1 + Math.random() * 1.4,
+      speed: 0.05 + Math.random() * 0.09,
+      life: 260,
+      size: 0.35 + Math.random() * 0.5,
+      drag: 1,
+      color: 0x6f8096
+    });
   }
 
   turnTowards(mesh, angle, factor) {
@@ -3663,7 +3839,11 @@ class SpaceShooter {
   handleWorldEvent(event) {
     const enemy = this.enemies[event.id];
     if (event.e === 'shot') this.createEnemyBullet(event);
-    else if (event.e === 'zone') this.createZone(event, enemy);
+    else if (event.e === 'patrol') {
+      const weapon = { type: 'kinetic', damage: 0, size: event.id === 1 ? 0.45 : 0.25, life: 34, tint: 0x4dffc4 };
+      this.spawnShots(weapon, event, event.a, true);
+      this.audioManager.playEnemyShot(new THREE.Vector3(event.x, 5, event.z), this.playerShip.position);
+    } else if (event.e === 'zone') this.createZone(event, enemy);
     else if (event.e === 'attack') {
       enemy.attack = { kind: event.k, until: this.tick + event.t + 40 };
       if (event.k === 'charge') {
@@ -3876,21 +4056,33 @@ class SpaceShooter {
     if (this.cloakTicks === 1) this.endCloak();
     else if (this.cloakTicks > 0) this.cloakTicks--;
     const { x, z } = this.playerShip.position;
-    if (Math.hypot(x, z) < QFWorld.SAFE_RADIUS && this.tick % 2 === 0) {
+    if (this.world.isSafe(x, z) && this.tick % 2 === 0) {
       player.health = Math.min(stats.health, player.health + 1);
     }
   }
 
-  keepInsideMap(position) {
-    if (this.limitCooldown > 0) this.limitCooldown--;
-    const distance = Math.hypot(position.x, position.z);
-    const { mapRadius } = this.world;
-    if (distance <= mapRadius) return;
-    position.x *= mapRadius / distance;
-    position.z *= mapRadius / distance;
-    if (this.limitCooldown > 0) return;
-    this.limitCooldown = 300;
-    this.showNotification('Límite del sistema');
+  // El mapa es infinito: quien sale por un lado aparece en el opuesto. Todo lo que lo rodea se muda con la nave
+  wrapAround(position) {
+    const dx = this.world.wrap(position.x) - position.x;
+    const dz = this.world.wrap(position.z) - position.z;
+    if (Math.abs(dx) < 1 && Math.abs(dz) < 1) return;
+    const { x, z } = position;
+    const isNear = ({ mesh }) => Math.hypot(mesh.position.x - x, mesh.position.z - z) < 400;
+    const lists = ['allies', 'bullets', 'enemyBullets', 'artifacts', 'mines', 'clouds', 'empBursts', 'explosions'];
+    const moved = lists.flatMap((list) => this[list].filter(isNear)).concat(this.flashes);
+    moved.forEach(({ mesh }) => {
+      mesh.position.x += dx;
+      mesh.position.z += dz;
+    });
+    this.fx.shift(dx, dz);
+    this.jumpSky(position, { x: x + dx, z: z + dz });
+    position.x += dx;
+    position.z += dz;
+  }
+  // Compensa el fondo cuando la vista pasa de golpe de un lugar a otro
+  jumpSky(from, to) {
+    this.sky.x += from.x - to.x;
+    this.sky.z += from.z - to.z;
   }
 
   setText(id, text) {
@@ -3945,6 +4137,7 @@ class SpaceShooter {
     this.repairTicks = 0;
     this.collisionCooldown = 0;
     this.planetHitCooldown = 0;
+    this.sunHitCooldown = 0;
     this.playerVelocity.set(0, 0, 0);
     this.clearObjects();
     this.switchWeapon(this.progress.loadout[0]);
@@ -3955,6 +4148,9 @@ class SpaceShooter {
     this.landingPrompts.forEach((prompt) => (prompt.style.display = 'none'));
     this.playerShip.scale.setScalar(1);
     this.playerShip.position.copy(this.findSpawnPoint());
+    this.playerShip.rotation.y = Math.PI; // mirando a la estación
+    this.cruise = 0;
+    this.quietTicks = 0;
     this.followPlayer();
     this.updateHUD();
   }
@@ -3964,9 +4160,8 @@ class SpaceShooter {
     this.landingPrompts.forEach((prompt) => prompt.remove());
     this.landingPrompts.clear();
     this.world = new QFWorld.World(id);
-    this.look = SYSTEM_LOOKS[this.world.id];
+    this.look = skyFor(this.world.system.level); // el fondo sale de la dificultad
     this.backdrop.setSystem(this.look);
-    this.sunLight.color.setHex(this.look.light);
     this.reflections?.dispose();
     this.reflections = createReflections(this.renderer, this.look.nebula);
     this.scene.environment = this.reflections.texture;
@@ -3976,41 +4171,58 @@ class SpaceShooter {
       this.scene.add(mesh);
       return mesh;
     };
-    const { sun, sunRadius, light, safe, threat } = this.look;
+    const { safe, threat } = this.look;
+    const { suns } = this.world;
+    const clouds = this.backdrop.clouds.texture;
+    // Los soles van en la misma lista que los planetas: se choca con ambos. Los distingue la propiedad sun
     this.planets = [
-      {
-        mesh: createSunMesh(sunRadius, sun, this.backdrop.clouds.texture),
+      ...suns.map((sun) => ({
+        mesh: createSunMesh(sun, clouds),
+        sun,
         body: null,
         center: new THREE.Vector3(),
-        config: { radius: sunRadius, color: sun[1] }
-      },
-      ...this.world.planets.map((body) => PlanetFactory.create(body))
+        config: { radius: sun.radius, color: SUN_LOOKS[sun.kind].light }
+      })),
+      ...this.world.planets.map((body) => PlanetFactory.create(body, clouds))
     ];
+    // Cuánta luz da cada uno, según su tamaño
+    const power = suns.reduce((sum, sun) => sum + sun.radius, 0);
+    this.sunLights.forEach((lamp, i) => {
+      const share = suns[i] ? suns[i].radius / power : 0;
+      const light = suns[i] ? SUN_LOOKS[suns[i].kind].light : 0;
+      lamp.intensity = share;
+      lamp.color.setHex(light);
+      SUNLIGHT.suns.value[i].z = share;
+      SUNLIGHT.tints.value[i].setHex(light);
+    });
     this.planets.forEach(({ mesh, air }) => {
       add(mesh);
       if (air) add(air);
     });
 
-    const { name, radius, x, z } = QFWorld.STATION;
+    const { name, radius } = QFWorld.STATION;
+    const { x, z } = this.world.station;
     this.station = {
       isStation: true,
       name: `${name} ${this.world.system.name}`,
-      mesh: add(createStation(light)),
+      mesh: add(createStation(this.look.color)),
       center: new THREE.Vector3(x, 0, z),
       config: { radius, color: 0xffffff }
     };
     this.station.mesh.position.copy(this.station.center);
 
-    add(createArea(QFWorld.SAFE_RADIUS * 1.15, safe, 0.42));
-    add(createArea(this.world.mapRadius * 1.5, threat, 0.5, 'rim'));
-    this.threatAreas = this.planets.slice(1).map((planet) => {
-      const guardRange = 48; // patrulla más alcance de los enemigos
+    add(createArea(QFWorld.SAFE_RADIUS * 1.2, safe, 0.2)).position.set(x, -1, z);
+    const hostile = this.planets.filter(({ body }) => body);
+    this.threatAreas = hostile.map((planet) => {
+      const guardRange = 50; // patrulla más alcance de los enemigos
       const reach = planet.config.radius + guardRange;
       return { planet, radius: reach, hostile: true, mesh: add(createArea(reach, threat, 0.4)) };
     });
 
     this.enemies = this.world.enemies.map((data) => new Enemy(data, this.world.id));
     this.enemies.forEach((enemy) => add(enemy.mesh));
+    this.patrol = this.world.patrol.map((data) => new PatrolShip(data));
+    this.patrol.forEach((ship) => add(ship.mesh));
     this.updatePlanets();
   }
 
@@ -4018,35 +4230,23 @@ class SpaceShooter {
     return this.landingState === 'none' && !this.isGameOver && this.cloakTicks === 0;
   }
 
-  travel(id) {
-    if (this.isTravelling || this.landingState !== 'landed' || id === this.world.id) return;
-    this.isTravelling = true;
-    const screen = document.getElementById('warp');
-    this.setText('warpName', QFWorld.SYSTEMS[id].name);
-    screen.classList.remove('hidden');
-    this.audioManager.playTakeoff();
+  // dx, dy: hacia dónde queda el sistema en el mapa estelar. La animación está en travel.js
+  travel(id, dx, dy) {
+    if (this.warp || this.landingState !== 'landed' || id === this.world.id) return;
+    document.getElementById('dialogueSystem').classList.add('hidden');
     this.net.disconnect();
-    // Se cambia el sistema con la pantalla cubierta
-    setTimeout(() => {
-      document.getElementById('dialogueSystem').classList.add('hidden');
-      this.progress.system = id;
-      this.clearObjects();
-      this.loadSystem(id);
-      this.landingState = 'none';
-      this.landingTarget = null;
-      this.playerShip.scale.setScalar(1);
-      this.playerShip.position.set(this.station.center.x - 14, 5, this.station.center.z + 14);
-      this.playerVelocity.set(0, 0, 0);
-      this.followPlayer();
-      this.progress.save();
-      this.net.connect();
-    }, 700);
-    setTimeout(() => {
-      screen.classList.add('hidden');
-      this.isTravelling = false;
-      this.showNotification(`Sistema ${QFWorld.SYSTEMS[id].name}`, true);
-      this.setInitialWaypoint();
-    }, 1500);
+    this.landingState = 'warp';
+    this.landingTarget = null;
+    this.warp = new Warp(this, id, dx, dy);
+  }
+  arrive() {
+    this.warp = null;
+    this.landingState = 'none';
+    this.followPlayer();
+    this.net.connect();
+    const { name, level } = this.world.system;
+    this.showNotification(`Sistema ${name}. Dificultad ${skyFor(level).name.toLowerCase()}`, true);
+    this.setInitialWaypoint();
   }
 
   setStationWaypoint() {
@@ -4055,7 +4255,7 @@ class SpaceShooter {
   }
 
   landingRange({ isStation }) {
-    return isStation ? 24 : 80;
+    return isStation ? 34 : 42;
   }
 
   showPlanetStory(name) {
@@ -4263,7 +4463,7 @@ class SpaceShooter {
     const start = position.clone();
     position.addScaledVector(this.getPlayerDirection(), weapon.range);
     this.pushOutOfPlanets(position, 4);
-    this.keepInsideMap(position);
+    this.wrapAround(position);
     this.flashBeam(start, position, 0.4, 0xb9a7ff, 16);
     this.flashArea(position, 7, 0xb9a7ff);
     this.audioManager.playWeaponSwitch();
@@ -4424,7 +4624,7 @@ class SpaceShooter {
   }
 
   updateBossHUD(x, z) {
-    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 120);
+    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 150);
     document.getElementById('bossHud').classList.toggle('hidden', !boss);
     document.getElementById('gameContainer').classList.toggle('in-boss', Boolean(boss));
     if (!boss) return;
@@ -4483,11 +4683,16 @@ class SpaceShooter {
 
   driftCamera() {
     if (document.getElementById('intro').classList.contains('hidden')) return;
+    // Menú: la cámara pasea alrededor de la estación, con la patrulla dando vueltas
     const angle = performance.now() / 40000;
-    this.lookAtGround(Math.sin(angle) * 40, Math.cos(angle) * 30 - 10);
-    this.backdrop.update(this.ground.x, this.ground.z, this.camera);
-    this.planets[0].mesh.userData.tick();
-    this.station.mesh.rotation.y += 0.002;
+    const { x, z } = this.world.station;
+    this.world.ticks++;
+    this.world.updateOrbits();
+    this.updatePlanets();
+    this.patrol.forEach((ship) => ship.update(false));
+    this.lookAtGround(x + Math.sin(angle) * 26, z + 34 + Math.cos(angle) * 14);
+    this.sky.x += 0.045;
+    this.backdrop.update(this.ground.x + this.sky.x, this.ground.z + this.sky.z, this.camera);
   }
 
   updateExplosion({ flash, ring, size, age }) {

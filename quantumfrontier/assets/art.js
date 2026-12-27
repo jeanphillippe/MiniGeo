@@ -3,36 +3,29 @@
  * Todo se dibuja por código, sin imágenes: nebulosas, estrellas, planetas, soles, objetos, disparos y explosiones.
  * Las naves están en ships.js, que se carga antes.
  * La cámara mira en diagonal: los planos acostados son del piso, los que miran a la cámara (face) son luces.
- * Índice: SYSTEM_LOOKS · Baker (texturas calculadas en la placa) · Backdrop · PLANET_LOOKS, atmósferas y soles ·
+ * Índice: DANGER_SKIES y SUN_LOOKS (colores) · Baker (texturas calculadas en la placa) · Backdrop · PLANET_LOOKS, atmósferas y soles ·
  * estación y objetos · disparos y rayos · Particles · íconos de armas
  */
 
-// Colores de cada sistema. nebula: vacío, media, brillo y color secundario. safe y threat: áreas del piso y del mapa
-const SYSTEM_LOOKS = {
-  helios: {
-    sunRadius: 11,
-    sun: [0xfff6c8, 0xffb52e, 0xff5a0c],
-    light: 0xffc56b,
-    nebula: [0x01030c, 0x0b3186, 0x3d8dff, 0x2a1c78],
-    safe: 0x2dffc0,
-    threat: 0xff4038
-  },
-  nyx: {
-    sunRadius: 8,
-    sun: [0xffffff, 0x9fe8ff, 0x2a86e0],
-    light: 0x9fe8ff,
-    nebula: [0x000602, 0x0d4d12, 0x62c41e, 0x07656e],
-    safe: 0x4fd8ff,
-    threat: 0xff4038
-  },
-  keth: {
-    sunRadius: 16,
-    sun: [0xfff0c0, 0xff7a2a, 0xc4160a],
-    light: 0xff9a5c,
-    nebula: [0x060001, 0x7d0706, 0xff3020, 0x35082c],
-    safe: 0x2dffc0,
-    threat: 0xffc02e
-  }
+// El fondo de un sistema sale de su nivel de peligro: azul y celeste los fáciles, después verde, amarillo y rojo.
+// Un sistema nuevo en world.js toma su color solo. nebula: vacío, media, brillo y color secundario.
+// safe y threat: áreas del piso y del mapa
+const DANGER_SKIES = [
+  { upTo: 2, name: 'Inicial', color: 0x4f9bff, nebula: [0x01030c, 0x0b3186, 0x3d8dff, 0x2a1c78], threat: 0xff4038 },
+  { upTo: 5, name: 'Fácil', color: 0x4fdcff, nebula: [0x00060a, 0x07506e, 0x58d8ec, 0x123a86], threat: 0xff4038 },
+  { upTo: 7, name: 'Media', color: 0x6fdc3a, nebula: [0x000602, 0x0d4d12, 0x62c41e, 0x07656e], threat: 0xff4038 },
+  { upTo: 8, name: 'Difícil', color: 0xffc83a, nebula: [0x070400, 0x6a4206, 0xf0a828, 0x5a2408], threat: 0xff4038 },
+  { upTo: Infinity, name: 'Extrema', color: 0xff4a38, nebula: [0x060001, 0x7d0706, 0xff3020, 0x35082c], threat: 0xffc02e }
+];
+const skyFor = (level) => ({ safe: 0x2dffc0, ...DANGER_SKIES.find(({ upTo }) => level <= upTo) });
+
+// Soles: núcleo, cuerpo y borde. light: color con el que iluminan. spots: manchas. rays: destellos
+const SUN_LOOKS = {
+  yellow: { colors: [0xfff6c8, 0xffb52e, 0xff5a0c], light: 0xffd08a, spots: 0.5, rays: 0 },
+  orange: { colors: [0xffe6a8, 0xff7e1e, 0xd42c08], light: 0xffa864, spots: 0.75, rays: 0 },
+  blue: { colors: [0xffffff, 0x86dcff, 0x1f6ce8], light: 0xa4dcff, spots: 0.3, rays: 0.25 },
+  red: { colors: [0xffc890, 0xf0401a, 0x8a0c06], light: 0xff7a52, spots: 1, rays: 0 },
+  white: { colors: [0xffffff, 0xf2f6ff, 0xa8c4ff], light: 0xffffff, spots: 0, rays: 1 }
 };
 
 // ---------- Texturas de ruido, calculadas una vez en la placa de video ----------
@@ -152,7 +145,9 @@ class Backdrop {
       empty: { value: new THREE.Color() },
       mid: { value: new THREE.Color() },
       hot: { value: new THREE.Color() },
-      accent: { value: new THREE.Color() }
+      accent: { value: new THREE.Color() },
+      heading: { value: new THREE.Vector2(0, 1) }, // hacia dónde va el salto entre sistemas, en la pantalla
+      warp: { value: 0 } // 0 a 1: cuánto se estira todo en esa dirección
     };
     this.sky = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -160,15 +155,18 @@ class Backdrop {
         uniforms: this.uniforms,
         depthTest: false,
         depthWrite: false,
-        vertexShader: `varying vec2 local; uniform vec2 extent;
-          void main() { local = position.xy * vec2(1.0, -1.0) * extent; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+        vertexShader: `varying vec2 local_; uniform vec2 extent;
+          void main() { local_ = position.xy * vec2(1.0, -1.0) * extent; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         // Dos capas de nubes a distinta profundidad, con vacíos negros entre ellas
         fragmentShader: `precision highp float;
-          varying vec2 local;
+          varying vec2 local_;
           uniform sampler2D map;
           uniform vec2 view;
           uniform vec3 empty, mid, hot, accent;
+          uniform vec2 heading;
+          uniform float warp;
           void main() {
+            vec2 local = local_ - heading * dot(local_, heading) * warp * 0.94;
             vec3 far = texture2D(map, (local + view * 0.10) / 260.0).rgb;
             vec3 near = texture2D(map, vec2(local.y, -local.x) / 170.0 + view.yx * vec2(1.0, -1.0) * 0.22 / 170.0 + 0.37).rgb;
             float region = texture2D(map, (local * 0.5 + view * 0.10) / 620.0 + 0.13).b;
@@ -212,6 +210,7 @@ class Backdrop {
     this.starUniforms = {
       view: this.uniforms.view,
       extent: this.uniforms.extent,
+      warp: this.uniforms.warp,
       time: { value: 0 },
       ratio: { value: Math.min(window.devicePixelRatio, 2) }
     };
@@ -225,11 +224,11 @@ class Backdrop {
         blending: THREE.AdditiveBlending,
         // Cada estrella se repite alrededor de la cámara: son pocas y nunca se acaban
         vertexShader: `attribute vec3 color; attribute vec3 look;
-          uniform vec2 view; uniform vec2 extent; uniform float time; uniform float ratio;
+          uniform vec2 view; uniform vec2 extent; uniform float time; uniform float ratio; uniform float warp;
           varying vec3 tint; varying float flare;
           void main() {
             vec2 local = mod(position.xy - view * look.y, ${span}.0) - ${span / 2}.0;
-            tint = color * (0.8 + 0.2 * sin(time * 1.5 + look.z));
+            tint = color * (0.8 + 0.2 * sin(time * 1.5 + look.z)) * max(0.0, 1.0 - warp * 2.0);
             flare = step(5.0, look.x);
             gl_PointSize = look.x * ratio;
             gl_Position = vec4(local.x / extent.x, -local.y / extent.y, 0.0, 1.0);
@@ -252,6 +251,12 @@ class Backdrop {
   }
   setSystem({ nebula }) {
     ['empty', 'mid', 'hot', 'accent'].forEach((key, i) => this.uniforms[key].value.setHex(nebula[i]));
+  }
+  // Durante el salto: mezcla los colores del sistema que se deja con los del que se alcanza
+  blend(from, to, k) {
+    ['empty', 'mid', 'hot', 'accent'].forEach((key, i) =>
+      this.uniforms[key].value.setHex(from.nebula[i]).lerp(color3(to.nebula[i]), k)
+    );
   }
   // x, z: lo que mira la cámara. El piso se ve inclinado, así que z avanza menos en la pantalla
   update(x, z, camera) {
@@ -280,19 +285,30 @@ const PLANET_LOOKS = {
   Ankhara: { kind: 7, colors: [0x10261e, 0x3e6e58, 0x9fd0ac], glow: 0x6affa0, air: 0x8affc0 },
   Draxis: { kind: 6, colors: [0x06200e, 0x14642e, 0x6ac860], glow: 0xff3a2a, air: 0x6aff9a }
 };
-const PLANET_VERTEX = `varying vec2 vUv; varying vec3 normal_; varying vec3 world;
+// Soles, planetas y atmósferas van al fondo: las naves se dibujan siempre delante
+const PLANET_VERTEX = `varying vec2 vUv; varying vec3 normal_; varying vec3 world; varying vec3 local;
   void main() {
     vUv = uv;
+    local = normalize(position);
     normal_ = normalize(mat3(modelMatrix) * normal);
     world = (modelMatrix * vec4(position, 1.0)).xyz;
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+    gl_Position.z = 0.97 * gl_Position.w;
   }`;
-function createPlanetMesh(name, radius) {
+// Hasta tres soles iluminan los planetas. xy: posición, z: parte de la luz que aporta. Los actualiza el juego
+const SUNLIGHT = {
+  suns: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
+  tints: { value: [0, 1, 2].map(() => new THREE.Color()) }
+};
+// Nubes y polvo que se mueven sobre la superficie, según el tipo de planeta
+const PLANET_CLOUDS = { 2: 0.35, 4: 0.3, 5: 0.6, 6: 0.85 };
+function createPlanetMesh(name, radius, clouds) {
   const { kind, colors, glow, air } = PLANET_LOOKS[name];
   const seed = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 97;
+  const width = window.innerWidth * Math.min(window.devicePixelRatio, 2) > 1100 ? 2048 : 1024;
   const surface = Baker.bake(
-    1024,
-    512,
+    width,
+    width / 2,
     `uniform float seed; uniform int kind; uniform vec3 low, mid, high;
     // Cráteres: el piso oscuro y el borde claro
     float craters(vec3 p, float scale) {
@@ -350,46 +366,66 @@ function createPlanetMesh(name, radius) {
     map: { value: surface.texture },
     glow: { value: color3(glow) },
     air: { value: color3(air) },
-    sunColor: { value: color3(0xffffff) }
+    clouds: { value: clouds },
+    cover: { value: PLANET_CLOUDS[kind] || 0 },
+    // El detalle fino se repite más en los planetas grandes. En los gaseosos va en bandas
+    grain: { value: kind === 3 ? new THREE.Vector3(0.25, 1.6, 0.25) : new THREE.Vector3().setScalar(radius * 0.016) },
+    time: { value: Math.random() * 100 },
+    ...SUNLIGHT
   };
   const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 64, 40),
+    new THREE.SphereGeometry(radius, 96, 64),
     new THREE.ShaderMaterial({
       uniforms,
       transparent: true, // solo para dibujarse después de las áreas del piso
       vertexShader: PLANET_VERTEX,
-      // La luz llega desde el sol, en el centro del sistema
       fragmentShader: `precision highp float;
-        varying vec2 vUv; varying vec3 normal_; varying vec3 world;
-        uniform sampler2D map; uniform vec3 glow, air, sunColor;
+        varying vec2 vUv; varying vec3 normal_; varying vec3 world; varying vec3 local;
+        uniform sampler2D map, clouds; uniform vec3 glow, air, grain;
+        uniform float cover, time;
+        uniform vec3 suns[3]; uniform vec3 tints[3];
+        // Proyecta las nubes desde los tres ejes, sin costuras ni polos
+        float wrapped(vec3 p) {
+          vec3 w = abs(local) * abs(local) * abs(local);
+          vec3 s = vec3(texture2D(clouds, p.yz).r, texture2D(clouds, p.zx + 0.3).r, texture2D(clouds, p.xy + 0.6).r);
+          return dot(s, w) / (w.x + w.y + w.z);
+        }
         void main() {
           vec3 n = normalize(normal_);
-          vec3 toSun = normalize(vec3(-world.x, 0.0, -world.z));
-          float light = dot(n, normalize(toSun + vec3(0.0, 0.62, 0.30)));
-          float day = smoothstep(-0.15, 0.95, light);
+          vec3 day = vec3(0.0);
+          for (int i = 0; i < 3; i++) {
+            vec3 toSun = normalize(vec3(suns[i].x - world.x, 0.001, suns[i].y - world.z));
+            float light = dot(n, normalize(toSun + vec3(0.0, 0.62, 0.30)));
+            day += smoothstep(-0.15, 0.95, light) * suns[i].z * mix(vec3(1.0), tints[i], 0.4);
+          }
+          float lit = max(day.r, max(day.g, day.b));
           vec4 surface = texture2D(map, vUv);
+          float detail = wrapped(local * grain) * 0.55 + wrapped(local * grain * 4.3 + 0.2) * 0.45;
+          vec3 ground = surface.rgb * (1.0 + (detail - 0.5) * 1.5);
+          float mist = cover * smoothstep(0.46, 0.66, wrapped(local * 0.42 + vec3(time * 0.003, 0.0, 0.0)));
+          ground = mix(ground, mix(air, vec3(1.0), 0.6) * 0.8, mist * 0.8);
           float edge = 1.0 - max(dot(n, vec3(0.0, 0.7071, 0.7071)), 0.0); // la cámara mira a 45 grados
-          vec3 color = surface.rgb * (0.10 + 1.35 * day * sunColor);
-          color += glow * surface.a * (1.25 - 0.6 * day);
-          color += air * pow(edge, 2.6) * (0.12 + 0.95 * day);
+          vec3 color = ground * (0.13 + 0.10 * air + 1.15 * day);
+          color += glow * surface.a * (1.0 - mist) * (1.25 - 0.6 * lit);
+          color += air * pow(edge, 3.0) * (0.22 + 0.85 * lit);
           gl_FragColor = vec4(color, 1.0);
         }`
     })
   );
   mesh.renderOrder = -400;
-  mesh.rotation.x = 0.7; // eje inclinado: se lo ve rodar
+  mesh.rotation.set(-0.5, 0, 0.35); // el eje va hacia arriba en la pantalla, un poco inclinado: se lo ve girar
+  mesh.userData.tick = () => (uniforms.time.value += STEP / 1000);
   mesh.userData.dispose = surface.dispose;
   return mesh;
 }
 // Resplandor de la atmósfera, por fuera del planeta y más fuerte del lado del sol
 function createAtmosphere(radius, name, center) {
-  const size = radius * 1.45;
+  const size = radius * 1.24; // delgada: así el planeta se siente grande
   const mesh = new THREE.Mesh(
     facePlane,
     new THREE.ShaderMaterial({
       uniforms: { air: { value: color3(PLANET_LOOKS[name].air) }, center: { value: center } },
       transparent: true,
-      depthTest: false,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: PLANET_VERTEX,
@@ -398,11 +434,11 @@ function createAtmosphere(radius, name, center) {
         uniform vec3 air, center;
         void main() {
           vec2 p = vUv * 2.0 - 1.0;
-          float d = length(p) * 1.45;
+          float d = length(p) * 1.24;
           vec2 toSun = normalize(vec2(-center.x, center.z * 0.7071));
           float side = 0.45 + 0.55 * dot(normalize(p + 0.0001), toSun);
-          float halo = d < 1.0 ? 1.0 : pow(max(0.0, 1.0 - (d - 1.0) / 0.45), 3.0);
-          gl_FragColor = vec4(air * halo * (0.10 + 0.55 * side), 1.0);
+          float halo = d < 1.0 ? 1.0 : pow(max(0.0, 1.0 - (d - 1.0) / 0.24), 3.0);
+          gl_FragColor = vec4(air * halo * (0.18 + 0.56 * side), 1.0);
         }`
     })
   );
@@ -410,10 +446,17 @@ function createAtmosphere(radius, name, center) {
   mesh.renderOrder = -410;
   return mesh;
 }
-function createSunMesh(radius, colors, clouds) {
+// Cada sol tiene su color, sus manchas y sus destellos. La enana roja tiene llamaradas y la blanca palpita
+const SUN_REACH = 3.4; // tamaño del dibujo, en radios
+function createSunMesh({ kind, radius }, clouds) {
+  const { colors, spots, rays } = SUN_LOOKS[kind];
   const uniforms = {
     map: { value: clouds },
     time: { value: 0 },
+    flare: { value: 0 },
+    size: { value: radius / 50 },
+    spots: { value: spots },
+    rays: { value: rays },
     core: { value: color3(colors[0]) },
     body: { value: color3(colors[1]) },
     rim: { value: color3(colors[2]) }
@@ -423,45 +466,167 @@ function createSunMesh(radius, colors, clouds) {
     new THREE.ShaderMaterial({
       uniforms,
       transparent: true,
-      depthTest: false,
       depthWrite: false,
       vertexShader: PLANET_VERTEX,
       fragmentShader: `precision highp float;
-        varying vec2 vUv; varying vec3 world; varying vec3 normal_;
-        uniform sampler2D map; uniform float time; uniform vec3 core, body, rim;
+        varying vec2 vUv;
+        uniform sampler2D map; uniform float time, flare, size, spots, rays; uniform vec3 core, body, rim;
         void main() {
-          vec2 p = (vUv * 2.0 - 1.0) * 4.0;
+          vec2 p = (vUv * 2.0 - 1.0) * ${SUN_REACH.toFixed(1)};
           float d = length(p);
-          // Superficie: dos capas de nubes que se cruzan, curvadas hacia el borde
-          vec2 q = p * (0.10 + 0.05 * d * d);
+          vec2 way = p / max(d, 0.001);
+          // Superficie: capas de nubes que se cruzan, curvadas hacia el borde, con grano fino
+          vec2 q = p * (0.16 + 0.07 * d * d) * size;
           float a = texture2D(map, q + time * 0.004).r;
-          float b = texture2D(map, q * 1.9 - time * 0.006 + 0.4).r;
-          float heat = clamp((a + b - 0.62) * 1.9, 0.0, 1.0);
+          float b = texture2D(map, q * 2.3 - time * 0.006 + 0.4).r;
+          float c = texture2D(map, q * 6.0 + vec2(time, -time) * 0.008).r;
+          float heat = clamp((a * 0.8 + b * 0.8 + c * 0.6 - 0.72) * 1.9, 0.0, 1.0);
+          heat = mix(1.0, heat, 0.35 + 0.65 * spots);
           vec3 surface = mix(rim, body, smoothstep(0.05, 0.5, heat));
-          surface = mix(surface, core, smoothstep(0.35, 0.95, heat + 0.35 * (1.0 - d)));
-          surface = mix(surface, body * 1.2, smoothstep(0.75, 1.0, d) * 0.6);
-          // Corona: llamaradas que se deforman despacio
-          float angle = atan(p.y, p.x);
-          float flame = texture2D(map, vec2(angle / 6.2831853 * 2.0, d * 0.16 - time * 0.012)).r;
+          surface = mix(surface, core, smoothstep(0.40, 1.0, heat + 0.30 * (1.0 - d) - 0.25 * spots));
+          surface = mix(surface, body * 1.15, smoothstep(0.70, 1.0, d) * 0.65);
+          // Corona. Se lee el ruido sobre un círculo y no por ángulo: por ángulo quedaba una costura con puntos
+          float flame = texture2D(map, way * (0.30 + d * 0.022) + time * 0.0035).r;
+          float fine = texture2D(map, way * (0.95 + d * 0.03) - time * 0.004).r;
           float reach = max(0.0, d - 1.0);
-          float corona = exp(-reach * (3.6 - flame * 3.0)) * 0.95 + exp(-reach * 1.25) * 0.28;
-          corona *= smoothstep(4.0, 2.4, d);
-          float disc = smoothstep(1.0, 0.96, d);
-          vec3 color = mix(mix(rim, body, exp(-reach * 2.5)) * 1.15, surface, disc);
-          gl_FragColor = vec4(color, mix(corona, 1.0, disc));
+          float wide = 1.0 + flare * 1.1;
+          float corona = exp(-reach * (6.0 - flame * 4.5 - fine * 1.2) / wide) * 0.95 + exp(-reach * 2.1 / wide) * 0.30;
+          float star = pow(max(0.0, 1.0 - abs(way.x * way.y) * 9.0), 3.0) + 0.6 * pow(abs(fine * 1.7 - 0.3), 6.0);
+          corona += rays * star * exp(-reach * 1.5) * (0.5 + 0.12 * sin(time * 5.0));
+          corona *= smoothstep(${SUN_REACH.toFixed(1)}, 2.0, d);
+          float disc = smoothstep(1.0, 0.985, d);
+          vec3 light = mix(rim, body, exp(-reach * 3.0)) * (1.15 + flare * 0.5);
+          gl_FragColor = vec4(mix(light, surface * (1.0 + flare * 0.25), disc), mix(min(corona, 1.0), 1.0, disc));
         }`
     })
   );
-  mesh.scale.setScalar(radius * 4);
-  mesh.renderOrder = -400;
-  mesh.userData.tick = () => (uniforms.time.value = performance.now() / 1000);
+  mesh.scale.setScalar(radius * SUN_REACH);
+  mesh.renderOrder = -420;
+  mesh.userData.tick = (flaring = 0) => {
+    uniforms.time.value = performance.now() / 1000;
+    uniforms.flare.value = flaring;
+  };
   return mesh;
 }
 
 // ---------- Estación, objetos y minas ----------
+// La estación mide unas diez naves de lado a lado. Ventanas, muelles y lanzaderas dan la escala
 function createStation(light) {
-  const station = ShipFactory.assemble(STATION_TEMPLATE);
-  station.add(createSprite(glowTexture(), 40, { color: light, opacity: 0.4, additive: true, y: -4, order: -300 }));
+  const parts = { primary: [], secondary: [], metal: [], dark: [], glow: [], amber: [] };
+  // Ubica una pieza a cierta distancia del centro y ángulo, mirando hacia afuera
+  const place = (role, geometry, angle, distance, y = 0) =>
+    parts[role].push(geometry.translate(distance, y, 0).rotateY(-angle));
+  const around = (count, draw, offset = 0) => {
+    for (let i = 0; i < count; i++) draw(offset + (i * Math.PI * 2) / count, i);
+  };
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const torus = (radius, thick) => new THREE.TorusGeometry(radius, thick, 10, 96).rotateX(Math.PI / 2);
+  const arm = (radius, length) => new THREE.CylinderGeometry(radius, radius, length, 10).rotateZ(Math.PI / 2);
+
+  // Torre central
+  parts.primary.push(new THREE.CylinderGeometry(6.4, 7.8, 4, 28));
+  parts.secondary.push(new THREE.CylinderGeometry(8.4, 8.4, 1.2, 28).translate(0, -1, 0));
+  parts.primary.push(new THREE.CylinderGeometry(3.6, 5.6, 2.4, 24).translate(0, 3.1, 0));
+  parts.metal.push(new THREE.CylinderGeometry(0.25, 0.5, 5, 8).translate(0, 7, 0));
+  parts.metal.push(new THREE.CylinderGeometry(1.8, 0.5, 0.7, 16).translate(1.9, 4.9, 1.2));
+  around(36, (angle) => place('glow', box(0.25, 0.4, 0.6), angle, 7.35, 0.4));
+  around(20, (angle) => place('amber', box(0.25, 0.35, 0.5), angle, 5.05, 2.8));
+  // Anillos y rayos
+  parts.secondary.push(torus(26, 1.6), torus(14.5, 0.7));
+  around(4, (angle) => {
+    place('secondary', arm(1.05, 19), angle, 16);
+    place('primary', box(4.4, 2.6, 3), angle, 14.5);
+    around(5, (_, i) => place('glow', box(0.5, 0.2, 0.5), angle, 17.6 + i * 1.6, 1));
+  });
+  // Paneles solares entre los anillos
+  around(
+    4,
+    (angle) => {
+      [-1, 1].forEach((side) => {
+        const panel = () => box(7.6, 0.18, 3.4).translate(0, 0, side * 2.2);
+        place('dark', panel(), angle, 20);
+        for (let i = 0; i < 4; i++) {
+          place('metal', box(0.14, 0.24, 3.5).translate(0, 0, side * 2.2), angle, 17.1 + i * 1.95);
+        }
+      });
+      place('metal', arm(0.3, 9), angle, 20);
+    },
+    Math.PI / 4
+  );
+  // Módulos del anillo, con filas de ventanas
+  around(
+    16,
+    (angle, i) => {
+      place(i % 4 ? 'primary' : 'secondary', box(4.6, 3.4, 5.6), angle, 26);
+      place('metal', box(2.6, 0.8, 3.2), angle, 26, 2);
+      for (let w = 0; w < 6; w++) {
+        const lit = (i * 7 + w * 5) % 9 < 6;
+        const z = -2.2 + w * 0.88;
+        place(lit ? 'glow' : 'dark', box(0.2, 0.42, 0.5).translate(0, 0, z), angle, 28.35, 0.5);
+        place(lit ? 'dark' : 'amber', box(0.2, 0.42, 0.5).translate(0, 0, z), angle, 28.35, -0.6);
+        place(lit ? 'amber' : 'dark', box(0.42, 0.2, 0.5).translate(0, 0, z), angle, 24.6, 1.72);
+      }
+    },
+    Math.PI / 16
+  );
+  // Muelles con lanzaderas amarradas
+  const lamps = [];
+  around(4, (angle, i) => {
+    place('metal', box(9, 0.9, 1.5), angle, 32);
+    place('secondary', box(2, 1.4, 3.4), angle, 36);
+    [-1, 1].forEach((side) => {
+      if ((i + side) % 3 === 0) return;
+      const at = (geometry) => geometry.translate(0, 0, side * 2.3);
+      place('primary', at(hullGeometry(1.2, 0.8, 2.8, 0.7)), angle, 33.2, 0.4);
+      place('amber', at(box(0.5, 0.25, 0.3)).translate(0, 0, -1.4), angle, 33.2, 0.5);
+    });
+    lamps.push([Math.cos(angle) * 37.2, 1.2, Math.sin(angle) * 37.2]);
+  });
+
+  const station = new THREE.Group();
+  const solid = (color, metalness, roughness) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness, map: platingTexture(), envMapIntensity: 0.75 });
+  const materials = {
+    primary: solid(0xc2ccd8, 0.4, 0.45),
+    secondary: solid(0x66738a, 0.55, 0.45),
+    metal: solid(0x98a2b0, 0.85, 0.36),
+    dark: new THREE.MeshStandardMaterial({ color: 0x16264e, metalness: 0.7, roughness: 0.25 }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xa8ecff }),
+    amber: new THREE.MeshBasicMaterial({ color: 0xffd27a })
+  };
+  const shapes = cached('station', () =>
+    Object.entries(parts).map(([role, list]) => {
+      const geometry = mergeParts(list);
+      const { array } = geometry.attributes.uv;
+      array.forEach((value, i) => (array[i] = value * 0.42)); // chapas más grandes que las de una nave
+      return [role, geometry];
+    })
+  );
+  shapes.forEach(([role, geometry]) => station.add(new THREE.Mesh(geometry, materials[role])));
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(2.7, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 4.2, 0),
+    new THREE.MeshStandardMaterial({ color: 0x4ac8ff, metalness: 0.2, roughness: 0.08, envMapIntensity: 1.3 })
+  );
+  station.add(dome, createSprite(glowTexture(), 120, { color: light, opacity: 0.28, additive: true, y: -4, order: -300 }));
+  // Balizas: destellan de a una
+  const beacons = [...lamps, [0, 9.6, 0]].map(([x, y, z], i) => {
+    const beacon = createSprite(glowTexture(), 5, { color: i % 2 ? 0xff4a4a : 0x5dffb0, additive: true, order: 30, face: true });
+    beacon.position.set(x, y, z);
+    const holder = new THREE.Group(); // no gira con la estación
+    holder.position.copy(beacon.position);
+    beacon.position.set(0, 0, 0);
+    holder.add(beacon);
+    station.add(holder);
+    return { beacon, holder, phase: i / (lamps.length + 1) };
+  });
+  station.userData.tick = () => {
+    station.rotation.y += 0.0012;
+    const now = performance.now() / 2200;
+    beacons.forEach(({ beacon, holder, phase }) => {
+      holder.rotation.y = -station.rotation.y;
+      beacon.material.opacity = Math.max(0.08, Math.sin((now + phase) * Math.PI * 2)) ** 6;
+    });
+  };
   return station;
 }
 // Pieza sólida con brillo alrededor. children: [brillo, pieza]
@@ -504,8 +669,7 @@ const PROPS = {
         new THREE.BoxGeometry(0.06, 0.9, 0.6).translate(0, 0.4, -0.9).rotateZ((i * Math.PI) / 2)
       )
     ]),
-  boomerang: () => mergeParts(spikes(3, () => wingGeometry(4.6, 0.5, 1.2, 0.8, 0.4, 1))),
-  arrow: () => new THREE.ConeGeometry(1.1, 3.4, 4).rotateX(Math.PI / 2).scale(1.3, 0.5, 1)
+  boomerang: () => mergeParts(spikes(3, () => wingGeometry(4.6, 0.5, 1.2, 0.8, 0.4, 1)))
 };
 const propGeometry = (kind) =>
   cached(`prop/${kind}`, () => {
@@ -523,10 +687,43 @@ function createLoot(type) {
   loot.add(createSprite(ringTexture(), 5.4, { color, additive: true, face: true, order: 10 }));
   return loot;
 }
+// Flecha de destino: punta de navegación con borde oscuro, para que se lea sobre cualquier fondo
+const arrowPath = (ctx, size) => {
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.lineTo(size * 0.78, size * 0.72);
+  ctx.quadraticCurveTo(size * 0.7, size * 0.86, size * 0.54, size * 0.76);
+  ctx.lineTo(0, size * 0.4);
+  ctx.lineTo(-size * 0.54, size * 0.76);
+  ctx.quadraticCurveTo(-size * 0.7, size * 0.86, -size * 0.78, size * 0.72);
+  ctx.closePath();
+};
+const arrowTexture = () =>
+  cached('arrow', () =>
+    paint(256, 256, (ctx, w) => {
+      ctx.translate(w / 2, w / 2);
+      arrowPath(ctx, 82);
+      ctx.shadowColor = 'rgba(255, 190, 40, 0.9)';
+      ctx.shadowBlur = 34;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 20;
+      ctx.strokeStyle = '#2a1a02';
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      const fill = ctx.createLinearGradient(0, -82, 0, 66);
+      fill.addColorStop(0, '#fff4c4');
+      fill.addColorStop(0.45, '#ffd35c');
+      fill.addColorStop(1, '#f09a1c');
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.stroke();
+    })
+  );
 function createWaypointArrow() {
-  const material = new THREE.MeshBasicMaterial({ color: 0xffd35c, transparent: true, opacity: 0.9, depthTest: false });
-  const arrow = new THREE.Mesh(propGeometry('arrow'), material);
-  arrow.renderOrder = 60;
+  const arrow = createSprite(arrowTexture(), 6.4, { order: 60 });
+  arrow.material.depthTest = false;
   return arrow;
 }
 
@@ -779,6 +976,12 @@ class Particles {
       this.size.setX(i, item.life ? item.size * (0.4 + 0.6 * fade) : 0);
     });
     this.position.needsUpdate = this.tint.needsUpdate = this.size.needsUpdate = true;
+  }
+  shift(dx, dz) {
+    this.items.forEach((item) => {
+      item.x += dx;
+      item.z += dz;
+    });
   }
   clear() {
     this.items.forEach((item) => (item.life = 0));

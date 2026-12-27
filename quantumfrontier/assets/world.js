@@ -1,17 +1,24 @@
 /*
  * Quantum Frontier: mundo compartido
- * Sistemas, planetas, enemigos y jefes. No dibuja nada: solo hace las cuentas.
+ * Sistemas, soles, planetas, estación con su patrulla, enemigos y jefes. No dibuja nada: solo hace las cuentas.
  * En modo solo lo corre el navegador; en cooperativo lo corre el Worker, que importa este mismo archivo.
- * Un paso = 1/60 s. Las distancias están en unidades del juego.
+ * Un paso = 1/60 s. Las distancias están en unidades del juego: una nave mide unas 6.
+ * El mapa es un cuadrado sin bordes: quien sale por un lado entra por el opuesto (ver wrap).
  */
 (function () {
-  const SAFE_RADIUS = 60; // dentro de este radio, alrededor del sol, los enemigos no atacan
+  const SAFE_RADIUS = 120; // dentro de este radio, alrededor de la estación, los enemigos no atacan
+  const ALERT_RADIUS = SAFE_RADIUS + 80; // la patrulla sale a buscar a los enemigos que llegan hasta acá
+  const LEASH_RADIUS = SAFE_RADIUS + 70; // y vuelve si se aleja más que esto
   const RESPAWN = 180 * 60; // la guardia de un planeta vuelve a los 3 minutos
   const BOSS_RESPAWN = 600 * 60; // el jefe, a los 10
   const ORBIT = 0;
   const ATTACK = 1;
   const RETREAT = 2;
   const ORBIT_SPEED = 0.2; // unidades por paso, igual para todos los planetas
+  // La cámara mira a 45 grados y achica lo vertical. Los cuerpos sólidos se miden como se ven en la pantalla:
+  // así las naves chocan justo en el borde del planeta y las guardias giran alrededor del disco
+  const TILT = Math.SQRT1_2;
+  const seen = (dx, dz) => Math.hypot(dx, dz * TILT);
 
   // Tipos de daño y clases de nave: cada clase es débil a uno y resiste otro
   const DAMAGE_TYPES = {
@@ -57,42 +64,66 @@
   };
   const CHARGE_WINDUP = 55;
 
+  // Soles. crash y burn: parte de la vida total de la nave (casco y escudo) que quita el choque y cada segundo de calor.
+  // heat: hasta dónde llega el calor, en radios. pull: gravedad. flare: segundos entre llamaradas
+  const SUNS = {
+    yellow: { name: 'Estrella amarilla', crash: 0.45, burn: 0.06, heat: 1.45 },
+    orange: { name: 'Estrella naranja', crash: 0.4, burn: 0.05, heat: 1.4 },
+    blue: { name: 'Gigante azul', crash: 0.6, burn: 0.1, heat: 1.65 },
+    red: { name: 'Enana roja', crash: 0.35, burn: 0.08, heat: 1.4, flare: 9 },
+    white: { name: 'Enana blanca', crash: 0.7, burn: 0.07, heat: 1.9, pull: 0.07 }
+  };
+  const SUN_SPEED = 0.05; // giran todos juntos alrededor del centro
+  const sun = (kind, radius, distance = 0, start = 0) => ({ kind, radius, distance, start });
+
+  // Patrulla de la estación: tres naves distintas. Son de la estación, nadie las puede destruir
+  const PATROL = [
+    { name: 'Centinela', orbit: 90, angle: 0, speed: 0.85, pace: 0.42, every: 22, damage: 9 },
+    { name: 'Bastión', orbit: 90, angle: Math.PI, speed: 0.6, pace: 0.42, every: 55, damage: 30 },
+    { name: 'Vigía', orbit: 62, angle: 1.4, speed: 1, pace: -0.5, every: 30, damage: 10 }
+  ];
+
   // guards: una letra de TYPES por nave
   const planet = (name, radius, distance, start, guards, boss) => ({ name, radius, distance, start, guards, boss });
   // reward: arma que deja el jefe
   const boss = (name, ship, cls, reward, attacks) => ({ name, ship, cls, reward, attacks });
 
-  // Planetas de adentro hacia afuera. level: peligro del primero; sube de a uno
+  // Planetas de adentro hacia afuera. level: peligro del primero; sube de a uno, y define el color de fondo (art.js).
+  // half: medio lado del mapa. station: [distancia al centro, ángulo], entre la órbita del primer planeta y la del segundo.
+  // chart: lugar en el mapa estelar, de 0 a 1
   const SYSTEMS = {
     helios: {
       name: 'Helios',
       detail: 'Mundos mineros tomados por mercenarios',
       level: 1,
-      mapRadius: 620,
+      half: 1950,
+      chart: [0.17, 0.66],
+      suns: [sun('yellow', 52, 75), sun('orange', 40, 92, Math.PI)],
+      station: [510, -0.75],
       planets: [
-        planet('Asteria Prime', 18, 110, 0, 'ffffff', boss('Capataz Oxidado', 'heavy', 'armored', 2, ['charge'])),
+        planet('Asteria Prime', 38, 290, 0, 'ffffff', boss('Capataz Oxidado', 'heavy', 'armored', 2, ['charge'])),
         planet(
           'Helion IV',
-          25,
-          190,
+          52,
+          740,
           1.9,
           'ppffii',
           boss('Comandante Mercenario', 'interceptor', 'shielded', 3, ['summon'])
         ),
-        planet('Glacialis', 15, 265, 3.6, 'ssffii', boss('Centinela de Hielo', 'scout', 'light', 6, ['spiral'])),
-        planet('Pyrrhos', 25, 340, 0.8, 'ddddiih', boss('Guardián de la Forja', 'fighter', 'armored', 4, ['mortar'])),
+        planet('Glacialis', 34, 920, 3.6, 'ssffii', boss('Centinela de Hielo', 'scout', 'light', 6, ['spiral'])),
+        planet('Pyrrhos', 54, 1100, 0.8, 'ddddiih', boss('Guardián de la Forja', 'fighter', 'armored', 4, ['mortar'])),
         planet(
           'Aridus',
-          20,
-          420,
+          44,
+          1290,
           5,
           'ppppsshh',
           boss('Cazador de las Dunas', 'doradito', 'light', 7, ['charge', 'summon'])
         ),
         planet(
           'Tempest Major',
-          35,
-          520,
+          80,
+          1510,
           2.7,
           'ddddiiiihh',
           boss('Señor de la Tormenta', 'purplediamond', 'shielded', 5, ['storm', 'spiral'])
@@ -103,22 +134,25 @@
       name: 'Nyx',
       detail: 'Bosques de hongos y océanos sin luz',
       level: 6,
-      mapRadius: 520,
+      half: 1600,
+      chart: [0.49, 0.3],
+      suns: [sun('blue', 78)],
+      station: [520, 2.5],
       planets: [
-        planet('Micelia', 24, 125, 2.4, 'ssssff', boss('Tejedora de Esporas', 'scout', 'light', 17, ['summon'])),
-        planet('Fungaria', 20, 215, 0.4, 'ddddss', boss('Coloso de Ocre', 'heavy', 'armored', 9, ['charge', 'mortar'])),
+        planet('Micelia', 50, 290, 2.4, 'ssssff', boss('Tejedora de Esporas', 'scout', 'light', 17, ['summon'])),
+        planet('Fungaria', 44, 740, 0.4, 'ddddss', boss('Coloso de Ocre', 'heavy', 'armored', 9, ['charge', 'mortar'])),
         planet(
           'Nidaria',
-          28,
-          310,
+          60,
+          950,
           4.2,
           'ssssddhh',
           boss('Madre del Nido', 'purplediamond', 'light', 19, ['summon', 'spiral'])
         ),
         planet(
           'Abisal',
-          32,
-          415,
+          70,
+          1190,
           1.3,
           'iiiipphh',
           boss('Vigía del Abismo', 'interceptor', 'shielded', 13, ['spiral', 'charge'])
@@ -129,36 +163,39 @@
       name: 'Keth',
       detail: 'Un cinturón de rocas y ruinas armadas',
       level: 9,
-      mapRadius: 560,
+      half: 1700,
+      chart: [0.82, 0.58],
+      suns: [sun('orange', 58, 70), sun('white', 20, 130, 2.1), sun('red', 28, 140, 4.2)],
+      station: [575, 0.6],
       planets: [
         planet(
           'Keth Menor',
-          16,
-          130,
+          36,
+          360,
           5.2,
           'iiiiffff',
           boss('Contramaestre Keth', 'interceptor', 'shielded', 14, ['charge', 'summon'])
         ),
         planet(
           'Obelia',
-          26,
-          225,
+          56,
+          810,
           3.1,
           'ppppddd',
           boss('Portadora del Faro', 'purplediamond', 'shielded', 11, ['storm'])
         ),
         planet(
           'Ankhara',
-          30,
-          330,
+          64,
+          1040,
           1.1,
           'hhhhddpp',
           boss('Arquitecto', 'doradito', 'armored', 10, ['mortar', 'summon'])
         ),
         planet(
           'Draxis',
-          34,
-          450,
+          76,
+          1290,
           4.5,
           'hhhhiiiipp',
           boss('Almirante Draxis', 'heavy', 'armored', 22, ['charge', 'spiral', 'mortar'])
@@ -166,8 +203,7 @@
       ]
     }
   };
-  // Estación de cada sistema: quieta, dentro de la zona segura
-  const STATION = { name: 'Estación', radius: 7, x: 30, z: -30 };
+  const STATION = { name: 'Estación', radius: 30 };
 
   const round = (n) => Math.round(n * 100) / 100;
   const systemOf = (planetName) =>
@@ -177,10 +213,25 @@
     constructor(systemId = 'helios') {
       this.id = Object.hasOwn(SYSTEMS, systemId) ? systemId : 'helios';
       this.system = SYSTEMS[this.id];
-      this.mapRadius = this.system.mapRadius;
+      this.half = this.system.half;
       this.ticks = 0;
       this.events = [];
       this.enemies = [];
+      this.suns = this.system.suns.map((config) => ({ ...SUNS[config.kind], ...config, x: 0, z: 0, flaring: 0 }));
+      const [away, side] = this.system.station;
+      this.station = { x: Math.cos(side) * away, z: Math.sin(side) * away };
+      this.patrol = PATROL.map((config, id) => ({
+        ...config,
+        id,
+        damage: Math.round(config.damage * (1 + 0.35 * (this.system.level - 1))),
+        x: 0,
+        z: 0,
+        r: 0,
+        state: ORBIT,
+        cooldown: 0,
+        sent: ''
+      }));
+      this.shots = []; // disparos de la patrulla en camino: { id, damage, at }
       this.planets = this.system.planets.map((config, index) => ({
         config,
         index,
@@ -202,8 +253,8 @@
             score: stats.score * level,
             scrap: stats.scrap * level,
             angle: (slot * Math.PI * 2) / all.length,
-            orbit: planet.config.radius + 8,
-            spin: 0.008
+            orbit: planet.config.radius + 10,
+            spin: 0.32 / (planet.config.radius + 10)
           });
         });
       });
@@ -225,8 +276,8 @@
           score: BOSS.score * level,
           scrap: BOSS.scrap * level,
           angle: 0,
-          orbit: config.radius + 14,
-          spin: 0.004
+          orbit: config.radius + 18,
+          spin: 0.2 / (config.radius + 18)
         });
         planet.boss.hp = 0; // aparece al caer la guardia
       });
@@ -262,9 +313,19 @@
       return enemy;
     }
 
-    // Nivel de peligro según la distancia al sol: 0 en la zona segura
-    dangerAt(r) {
-      if (r < SAFE_RADIUS) return 0;
+    isSafe(x, z) {
+      return Math.hypot(x - this.station.x, z - this.station.z) < SAFE_RADIUS;
+    }
+    // Lleva una coordenada, o la diferencia entre dos, adentro del mapa. Con una diferencia da el camino más corto
+    wrap(value) {
+      const side = this.half * 2;
+      return ((((value + this.half) % side) + side) % side) - this.half;
+    }
+
+    // Nivel de peligro según la distancia al centro: 0 en la zona segura
+    dangerAt(x, z) {
+      if (this.isSafe(x, z)) return 0;
+      const r = Math.hypot(x, z);
       const { planets, level } = this.system;
       for (let i = 0; i < planets.length - 1; i++) {
         if (r < (planets[i].distance + planets[i + 1].distance) / 2) return level + i;
@@ -278,8 +339,16 @@
       return events;
     }
 
-    // Planetas y naves en patrulla dependen solo del tiempo: en cooperativo no hace falta enviarlos
+    // Soles, planetas y naves en patrulla dependen solo del tiempo: en cooperativo no hace falta enviarlos
     updateOrbits() {
+      this.suns.forEach((sun) => {
+        const angle = sun.start + (SUN_SPEED / 100) * this.ticks;
+        sun.x = Math.cos(angle) * sun.distance;
+        sun.z = Math.sin(angle) * sun.distance;
+        // Llamarada: crece y se apaga en el último tercio de cada ciclo
+        const cycle = sun.flare ? (this.ticks / 60 / sun.flare) % 1 : 0;
+        sun.flaring = cycle > 0.66 ? Math.sin(((cycle - 0.66) / 0.34) * Math.PI) : 0;
+      });
       this.planets.forEach((planet) => {
         const { distance, start } = planet.config;
         const angle = start + (ORBIT_SPEED / distance) * this.ticks;
@@ -291,15 +360,29 @@
         const home = this.home(enemy);
         enemy.x = home.x;
         enemy.z = home.z;
-        enemy.r = -home.angle;
+        enemy.r = home.r;
+      });
+      this.patrol.forEach((ship) => {
+        if (ship.state === ORBIT) Object.assign(ship, this.post(ship));
       });
     }
+    // Lugar que le toca a una guardia: un círculo alrededor del planeta, tal como se lo ve
     home(enemy) {
       const angle = enemy.angle + enemy.spin * this.ticks;
       return {
-        angle,
         x: enemy.planet.x + Math.cos(angle) * enemy.orbit,
-        z: enemy.planet.z + Math.sin(angle) * enemy.orbit
+        z: enemy.planet.z + (Math.sin(angle) * enemy.orbit) / TILT,
+        r: Math.atan2(-Math.sin(angle), Math.cos(angle) / TILT)
+      };
+    }
+    // Lugar que le toca a una nave de la patrulla
+    post(ship) {
+      const angle = ship.angle + (ship.pace / ship.orbit) * this.ticks;
+      const way = Math.sign(ship.pace);
+      return {
+        x: this.station.x + Math.cos(angle) * ship.orbit,
+        z: this.station.z + Math.sin(angle) * ship.orbit,
+        r: Math.atan2(-Math.sin(angle) * way, Math.cos(angle) * way)
       };
     }
 
@@ -307,13 +390,86 @@
     step(targets) {
       this.ticks++;
       this.updateOrbits();
-      const active = targets.filter((t) => t.active && Math.hypot(t.x, t.z) > SAFE_RADIUS);
+      const active = targets.filter((t) => t.active && !this.isSafe(t.x, t.z));
+      // Los enemigos también pelean con la patrulla que los persigue
+      this.patrol.forEach((ship) => {
+        if (ship.state === ATTACK) active.push(ship);
+      });
       this.enemies.forEach((enemy) => {
         if (enemy.hp > 0) this.stepDots(enemy);
         if (enemy.hp > 0) this.stepEnemy(enemy, active);
         enemy.fx = this.statusOf(enemy);
       });
+      this.stepPatrol();
       this.planets.forEach((planet) => this.stepPlanet(planet, targets));
+    }
+
+    // Va contra los enemigos que persiguen a alguien hasta la estación y no se aleja de ella
+    stepPatrol() {
+      const { station } = this;
+      const fromStation = ({ x, z }) => Math.hypot(x - station.x, z - station.z);
+      const intruders = this.enemies.filter((enemy) => {
+        if (enemy.hp <= 0) return false;
+        return fromStation(enemy) < (enemy.state === ORBIT ? SAFE_RADIUS + 20 : ALERT_RADIUS);
+      });
+      this.patrol.forEach((ship) => {
+        let prey = null;
+        let distance = Infinity;
+        intruders.forEach((enemy) => {
+          const d = Math.hypot(enemy.x - ship.x, enemy.z - ship.z);
+          if (d < distance) [prey, distance] = [enemy, d];
+        });
+        const away = fromStation(ship);
+        if (ship.state === RETREAT && away > SAFE_RADIUS) prey = null; // primero vuelve a la zona segura
+        if (prey && away < LEASH_RADIUS) ship.state = ATTACK;
+        else if (ship.state === ATTACK) ship.state = RETREAT;
+        if (ship.cooldown > 0) ship.cooldown--;
+        if (ship.state === ATTACK) this.stepPursuit(ship, prey, distance);
+        else if (ship.state === RETREAT) this.stepReturn(ship);
+      });
+      this.shots = this.shots.filter((shot) => {
+        if (shot.at > this.ticks) return true;
+        const enemy = this.enemies[shot.id];
+        this.hit(shot.id, enemy.boss ? shot.damage * 0.25 : shot.damage, 'patrol', { players: enemy.players });
+        return false;
+      });
+    }
+    stepPursuit(ship, prey, distance) {
+      let dx = (prey.x - ship.x) / (distance || 1);
+      let dz = (prey.z - ship.z) / (distance || 1);
+      const aim = Math.atan2(dx, dz);
+      const near = 20 + ship.id * 4;
+      if (distance < near) [dx, dz] = ship.id % 2 ? [-dz, dx] : [dz, -dx]; // cerca, gira alrededor
+      this.patrol.forEach((other) => {
+        const d = Math.hypot(ship.x - other.x, ship.z - other.z);
+        if (other === ship || d >= 14 || d === 0) return;
+        dx += ((ship.x - other.x) / d) * 0.8;
+        dz += ((ship.z - other.z) / d) * 0.8;
+      });
+      const length = Math.hypot(dx, dz) || 1;
+      ship.x += (dx / length) * ship.speed;
+      ship.z += (dz / length) * ship.speed;
+      ship.r = aim;
+      this.keepOffBodies(ship, 4);
+      if (ship.cooldown > 0 || distance > 48) return;
+      ship.cooldown = ship.every;
+      this.shots.push({ id: prey.id, damage: ship.damage, at: this.ticks + Math.round(distance / 2) });
+      this.events.push({ e: 'patrol', id: ship.id, x: round(ship.x), z: round(ship.z), a: round(aim) });
+    }
+    stepReturn(ship) {
+      const post = this.post(ship);
+      const dx = post.x - ship.x;
+      const dz = post.z - ship.z;
+      const distance = Math.hypot(dx, dz);
+      const speed = ship.speed + Math.abs(ship.pace);
+      if (distance <= speed * 2) {
+        ship.state = ORBIT;
+        return;
+      }
+      ship.x += (dx / distance) * speed;
+      ship.z += (dz / distance) * speed;
+      ship.r = Math.atan2(dx, dz);
+      this.keepOffBodies(ship, 4);
     }
 
     stepPlanet(planet, targets) {
@@ -325,7 +481,7 @@
       if (planet.respawnIn > 0) {
         planet.respawnIn--;
         if (planet.respawnIn === 0) {
-          const watched = targets.some((t) => Math.hypot(t.x - planet.x, t.z - planet.z) < 100);
+          const watched = targets.some((t) => Math.hypot(t.x - planet.x, t.z - planet.z) < planet.config.radius * 1.5 + 70);
           if (watched || planet.boss.hp > 0) planet.respawnIn = 300;
           else this.guards(planet).forEach((guard) => this.revive(guard));
         }
@@ -374,9 +530,10 @@
           distance = d;
         }
       });
-      const fromHome = Math.hypot(enemy.x - enemy.planet.x, enemy.z - enemy.planet.z);
+      const fromHome = seen(enemy.x - enemy.planet.x, enemy.z - enemy.planet.z);
+      const leash = enemy.planet.config.radius + (enemy.boss ? 85 : 130);
       if (distance < enemy.range * (enemy.state === RETREAT ? 0.8 : 1)) enemy.state = ATTACK;
-      if (enemy.state === ATTACK && (distance > enemy.range * 2.5 || fromHome > (enemy.boss ? 110 : 160))) {
+      if (enemy.state === ATTACK && (distance > enemy.range * 2.5 || fromHome > leash)) {
         enemy.state = RETREAT;
         enemy.action = null;
       }
@@ -517,7 +674,7 @@
       const dz = home.z - enemy.z;
       const distance = Math.hypot(dx, dz);
       // Más rápido que su punto de patrulla, que se mueve con el planeta
-      const speed = 0.3 + ORBIT_SPEED + enemy.spin * enemy.orbit;
+      const speed = 0.3 + ORBIT_SPEED + (enemy.spin * enemy.orbit) / TILT;
       if (distance <= speed * 2) {
         enemy.state = ORBIT;
         return;
@@ -528,23 +685,30 @@
       this.keepOutside(enemy);
     }
 
-    // Saca a la nave de los planetas, de la zona segura y de afuera del mapa
+    // Saca a la nave de los cuerpos y de la zona segura. Las guardias nunca llegan hasta el borde del mapa
     keepOutside(enemy) {
-      const push = (cx, cz, min) => {
-        const dx = enemy.x - cx;
-        const dz = enemy.z - cz;
-        const d = Math.hypot(dx, dz) || 1;
-        if (d >= min) return;
-        enemy.x = cx + (dx / d) * min;
-        enemy.z = cz + (dz / d) * min;
-      };
-      push(0, 0, SAFE_RADIUS);
-      this.planets.forEach((planet) => push(planet.x, planet.z, planet.config.radius + (enemy.boss ? 8 : 2)));
-      const r = Math.hypot(enemy.x, enemy.z);
-      if (r > this.mapRadius) {
-        enemy.x *= this.mapRadius / r;
-        enemy.z *= this.mapRadius / r;
+      const { station } = this;
+      const dx = enemy.x - station.x;
+      const dz = enemy.z - station.z;
+      const d = Math.hypot(dx, dz) || 1;
+      if (d < SAFE_RADIUS) {
+        enemy.x = station.x + (dx / d) * SAFE_RADIUS;
+        enemy.z = station.z + (dz / d) * SAFE_RADIUS;
       }
+      this.keepOffBodies(enemy, enemy.boss ? 9 : 3);
+    }
+    keepOffBodies(ship, margin) {
+      const push = (body, radius) => {
+        const dx = ship.x - body.x;
+        const dz = ship.z - body.z;
+        const d = seen(dx, dz) || 1;
+        const min = radius + margin;
+        if (d >= min) return;
+        ship.x = body.x + (dx / d) * min;
+        ship.z = body.z + (dz / d) * min;
+      };
+      this.planets.forEach((planet) => push(planet, planet.config.radius));
+      this.suns.forEach((sun) => push(sun, sun.radius));
     }
 
     // ---------- Acciones de los jugadores ----------
@@ -613,6 +777,27 @@
       if (enemy.state !== ORBIT) data.push(round(enemy.x), round(enemy.z), round(enemy.r));
       return data;
     }
+    // Patrulla de la estación: [número, estado, x, z, rotación]
+    packPatrol(onlyChanges = true) {
+      const list = [];
+      this.patrol.forEach((ship) => {
+        const data = [ship.id, ship.state];
+        if (ship.state !== ORBIT) data.push(round(ship.x), round(ship.z), round(ship.r));
+        const key = data.join();
+        if (onlyChanges && key === ship.sent) return;
+        ship.sent = key;
+        list.push(data);
+      });
+      return list;
+    }
+    unpackPatrol(list = []) {
+      list.forEach(([id, state, x, z, r]) => {
+        const ship = this.patrol[id];
+        if (!ship) return;
+        ship.state = state;
+        if (state !== ORBIT) Object.assign(ship, { x, z, r });
+      });
+    }
     packAll() {
       return this.enemies.map((enemy) => this.pack(enemy));
     }
@@ -642,7 +827,10 @@
     World,
     SYSTEMS,
     STATION,
+    SUNS,
     SAFE_RADIUS,
+    TILT,
+    seen,
     DAMAGE_TYPES,
     TYPE_LIST,
     CLASSES,

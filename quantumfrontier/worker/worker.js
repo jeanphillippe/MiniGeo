@@ -96,7 +96,7 @@ export class Room extends DurableObject {
       const others = [...this.players.values()].filter((p) => p.joined && p !== player);
       this.startLoop();
       const players = others.map((p) => this.describe(p));
-      ws.send(JSON.stringify({ t: 'hi', id: player.id, now, players, w: this.world.packAll() }));
+      ws.send(JSON.stringify({ t: 'hi', id: player.id, now, players, w: this.world.packAll(), g: this.world.packPatrol(false) }));
       this.broadcast({ t: 'join', p: this.describe(player) }, ws);
     } else if (msg.t === 'me' && player.joined) {
       // Nombre e id del chat, para mostrar sobre la nave y reconocer al grupo
@@ -160,8 +160,9 @@ export class Room extends DurableObject {
     }));
     while (world.ticks < now) world.step(targets);
     const e = world.packChanges();
+    const g = world.packPatrol();
     const v = world.takeEvents();
-    if (e.length || v.length) this.broadcast({ t: 'w', e, v });
+    if (e.length || g.length || v.length) this.broadcast({ t: 'w', e, g, v });
   }
 
   describe(player) {

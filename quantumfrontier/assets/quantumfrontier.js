@@ -1,9 +1,10 @@
 /*
  * Quantum Frontier
- * Índice: CONFIG y WEAPONS (balance) · SYSTEM_LOOKS · áreas y estación · ShipFactory · PlanetFactory · fondos ·
+ * Índice: CONFIG y WEAPONS (balance) · áreas del piso · PlanetFactory (historias) ·
  * NetClient (cooperativo) · MinimapManager · AudioManager · EventLogger · Enemy ·
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
+ * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
  */
 const CONFIG = {
@@ -18,11 +19,6 @@ const CONFIG = {
     acc: 0.1,
     maxSpeed: 0.8,
     friction: 0.92
-  },
-  space: {
-    starCount: 3000,
-    rotSpeed: 0.0001,
-    size: 900
   },
   bullet: {
     speed: 2,
@@ -171,6 +167,7 @@ const WEAPONS = {
     cooldown: 3,
     energy: 1.3,
     price: 900,
+    tint: 0xff7a1f,
     detail: 'Quema a todos los que toca'
   },
   11: {
@@ -364,7 +361,7 @@ const WEAPONS = {
 };
 const LOADOUT_SIZE = 5;
 const weaponColor = (weapon) => QFWorld.DAMAGE_TYPES[weapon.type]?.color ?? 0xb9a7ff;
-const cssColor = (color) => `#${color.toString(16).padStart(6, '0')}`;
+const STORM_HEIGHT = 26; // altura a la que se carga el rayo de los jefes
 function weaponTags({ type, aoe, dot, homing }) {
   const tags = [QFWorld.DAMAGE_TYPES[type]?.name ?? 'Utilidad'];
   if (aoe) tags.push('Área');
@@ -373,28 +370,12 @@ function weaponTags({ type, aoe, dot, homing }) {
   return tags.join(' · ');
 }
 
-// Aspecto de cada sistema. sky y tint multiplican o mezclan colores del fondo y de las naves enemigas
-const SYSTEM_LOOKS = {
-  helios: { sunRadius: 10, sun: 0xffdf22, light: 0xffaa00, sky: [1, 1, 1], tint: null },
-  nyx: { sunRadius: 7, sun: 0xbfe9ff, light: 0x7fc4ff, sky: [0.7, 1.15, 1.2], tint: 0x3f8f6a },
-  keth: { sunRadius: 15, sun: 0xff6a3c, light: 0xff7a4a, sky: [1.25, 0.8, 0.75], tint: 0xb06a3a }
-};
 // Armas que vende la estación de cada sistema y las que pueden salir de una cápsula
 const STATION_WEAPONS = { helios: [18, 20, 23, 12], nyx: [16, 24, 25], keth: [21, 15] };
 const SHOP_WEAPONS = [2, 3, 4, 5, 6, 7, 8];
 const CRATE_WEAPONS = [12, 13, 15, 16, 17, 18, 20, 21];
 
 const STEP = 1000 / 60;
-// Geometrías compartidas: se crean una vez y no se liberan al quitar cada bala o explosión
-const sharedSpheres = {};
-function sharedSphere(radius, segments = 8) {
-  const key = radius + '/' + segments;
-  if (!sharedSpheres[key]) {
-    sharedSpheres[key] = new THREE.SphereGeometry(radius, segments, segments);
-    sharedSpheres[key].userData.shared = true;
-  }
-  return sharedSpheres[key];
-}
 function hashStringToHue(str) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
@@ -418,10 +399,10 @@ function softTexture(kind) {
     ], // intenso en el centro, se desvanece
     rim: [
       [0, 0],
-      [0.78, 0],
-      [0.9, 0.55],
-      [0.97, 0.9],
-      [1, 0]
+      [0.6, 0],
+      [0.67, 0.35],
+      [0.76, 0.9],
+      [1, 0.9]
     ] // borde del mapa
   };
   let gradient;
@@ -453,8 +434,6 @@ function softTexture(kind) {
 }
 const unitPlane = new THREE.PlaneGeometry(2, 2);
 unitPlane.userData.shared = true;
-const unitCylinder = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
-unitCylinder.userData.shared = true;
 // Área difusa acostada en el piso. Se dibuja sobre el fondo y debajo de planetas y naves
 function createArea(radius, color, opacity, kind = 'area') {
   const material = new THREE.MeshBasicMaterial({
@@ -472,468 +451,9 @@ function createArea(radius, color, opacity, kind = 'area') {
   return mesh;
 }
 
-function createStation(color) {
-  const mesh = new THREE.Group();
-  const metal = () => new THREE.MeshLambertMaterial({ color: 0xc8d4e6 });
-  const light = () => new THREE.MeshBasicMaterial({ color });
-  const add = (geometry, material, x = 0, y = 0, z = 0) => {
-    const part = new THREE.Mesh(geometry, material);
-    part.position.set(x, y, z);
-    mesh.add(part);
-    return part;
-  };
-  add(new THREE.CylinderGeometry(1.8, 2.4, 6, 8), metal());
-  add(new THREE.SphereGeometry(1.5, 12, 8), light(), 0, 3.4);
-  const ring = add(new THREE.TorusGeometry(6.4, 0.6, 8, 32), metal());
-  ring.rotation.x = Math.PI / 2;
-  for (let i = 0; i < 4; i++) {
-    const arm = new THREE.Group();
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 0.7), metal());
-    beam.position.x = 3.8;
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), light());
-    lamp.position.x = 6.9;
-    arm.add(beam, lamp);
-    arm.rotation.y = (i * Math.PI) / 2;
-    mesh.add(arm);
-  }
-  return mesh;
-}
-
-class ShipFactory {
-  static templates = {
-    player: {
-      type: 'tie',
-      scale: 0.9,
-      cockpit: 'octahedron',
-      cockpitScale: 1.5,
-      panelCount: 2,
-      panelShape: 'diamond',
-      panelSize: 4,
-      panelDist: 2.2,
-      panelThick: 0.1,
-      panelY: 0.2,
-      panelZ: 0.1,
-      panelRotX: -50,
-      panelRotY: 0,
-      panelAngle: 0,
-      hasStruts: !0,
-      strutType: 'hexagonal',
-      strutThick: 0.19,
-      strutCount: 1,
-      strutAngle: -90,
-      primaryColor: 0x3742fa,
-      secondaryColor: 0x2f3542,
-      accentColor: 0x70a1ff,
-      cockpitColor: 0xff4757
-    },
-    fighter: {
-      type: 'classic',
-      scale: 1,
-      bodyWidth: 1.9,
-      bodyHeight: 0.9,
-      bodyLength: 4,
-      hasWings: true,
-      wingSpan: 4,
-      wingThick: 0.2,
-      wingPos: -1,
-      wingRotY: 0,
-      wingDihedral: 0,
-      engineCount: 1,
-      engineSize: 0.6,
-      enginePosZ: -2.4,
-      engineSpacing: 1.5,
-      hasCockpit: true,
-      cockpit: 'sphere',
-      cockpitScale: 0.7,
-      cockpitY: 0.2,
-      cockpitZ: 1,
-      primaryColor: 0xff1100,
-      secondaryColor: 0xff1900,
-      accentColor: 0xfff700,
-      cockpitColor: 0x2e2d2f
-    },
-    interceptor: {
-      type: 'tie',
-      scale: 1.33,
-      cockpit: 'sphere',
-      cockpitScale: 1.2,
-      panelCount: 2,
-      panelShape: 'hexagon',
-      panelSize: 2,
-      panelDist: 2.5,
-      panelThick: 0.1,
-      panelY: 0,
-      panelZ: 0,
-      panelRotX: 5,
-      panelRotY: -90,
-      panelAngle: 90,
-      hasStruts: !0,
-      strutType: 'cylinder',
-      strutThick: 0.11,
-      strutCount: 1,
-      strutAngle: 90,
-      primaryColor: 0x9b59b6,
-      secondaryColor: 0x8e44ad,
-      accentColor: 0xd63031,
-      cockpitColor: 0x2d3436
-    },
-    heavy: {
-      type: 'classic',
-      scale: 1.2,
-      bodyWidth: 2.5,
-      bodyHeight: 0.4,
-      bodyLength: 5,
-      hasWings: !0,
-      wingSpan: 5,
-      wingThick: 0.3,
-      wingPos: -1.5,
-      wingRotY: 0,
-      wingDihedral: 0,
-      engineCount: 4,
-      engineSize: 0.4,
-      enginePosZ: -2.5,
-      engineSpacing: 1.5,
-      hasCockpit: !0,
-      cockpit: 'sphere',
-      cockpitScale: 0.5,
-      cockpitY: 0.4,
-      cockpitZ: 1.5,
-      primaryColor: 0x2ed573,
-      secondaryColor: 0x1e90ff,
-      accentColor: 0x7bed9f,
-      cockpitColor: 0xff5252
-    },
-    scout: {
-      type: 'classic',
-      scale: 1.1,
-      bodyWidth: 2.8,
-      bodyHeight: 1.2,
-      bodyLength: 6,
-      hasWings: true,
-      wingSpan: 7.7,
-      wingThick: 0.15,
-      wingPos: -1.3,
-      wingRotY: 0,
-      wingDihedral: 0,
-      engineCount: 6,
-      engineSize: 0.5,
-      enginePosZ: -1.1,
-      engineSpacing: 1.3,
-      hasCockpit: true,
-      cockpit: 'cylinder',
-      cockpitScale: 1.1,
-      cockpitY: 0.2,
-      cockpitZ: 1.2,
-      primaryColor: 0x5f27cd,
-      secondaryColor: 0x4a0b89,
-      accentColor: 0xff9f43,
-      cockpitColor: 0xe98d0c
-    },
-    purplediamond: {
-      type: 'tie',
-      scale: 1.8,
-      cockpit: 'octahedron',
-      cockpitScale: 2.1,
-      panelCount: 2,
-      panelShape: 'triangle',
-      panelSize: 1.4,
-      panelDist: 2,
-      panelThick: 0.5,
-      panelY: 0,
-      panelZ: 0.1,
-      panelRotX: 35,
-      panelRotY: 5,
-      panelAngle: 0,
-      hasStruts: !1,
-      strutType: 'cylinder',
-      strutThick: 0.19,
-      strutCount: 3,
-      strutAngle: -10,
-      primaryColor: 0x5f27cd,
-      secondaryColor: 0xfeca57,
-      accentColor: 0x96ceb4,
-      cockpitColor: 0x5f27cd
-    },
-    doradito: {
-      type: 'tie',
-      scale: 0.5,
-      cockpit: 'dodecahedron',
-      cockpitScale: 2.1,
-      panelCount: 2,
-      panelShape: 'diamond',
-      panelSize: 4,
-      panelDist: 3.3,
-      panelThick: 0.4,
-      panelY: 0.2,
-      panelZ: -2,
-      panelRotX: -90,
-      panelRotY: 90,
-      panelAngle: 0,
-      hasStruts: !0,
-      strutType: 'box',
-      strutThick: 0.29,
-      strutCount: 2,
-      strutAngle: -40,
-      primaryColor: 0xff9f43,
-      secondaryColor: 0xff6b6b,
-      accentColor: 0xfeca57,
-      cockpitColor: 0xfeca57
-    }
-  };
-  static geometries = {
-    hexagon: (sz) => new THREE.CylinderGeometry(sz, sz, 0.1, 6),
-    square: (sz) => new THREE.BoxGeometry(sz, sz, 0.1),
-    diamond: (sz) => {
-      const g = new THREE.OctahedronGeometry(sz / 1.4);
-      g.scale(1, 1, 0.1);
-      return g;
-    },
-    circle: (sz) => new THREE.CylinderGeometry(sz / 2, sz / 2, 0.1, 16),
-    triangle: (sz) => {
-      const g = new THREE.ConeGeometry(sz, 0.1, 3);
-      g.rotateX(Math.PI / 2);
-      return g;
-    },
-    star: (sz) => {
-      const shape = new THREE.Shape();
-      const outerRadius = sz;
-      const innerRadius = sz * 0.5;
-      const spikes = 5;
-      for (let i = 0; i < spikes * 2; i++) {
-        const angle = (i / (spikes * 2)) * Math.PI * 2;
-        const radius = i % 2 === 0 ? outerRadius : innerRadius;
-        const x = Math.cos(angle) * radius;
-        const y = Math.sin(angle) * radius;
-        if (i === 0) shape.moveTo(x, y);
-        else shape.lineTo(x, y);
-      }
-      return new THREE.ExtrudeGeometry(shape, {
-        depth: 0.1,
-        bevelEnabled: !1
-      });
-    }
-  };
-  static create(templateName, customProps = {}) {
-    const template = {
-      ...this.templates[templateName],
-      ...customProps
-    };
-    if (!Object.hasOwn(this.templates, templateName)) {
-      console.warn(`Ship template '${templateName}' not found`);
-      return this.create('fighter');
-    }
-    return template.type === 'tie' ? this.createTieShip(template) : this.createClassicShip(template);
-  }
-  static createTieShip(cfg) {
-    const ship = new THREE.Group();
-    const sc = cfg.scale || 1.8;
-    let cockpitGeom;
-    switch (cfg.cockpit || 'sphere') {
-      case 'sphere':
-        cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 1.2) * sc, 12, 12);
-        break;
-      case 'box':
-        cockpitGeom = new THREE.BoxGeometry(
-          (cfg.cockpitScale || 1.2) * sc,
-          (cfg.cockpitScale || 1.2) * sc,
-          (cfg.cockpitScale || 1.2) * sc
-        );
-        break;
-      case 'octahedron':
-        cockpitGeom = new THREE.OctahedronGeometry((cfg.cockpitScale || 1.2) * sc);
-        break;
-      case 'cylinder':
-        cockpitGeom = new THREE.CylinderGeometry(
-          (cfg.cockpitScale || 1.2) * sc,
-          (cfg.cockpitScale || 1.2) * sc,
-          (cfg.cockpitScale || 1.2) * sc,
-          8
-        );
-        break;
-      case 'dodecahedron':
-        cockpitGeom = new THREE.DodecahedronGeometry((cfg.cockpitScale || 1.2) * sc);
-        break;
-      default:
-        cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 1.2) * sc, 12, 12);
-    }
-    const cockpitMat = new THREE.MeshLambertMaterial({
-      color: cfg.cockpitColor || 0xff5252
-    });
-    const cockpit = new THREE.Mesh(cockpitGeom, cockpitMat);
-    ship.add(cockpit);
-    for (let i = 0; i < (cfg.panelCount || 2); i++) {
-      const panelGeom = this.geometries[cfg.panelShape || 'hexagon']((cfg.panelSize || 2) * sc);
-      panelGeom.scale(1, 1, (cfg.panelThick || 0.1) * sc * 10);
-      const panelMat = new THREE.MeshLambertMaterial({
-        color: cfg.primaryColor || 0x2ed573
-      });
-      const panel = new THREE.Mesh(panelGeom, panelMat);
-      const angle = (i * Math.PI * 2) / (cfg.panelCount || 2);
-      const x = Math.cos(angle) * (cfg.panelDist || 2.5) * sc;
-      const z = Math.sin(angle) * (cfg.panelDist || 2.5) * sc;
-      panel.position.set(x, (cfg.panelY || 0) * sc, z + (cfg.panelZ || 0) * sc);
-      panel.rotation.x = ((cfg.panelRotX || 0) * Math.PI) / 180;
-      panel.rotation.y = angle + Math.PI / 2 + ((cfg.panelRotY || 0) * Math.PI) / 180;
-      panel.rotation.z = ((cfg.panelAngle || 0) * Math.PI) / 180;
-      ship.add(panel);
-      if (cfg.hasStruts !== !1) {
-        for (let s = 0; s < (cfg.strutCount || 1); s++) {
-          let strutGeom;
-          const strutLength = (cfg.panelDist || 2.5) * sc * 0.8;
-          switch (cfg.strutType || 'cylinder') {
-            case 'cylinder':
-              strutGeom = new THREE.CylinderGeometry(
-                (cfg.strutThick || 0.1) * sc,
-                (cfg.strutThick || 0.1) * sc,
-                strutLength,
-                8
-              );
-              break;
-            case 'box':
-              strutGeom = new THREE.BoxGeometry(
-                (cfg.strutThick || 0.1) * sc * 2,
-                strutLength,
-                (cfg.strutThick || 0.1) * sc * 2
-              );
-              break;
-            case 'hexagonal':
-              strutGeom = new THREE.CylinderGeometry(
-                (cfg.strutThick || 0.1) * sc,
-                (cfg.strutThick || 0.1) * sc,
-                strutLength,
-                6
-              );
-              break;
-            default:
-              strutGeom = new THREE.CylinderGeometry(
-                (cfg.strutThick || 0.1) * sc,
-                (cfg.strutThick || 0.1) * sc,
-                strutLength,
-                8
-              );
-          }
-          const strutMat = new THREE.MeshLambertMaterial({
-            color: cfg.secondaryColor || 0x1e90ff
-          });
-          const strut = new THREE.Mesh(strutGeom, strutMat);
-          const strutOffset = (cfg.strutCount || 1) > 1 ? (s - ((cfg.strutCount || 1) - 1) / 2) * 0.3 * sc : 0;
-          const strutX = x / 2;
-          const strutZ = (z + (cfg.panelZ || 0) * sc) / 2 + strutOffset;
-          strut.position.set(strutX, ((cfg.panelY || 0) * sc) / 2, strutZ);
-          strut.rotation.z = -angle + ((cfg.strutAngle || 0) * Math.PI) / 180;
-          if ((cfg.strutType || 'cylinder') === 'box') {
-            strut.rotation.y = angle;
-          }
-          ship.add(strut);
-        }
-      }
-    }
-    return ship;
-  }
-  static createClassicShip(cfg) {
-    const ship = new THREE.Group();
-    const sc = cfg.scale || 1.8;
-    const bodyGeom = new THREE.BoxGeometry(
-      (cfg.bodyWidth || 2) * sc,
-      (cfg.bodyHeight || 0.3) * sc,
-      (cfg.bodyLength || 4) * sc
-    );
-    const bodyMat = new THREE.MeshLambertMaterial({
-      color: cfg.primaryColor || 0x2ed573
-    });
-    const body = new THREE.Mesh(bodyGeom, bodyMat);
-    ship.add(body);
-    if (cfg.hasWings !== !1) {
-      const wingGeom = new THREE.BoxGeometry((cfg.wingSpan || 4) * sc, (cfg.wingThick || 0.2) * sc, 1 * sc);
-      const wingMat = new THREE.MeshLambertMaterial({
-        color: cfg.secondaryColor || 0x1e90ff
-      });
-      const wing = new THREE.Mesh(wingGeom, wingMat);
-      wing.position.set(0, -0.1 * sc, (cfg.wingPos || -1) * sc);
-      wing.rotation.z = ((cfg.wingRotY || 0) * Math.PI) / 180;
-      wing.rotation.x = ((cfg.wingDihedral || 0) * Math.PI) / 180;
-      ship.add(wing);
-    }
-    const engineCount = cfg.engineCount || 2;
-    const engineSpacing = cfg.engineSpacing || 1.5;
-    const enginePositions = [];
-    if (engineCount === 1) {
-      enginePositions.push([0, 0]);
-    } else if (engineCount === 2) {
-      enginePositions.push([-(engineSpacing * sc), 0], [engineSpacing * sc, 0]);
-    } else if (engineCount === 3) {
-      enginePositions.push([0, 0], [-(engineSpacing * sc), 0], [engineSpacing * sc, 0]);
-    } else if (engineCount === 4) {
-      enginePositions.push(
-        [-(engineSpacing * sc), 0],
-        [engineSpacing * sc, 0],
-        [-(engineSpacing * sc), 0.3 * sc],
-        [engineSpacing * sc, 0.3 * sc]
-      );
-    } else if (engineCount === 6) {
-      enginePositions.push(
-        [-(engineSpacing * sc), 0],
-        [engineSpacing * sc, 0],
-        [-(engineSpacing * sc) * 0.7, 0.3 * sc],
-        [engineSpacing * sc * 0.7, 0.3 * sc],
-        [-(engineSpacing * sc) * 0.7, -0.3 * sc],
-        [engineSpacing * sc * 0.7, -0.3 * sc]
-      );
-    }
-    for (let i = 0; i < enginePositions.length; i++) {
-      const engineGeom = new THREE.SphereGeometry((cfg.engineSize || 0.3) * sc, 8, 8);
-      const engineMat = new THREE.MeshBasicMaterial({
-        color: cfg.accentColor || 0x7bed9f,
-        transparent: !0,
-        opacity: 0.8
-      });
-      const engine = new THREE.Mesh(engineGeom, engineMat);
-      engine.position.set(enginePositions[i][0], enginePositions[i][1], (cfg.enginePosZ || -2) * sc);
-      ship.add(engine);
-    }
-    if (cfg.hasCockpit !== !1) {
-      let cockpitGeom;
-      switch (cfg.cockpit || 'sphere') {
-        case 'sphere':
-          cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 0.4) * sc, 8, 8);
-          break;
-        case 'box':
-          cockpitGeom = new THREE.BoxGeometry(
-            (cfg.cockpitScale || 0.4) * sc,
-            (cfg.cockpitScale || 0.4) * sc,
-            (cfg.cockpitScale || 0.4) * sc
-          );
-          break;
-        case 'cylinder':
-          cockpitGeom = new THREE.CylinderGeometry(
-            (cfg.cockpitScale || 0.4) * sc,
-            (cfg.cockpitScale || 0.4) * sc,
-            (cfg.cockpitScale || 0.4) * sc,
-            8
-          );
-          break;
-        case 'cone':
-          cockpitGeom = new THREE.ConeGeometry((cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc * 1.5, 8);
-          break;
-        default:
-          cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 0.4) * sc, 8, 8);
-      }
-      const cockpitMat = new THREE.MeshLambertMaterial({
-        color: cfg.cockpitColor || 0xff5252
-      });
-      const cockpit = new THREE.Mesh(cockpitGeom, cockpitMat);
-      cockpit.position.set(0, (cfg.cockpitY || 0.3) * sc, (cfg.cockpitZ || 0.5) * sc);
-      ship.add(cockpit);
-    }
-    return ship;
-  }
-}
 class PlanetFactory {
   static configs = [
     {
-      color: 0xff6b6b,
-      style: 'sharp', // 🔧 Angular mining/industrial surface
-      irregularity: 0,
       dialogue: {
         name: 'Asteria Prime',
         image: './quantumfrontier/assets/images/planets.jpeg',
@@ -949,7 +469,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0xff0000,
       dialogue: {
         name: 'Pyrrhos',
         setStoryWaypoint: 'Helion IV',
@@ -965,8 +484,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x00ff88,
-      irregularity: 0.4,
       dialogue: {
         name: 'Helion IV',
         image: 'quantumfrontier/assets/images/planets3.jpeg',
@@ -981,9 +498,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x87ceeb,
-      type: 'ice',
-      irregularity: 0,
       dialogue: {
         name: 'Glacialis',
         image: './quantumfrontier/assets/images/planets.jpeg',
@@ -999,9 +513,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x4b0082,
-      type: 'gas',
-      irregularity: 0.6,
       dialogue: {
         name: 'Tempest Major',
         image: './quantumfrontier/assets/images/planets44.jpeg',
@@ -1016,9 +527,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0xffa500,
-      style: 'sharp',
-      irregularity: 0.2,
       dialogue: {
         name: 'Aridus',
         image: './quantumfrontier/assets/images/planets3.jpeg',
@@ -1034,8 +542,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x9a6bff,
-      irregularity: 0.35,
       dialogue: {
         name: 'Micelia',
         image: './quantumfrontier/assets/images/planetsplanets2.jpeg',
@@ -1045,8 +551,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0xffa24d,
-      irregularity: 0.25,
       dialogue: {
         name: 'Fungaria',
         image: './quantumfrontier/assets/images/planetsplanets22.jpeg',
@@ -1059,8 +563,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x8fae5c,
-      irregularity: 0.45,
       dialogue: {
         name: 'Nidaria',
         image: './quantumfrontier/assets/images/planetsplanets3%202.jpeg',
@@ -1070,9 +572,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x3a63ff,
-      irregularity: 0.15,
-      type: 'gas',
       dialogue: {
         name: 'Abisal',
         image: './quantumfrontier/assets/images/planets7.jpeg',
@@ -1081,9 +580,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x9fb0a8,
-      style: 'sharp',
-      irregularity: 0.5,
       dialogue: {
         name: 'Keth Menor',
         image: './quantumfrontier/assets/images/planetsplanets3.jpeg',
@@ -1093,8 +589,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0xc9c2b0,
-      irregularity: 0.2,
       dialogue: {
         name: 'Obelia',
         image: './quantumfrontier/assets/images/planetsplanetsplanets2.jpeg',
@@ -1104,9 +598,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x7fae8c,
-      style: 'sharp',
-      irregularity: 0.15,
       dialogue: {
         name: 'Ankhara',
         image: './quantumfrontier/assets/images/planetsplanetsplanetsplanets2.jpeg',
@@ -1116,8 +607,6 @@ class PlanetFactory {
       }
     },
     {
-      color: 0x3fae6a,
-      irregularity: 0.35,
       dialogue: {
         name: 'Draxis',
         image: './quantumfrontier/assets/images/planets6.jpeg',
@@ -1127,546 +616,21 @@ class PlanetFactory {
     }
   ];
 
-  static createPlanetTexture(color, radius, type) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-    if (type === 'gas') {
-      gradient.addColorStop(0, `hsl(${(color >> 16) & 255}, 70%, 60%)`);
-      gradient.addColorStop(0.3, `hsl(${((color >> 8) & 255) + 20}, 80%, 45%)`);
-      gradient.addColorStop(0.7, `hsl(${(color & 255) + 40}, 60%, 35%)`);
-      gradient.addColorStop(1, `hsl(${(color >> 16) & 255}, 50%, 25%)`);
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 8; i++) {
-        ctx.strokeStyle = `hsla(${((color >> 8) & 255) + i * 10}, 60%, ${40 + i * 3}%, 0.6)`;
-        ctx.lineWidth = 2 + Math.random() * 3;
-        ctx.beginPath();
-        ctx.moveTo(0, 100 + i * 40 + Math.sin(i) * 20);
-        for (let x = 0; x < 512; x += 10) {
-          ctx.lineTo(x, 100 + i * 40 + Math.sin(x * 0.02 + i) * 15 + Math.cos(x * 0.01) * 10);
-        }
-        ctx.stroke();
-      }
-    } else if (type === 'ice') {
-      const iceGrad = ctx.createLinearGradient(0, 0, 512, 512);
-      iceGrad.addColorStop(0, '#b3e5fc');
-      iceGrad.addColorStop(0.5, '#81d4fa');
-      iceGrad.addColorStop(1, '#4fc3f7');
-      ctx.fillStyle = iceGrad;
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-      for (let i = 0; i < 200; i++) {
-        const x = Math.random() * 512;
-        const y = Math.random() * 512;
-        const size = Math.random() * 3 + 1;
-        ctx.fillRect(x, y, size, size);
-      }
-      for (let i = 0; i < 50; i++) {
-        ctx.strokeStyle = 'rgba(200, 230, 255, 0.6)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 20 + 5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    } else {
-      const baseHue = (color >> 16) & 255;
-      ctx.fillStyle = `hsl(${baseHue}, 40%, 35%)`;
-      ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 100; i++) {
-        const x = Math.random() * 512;
-        const y = Math.random() * 512;
-        const size = Math.random() * 15 + 5;
-        ctx.fillStyle = `hsla(${baseHue + Math.random() * 30 - 15}, 50%, ${25 + Math.random() * 20}%, 0.7)`;
-        ctx.beginPath();
-        ctx.arc(x, y, size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let i = 0; i < 50; i++) {
-        const x = Math.random() * 512;
-        const y = Math.random() * 512;
-        const size = Math.random() * 8 + 3;
-        ctx.fillStyle = `hsla(${baseHue}, 30%, 20%, 0.8)`;
-        ctx.beginPath();
-        ctx.arc(x, y, size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    return new THREE.CanvasTexture(canvas);
-  }
-  static createIrregularPlanet(radius, irregularity = 0, style = 'highdetail') {
-    // Configurar subdivisiones según el estilo
-
-    let subdivisions;
-    switch (style) {
-      case 'lowpoly':
-        subdivisions = [8, 6];
-        break; // 🔧 Muy angular
-      case 'sharp':
-        subdivisions = [16, 12];
-        break; // 🔧 Angular pero con más detalle
-      case 'medium':
-        subdivisions = [32, 24];
-        break; // 🔧 Balance
-      case 'smooth':
-        subdivisions = [64, 64];
-        break; // 🔧 Suave (original)
-      case 'highdetail':
-        subdivisions = [128, 96];
-        break; // 🔧 Muy detallado
-      default:
-        subdivisions = [32, 24];
-    }
-
-    let geometry = new THREE.SphereGeometry(radius, subdivisions[0], subdivisions[1]);
-    const positions = geometry.attributes.position.array;
-    const noise = new PerlinNoise(Math.random());
-
-    for (let i = 0; i < positions.length; i += 3) {
-      const x = positions[i];
-      const y = positions[i + 1];
-      const z = positions[i + 2];
-      const distance = Math.sqrt(x * x + y * y + z * z);
-
-      const nx = x / radius;
-      const ny = y / radius;
-      const nz = z / radius;
-
-      // Aplicar ruido según el estilo
-      let heightVariation = 0;
-
-      if (style === 'lowpoly') {
-        // 🔧 ESTILO LOW POLY - Pocos detalles, cambios dramáticos
-        heightVariation += noise.noise(nx * 2, ny * 2, nz * 2) * 0.8;
-        heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.4;
-
-        // Cuantizar para crear "steps" más marcados
-        heightVariation = Math.floor(heightVariation * 4) / 4;
-      } else if (style === 'sharp') {
-        // 🔧 ESTILO SHARP - Detalles medios con bordes definidos
-        heightVariation += noise.noise(nx * 3, ny * 3, nz * 3) * 0.7;
-        heightVariation += noise.noise(nx * 6, ny * 6, nz * 6) * 0.3;
-        heightVariation += noise.noise(nx * 12, ny * 12, nz * 12) * 0.1;
-
-        // Aplicar función que acentúa los contrastes
-        heightVariation = Math.sign(heightVariation) * Math.pow(Math.abs(heightVariation), 0.7);
-      } else if (style === 'terraced') {
-        // 🔧 ESTILO TERRAZAS - Como mesas/escalones
-        heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.6;
-        heightVariation += noise.noise(nx * 8, ny * 8, nz * 8) * 0.3;
-
-        // Crear terrazas/escalones
-        const steps = 6;
-        heightVariation = Math.floor(heightVariation * steps) / steps;
-      } else {
-        // 🔧 ESTILO SMOOTH (original)
-        heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.6;
-        heightVariation += noise.noise(nx * 8, ny * 8, nz * 8) * 0.3;
-        heightVariation += noise.noise(nx * 16, ny * 16, nz * 16) * 0.1;
-      }
-
-      const newDistance = radius + heightVariation * irregularity * radius;
-      const factor = newDistance / distance;
-
-      positions[i] = x * factor;
-      positions[i + 1] = y * factor;
-      positions[i + 2] = z * factor;
-    }
-
-    geometry.attributes.position.needsUpdate = true;
-
-    // 🔧 CONTROL DE SUAVIZADO
-    if (style === 'lowpoly' || style === 'sharp' || style === 'terraced') {
-      // Una normal por cara: bordes marcados
-      geometry = geometry.toNonIndexed();
-      geometry.computeVertexNormals();
-    } else {
-      // Computar normales suaves para apariencia "blobby"
-      geometry.computeVertexNormals();
-    }
-
-    return geometry;
-  }
-  static create(body, config = this.configs.find((c) => c.dialogue.name === body.config.name)) {
-    const radius = body ? body.config.radius : config.radius;
-    const { irregularity = 0.3, style = 'medium', type = 'rocky' } = config;
-    const geometry =
-      irregularity === 0
-        ? new THREE.SphereGeometry(radius, 32, 24)
-        : this.createIrregularPlanet(radius, irregularity, style);
-    let material;
-    if (body) {
-      const map = this.createPlanetTexture(config.color, radius, type);
-      material = new THREE.MeshLambertMaterial({ color: config.color, map, transparent: true });
-    } else {
-      material = new THREE.MeshBasicMaterial({ color: config.color, transparent: true }); // siempre a pleno color
-    }
-    const mesh = new THREE.Mesh(geometry, material);
-    // Transparente solo para que se dibuje después de las áreas del piso y no se le vean encima
-    mesh.renderOrder = -400;
-    mesh.rotation.y = Math.random() * Math.PI * 2;
+  static create(body) {
+    const { name, radius } = body.config;
+    const { kind, colors, glow } = PLANET_LOOKS[name];
+    const config = this.configs.find((item) => item.dialogue.name === name);
+    const center = new THREE.Vector3(body.x, 0, body.z);
     return {
-      mesh,
+      mesh: createPlanetMesh(name, radius),
+      air: createAtmosphere(radius, name, center),
       body,
-      center: new THREE.Vector3(body ? body.x : 0, 0, body ? body.z : 0),
-      config: { ...config, radius }
+      center,
+      config: { ...config, radius, color: kind === 1 ? glow : colors[2] }
     };
   }
 }
-class PerlinNoise {
-  constructor(seed = Math.random()) {
-    this.seed = seed;
-    this.p = [];
-    for (let i = 0; i < 512; i++) {
-      this.p[i] = Math.floor(Math.random() * 256);
-    }
-    for (let i = 0; i < 256; i++) {
-      this.p[256 + i] = this.p[i];
-    }
-  }
-  fade(t) {
-    return t * t * t * (t * (t * 6 - 15) + 10);
-  }
-  lerp(t, a, b) {
-    return a + t * (b - a);
-  }
-  grad(hash, x, y, z) {
-    const h = hash & 15;
-    const u = h < 8 ? x : y;
-    const v = h < 4 ? y : h === 12 || h === 14 ? x : z;
-    return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
-  }
-  noise(x, y, z) {
-    const X = Math.floor(x) & 255;
-    const Y = Math.floor(y) & 255;
-    const Z = Math.floor(z) & 255;
-    x -= Math.floor(x);
-    y -= Math.floor(y);
-    z -= Math.floor(z);
-    const u = this.fade(x);
-    const v = this.fade(y);
-    const w = this.fade(z);
-    const A = this.p[X] + Y;
-    const AA = this.p[A] + Z;
-    const AB = this.p[A + 1] + Z;
-    const B = this.p[X + 1] + Y;
-    const BA = this.p[B] + Z;
-    const BB = this.p[B + 1] + Z;
-    return this.lerp(
-      w,
-      this.lerp(
-        v,
-        this.lerp(u, this.grad(this.p[AA], x, y, z), this.grad(this.p[BA], x - 1, y, z)),
-        this.lerp(u, this.grad(this.p[AB], x, y - 1, z), this.grad(this.p[BB], x - 1, y - 1, z))
-      ),
-      this.lerp(
-        v,
-        this.lerp(u, this.grad(this.p[AA + 1], x, y, z - 1), this.grad(this.p[BA + 1], x - 1, y, z - 1)),
-        this.lerp(u, this.grad(this.p[AB + 1], x, y - 1, z - 1), this.grad(this.p[BB + 1], x - 1, y - 1, z - 1))
-      )
-    );
-  }
-  turbulence2d(x, y, octaves, persistence) {
-    let value = 0;
-    let amplitude = 1;
-    let frequency = 1;
-    let maxValue = 0;
-    for (let i = 0; i < octaves; i++) {
-      value += Math.abs(this.noise(x * frequency, y * frequency, 0)) * amplitude;
-      maxValue += amplitude;
-      amplitude *= persistence;
-      frequency *= 2;
-    }
-    return value / maxValue;
-  }
-}
-class Gradient {
-  constructor() {
-    this.points = [];
-  }
-  add(point) {
-    this.points.push(point);
-    this.points.sort((a, b) => a[0] - b[0]);
-  }
-  get(t) {
-    if (this.points.length === 0) return [0, 0, 0];
-    if (t <= this.points[0][0]) return [this.points[0][1], this.points[0][2], this.points[0][3]];
-    if (t >= this.points[this.points.length - 1][0]) {
-      const last = this.points[this.points.length - 1];
-      return [last[1], last[2], last[3]];
-    }
-    for (let i = 0; i < this.points.length - 1; i++) {
-      const p1 = this.points[i];
-      const p2 = this.points[i + 1];
-      if (t >= p1[0] && t <= p2[0]) {
-        const factor = (t - p1[0]) / (p2[0] - p1[0]);
-        return [
-          Math.floor(p1[1] + (p2[1] - p1[1]) * factor),
-          Math.floor(p1[2] + (p2[2] - p1[2]) * factor),
-          Math.floor(p1[3] + (p2[3] - p1[3]) * factor)
-        ];
-      }
-    }
-    return [0, 0, 0];
-  }
-}
-class DeepSpaceGenerator {
-  constructor() {
-    this.createTexture();
-  }
-  createTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    const imageData = ctx.getImageData(0, 0, 512, 512);
-    const noise1 = new PerlinNoise(Math.random());
-    const noise2 = new PerlinNoise(Math.random());
-    const noise3 = new PerlinNoise(Math.random());
-    const gradient = new Gradient();
-    const colorThemes = [
-      [
-        [5, 5, 15],
-        [15, 25, 45],
-        [25, 15, 60],
-        [10, 5, 25]
-      ],
-      [
-        [15, 5, 5],
-        [45, 15, 25],
-        [60, 25, 15],
-        [25, 10, 5]
-      ],
-      [
-        [5, 15, 10],
-        [15, 45, 35],
-        [25, 60, 45],
-        [10, 25, 15]
-      ],
-      [
-        [15, 5, 15],
-        [35, 15, 45],
-        [50, 25, 60],
-        [20, 10, 25]
-      ]
-    ];
-    const theme = colorThemes[Math.floor(Math.random() * colorThemes.length)];
-    gradient.add([0, theme[0][0], theme[0][1], theme[0][2]]);
-    gradient.add([0.3, theme[1][0], theme[1][1], theme[1][2]]);
-    gradient.add([0.6, theme[2][0], theme[2][1], theme[2][2]]);
-    gradient.add([1, theme[3][0], theme[3][1], theme[3][2]]);
-    const data = imageData.data;
-    for (let y = 0; y < 512; y++) {
-      for (let x = 0; x < 512; x++) {
-        const nx = (x / 512) * 4;
-        const ny = (y / 512) * 4;
-        let noiseValue = noise1.turbulence2d(nx, ny, 8, 0.6);
-        noiseValue += noise2.turbulence2d(nx * 2, ny * 2, 4, 0.3) * 0.5;
-        noiseValue += noise3.noise(nx * 4, ny * 4, 0) * 0.3;
-        noiseValue = Math.pow(Math.max(0, Math.min(1, noiseValue)), 2);
-        const color = gradient.get(noiseValue);
-        const index = (y * 512 + x) * 4;
-        data[index] = color[0];
-        data[index + 1] = color[1];
-        data[index + 2] = color[2];
-        data[index + 3] = 255;
-      }
-    }
-    ctx.putImageData(imageData, 0, 0);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(1, 1);
-    texture.needsUpdate = !0;
-    const geometry = new THREE.PlaneGeometry(1500, 1500);
-    const material = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: !1,
-      depthWrite: false, // ADD THIS LINE
-      depthTest: true, // ADD THIS LINE
-      opacity: 1
-    });
-    this.mesh = new THREE.Mesh(geometry, material);
-    this.drift = 0;
-    this.mesh.renderOrder = -1000;
-    this.texture = texture;
-  }
-  update(playerX, playerZ, sky, mapRadius) {
-    this.mesh.position.set(playerX, -795, playerZ - 800);
-    this.drift += 0.000001;
-    this.texture.offset.set(this.drift + playerX * 0.0002, this.drift - playerZ * 0.0002);
-    // Hacia el borde del mapa el fondo vira al rojo
-    const danger = Math.min(1, Math.hypot(playerX, playerZ) / mapRadius);
-    this.mesh.material.color.setRGB(sky[0], sky[1] * (1 - danger * 0.45), sky[2] * (1 - danger * 0.5));
-  }
-}
-class NebulaGenerator {
-  constructor() {
-    this.group = new THREE.Group();
-    this.createNebulas();
-  }
-  createNebulas() {
-    const nebulaColors = [
-      [
-        [0, 0, 0],
-        [30, 60, 120],
-        [60, 150, 255],
-        [120, 200, 255]
-      ], // Brighter blue
-      [
-        [0, 0, 0],
-        [120, 30, 60],
-        [255, 80, 150],
-        [255, 150, 200]
-      ], // Brighter pink
-      [
-        [0, 0, 0],
-        [30, 80, 60],
-        [100, 255, 150],
-        [150, 255, 200]
-      ], // Brighter green
-      [
-        [0, 0, 0],
-        [80, 30, 120],
-        [180, 100, 255],
-        [220, 150, 255]
-      ], // Brighter purple
-      [
-        [0, 0, 0],
-        [120, 60, 30],
-        [255, 150, 100],
-        [255, 200, 150]
-      ] // Brighter orange
-    ];
 
-    for (let layer = 0; layer < 1; layer++) {
-      const nebulaTexture = this.createNebulaTexture(layer, nebulaColors[layer]);
-      const size = 800 + layer * 200;
-      const geometry = new THREE.PlaneGeometry(size, size);
-      const material = new THREE.MeshBasicMaterial({
-        map: nebulaTexture,
-        transparent: !0,
-        opacity: 0.33 - layer * 0.03,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false, // ADD THIS LINE
-        depthTest: true // ADD THIS LINE
-      });
-      const nebula = new THREE.Mesh(geometry, material);
-      nebula.position.set((Math.random() - 0.5) * 300, (Math.random() - 0.5) * 300, -100 - layer * 50);
-      nebula.rotation.z = Math.random() * Math.PI * 2;
-      nebula.renderOrder = -900 + layer;
-      this.group.add(nebula);
-    }
-  }
-  createNebulaTexture(layer, colorScheme) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    const imageData = ctx.getImageData(0, 0, 512, 512);
-    const noise = new PerlinNoise(Math.random());
-    const gradient = new Gradient();
-    gradient.add([0, colorScheme[0][0], colorScheme[0][1], colorScheme[0][2]]);
-    gradient.add([0.2, colorScheme[1][0], colorScheme[1][1], colorScheme[1][2]]);
-    gradient.add([0.6, colorScheme[2][0], colorScheme[2][1], colorScheme[2][2]]);
-    gradient.add([1, colorScheme[3][0], colorScheme[3][1], colorScheme[3][2]]);
-    const data = imageData.data;
-    for (let y = 0; y < 512; y++) {
-      for (let x = 0; x < 512; x++) {
-        const nx = ((x - 256) / 512) * 8;
-        const ny = ((y - 256) / 512) * 8;
-        const distance = Math.sqrt(nx * nx + ny * ny);
-        const angle = Math.atan2(ny, nx);
-        const spiral = Math.sin(angle * 3 + distance * 2) * 0.3;
-        const radialFalloff = Math.max(0, 1 - distance / 4 + spiral * 0.2);
-        let noiseValue = noise.turbulence2d(x / 80, y / 80, 6, 0.6);
-        noiseValue += noise.turbulence2d(x / 40, y / 40, 4, 0.4) * 0.7;
-        noiseValue += noise.noise(x / 20, y / 20, layer * 5) * 0.5;
-        const flow = Math.sin(x / 30 + y / 20) * Math.cos(y / 25) * 0.3;
-        noiseValue += flow;
-        let intensity = noiseValue * radialFalloff;
-        intensity = Math.pow(Math.max(0, Math.min(1, intensity)), 1.8);
-        const color = gradient.get(intensity);
-        const index = (y * 512 + x) * 4;
-        data[index] = color[0];
-        data[index + 1] = color[1];
-        data[index + 2] = color[2];
-        data[index + 3] = Math.floor(intensity * 200 * radialFalloff);
-      }
-    }
-    ctx.putImageData(imageData, 0, 0);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.needsUpdate = !0;
-    return texture;
-  }
-  update(playerX, playerZ) {
-    this.group.position.set(playerX * 0.8, -95 + playerZ * 0.2, playerZ);
-    this.group.children.forEach((nebula, index) => (nebula.rotation.z += 0.0001 * (index + 1)));
-  }
-}
-class BackgroundManager {
-  constructor(scene) {
-    this.scene = scene;
-    this.createStarField();
-    this.createDeepSpace();
-    this.createNebulas();
-  }
-  createStarField() {
-    const starGeom = new THREE.BufferGeometry();
-    const starCount = CONFIG.space.starCount;
-    const positions = new Float32Array(starCount * 3);
-    const colors = new Float32Array(starCount * 3);
-    const sizes = new Float32Array(starCount);
-    for (let i = 0; i < starCount; i++) {
-      const i3 = i * 3;
-      positions[i3] = (Math.random() - 0.5) * CONFIG.space.size;
-      positions[i3 + 1] = (Math.random() - 0.5) * CONFIG.space.size;
-      positions[i3 + 2] = (Math.random() - 0.5) * CONFIG.space.size;
-      const starType = Math.random();
-      if (starType < 0.7) {
-        colors[i3] = colors[i3 + 1] = colors[i3 + 2] = 1.0;
-      } else if (starType < 0.85) {
-        colors[i3] = 0.7;
-        colors[i3 + 1] = 0.8;
-        colors[i3 + 2] = 1.0;
-      } else if (starType < 0.95) {
-        colors[i3] = 1.0;
-        colors[i3 + 1] = 1.0;
-        colors[i3 + 2] = 0.7;
-      } else {
-        colors[i3] = 1.0;
-        colors[i3 + 1] = 0.7;
-        colors[i3 + 2] = 0.7;
-      }
-      sizes[i] = Math.random() * 2 + 0.5;
-    }
-    starGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    starGeom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    starGeom.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
-    const starMat = new THREE.PointsMaterial({
-      size: 1.0,
-      vertexColors: !0,
-      transparent: !0,
-      opacity: 0.8,
-      sizeAttenuation: !0
-    });
-    this.stars = new THREE.Points(starGeom, starMat);
-    this.scene.add(this.stars);
-  }
-  createDeepSpace() {
-    this.deepSpaceGenerator = new DeepSpaceGenerator();
-    this.scene.add(this.deepSpaceGenerator.mesh);
-  }
-  createNebulas() {
-    this.nebulaGenerator = new NebulaGenerator();
-    this.scene.add(this.nebulaGenerator.group);
-  }
-  update(playerX, playerZ, sky, mapRadius) {
-    this.stars.rotation.y += CONFIG.space.rotSpeed;
-    this.stars.position.set(playerX * 0.5, 0, playerZ * 0.5);
-    this.deepSpaceGenerator.update(playerX, playerZ, sky, mapRadius);
-    this.nebulaGenerator.update(playerX, playerZ);
-  }
-}
 // Multijugador por WebSocket. El servidor está en quantumfrontier/worker/worker.js
 // Con CONFIG.net.url vacío no hace nada y el juego funciona en modo solo.
 class NetClient {
@@ -1715,7 +679,14 @@ class NetClient {
       return;
     }
     this.ws = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', ship: this.game.selectedShipType, ...this.getState() }));
+    ws.onopen = () =>
+      ws.send(
+        JSON.stringify({
+          t: 'join',
+          ship: SHIPS[this.game.selectedShipType].base || this.game.selectedShipType,
+          ...this.getState()
+        })
+      );
     ws.onmessage = (e) => {
       let msg;
       try {
@@ -1781,12 +752,9 @@ class NetClient {
   }
   createShip(shipType, id) {
     const ship = ShipFactory.create(shipType);
-    const hue = hashStringToHue(id);
-    ship.traverse((child) => {
-      if (!child.isMesh) return;
-      child.material.color.multiplyScalar(0.7);
-      child.material.emissive?.setHSL(hue, 0.5, 0.3);
-    });
+    const { halo } = ship.userData;
+    halo.material.color.setHSL(hashStringToHue(id), 0.9, 0.6);
+    halo.material.opacity = 0.6;
     return ship;
   }
   addSnapshot(msg) {
@@ -1960,14 +928,14 @@ class MinimapManager {
       ctx.arc(...toMap(x, z), radius, 0, Math.PI * 2);
     };
     // Área difusa: intensa en el centro y transparente en el borde, igual que en el espacio
-    const area = (x, z, radius, rgb, alpha) => {
+    const area = (x, z, radius, hex, alpha) => {
       const [mapX, mapY] = toMap(x, z);
       const r = radius * scale;
       if (mapX + r < 0 || mapY + r < 0 || mapX - r > size || mapY - r > size) return;
       const gradient = ctx.createRadialGradient(mapX, mapY, 0, mapX, mapY, r);
-      gradient.addColorStop(0, `rgba(${rgb}, ${alpha})`);
-      gradient.addColorStop(0.55, `rgba(${rgb}, ${alpha * 0.55})`);
-      gradient.addColorStop(1, `rgba(${rgb}, 0)`);
+      gradient.addColorStop(0, rgba(hex, alpha));
+      gradient.addColorStop(0.55, rgba(hex, alpha * 0.55));
+      gradient.addColorStop(1, rgba(hex, 0));
       ctx.fillStyle = gradient;
       ctx.fillRect(mapX - r, mapY - r, r * 2, r * 2);
     };
@@ -1980,19 +948,20 @@ class MinimapManager {
     const [sunX, sunY] = toMap(0, 0);
     const edge = game.world.mapRadius * scale;
     const rim = ctx.createRadialGradient(sunX, sunY, edge * 0.86, sunX, sunY, edge * 1.08);
-    rim.addColorStop(0, 'rgba(255, 60, 70, 0)');
-    rim.addColorStop(1, 'rgba(255, 60, 70, 0.22)');
+    rim.addColorStop(0, rgba(game.look.threat, 0));
+    rim.addColorStop(1, rgba(game.look.threat, 0.22));
     ctx.fillStyle = rim;
     ctx.fillRect(0, 0, size, size);
 
-    area(0, 0, QFWorld.SAFE_RADIUS * 1.15, '0, 255, 150', 0.75);
+    area(0, 0, QFWorld.SAFE_RADIUS * 1.15, game.look.safe, 0.75);
     game.threatAreas.forEach(({ planet, radius, hostile }) => {
-      if (hostile) area(planet.center.x, planet.center.z, radius, '255, 70, 70', 0.6);
-      else area(planet.center.x, planet.center.z, radius * 0.7, '80, 200, 255', 0.45);
+      if (hostile) area(planet.center.x, planet.center.z, radius, game.look.threat, 0.6);
+      else area(planet.center.x, planet.center.z, radius * 0.7, 0x50c8ff, 0.45);
     });
-    game.zones.forEach((zone) => area(zone.x, zone.z, zone.radius * 1.4, '255, 170, 60', 0.9));
+    game.zones.forEach((zone) => area(zone.x, zone.z, zone.radius * 1.4, 0xffaa3c, 0.9));
 
-    const labels = [];
+    const stationSpot = toMap(game.station.center.x, game.station.center.z);
+    const labels = [{ x: stationSpot[0] + 33, y: stationSpot[1] - 4, half: 28 }];
     planets.forEach((planet) => {
       const { center, body, config } = planet;
       if (expanded && body) {
@@ -2600,6 +1569,7 @@ const SHIPS = {
   purplediamond: { name: 'Diamante', health: 900, shield: 500, energy: 110, speed: 0.95, weapon: 5 },
   doradito: { name: 'Doradito', health: 800, shield: 300, energy: 140, speed: 1.1, weapon: 4 }
 };
+CustomShip.register(SHIPS); // la nave hecha en shipeditor.html, si hay una
 // Mejoras del taller: cada nivel suma step a la base
 const UPGRADES = {
   damage: { name: 'Daño', step: 0.15, detail: '+15% de daño' },
@@ -2797,7 +1767,9 @@ class Progress {
     } catch {
       return null;
     }
-    if (!data || !Object.hasOwn(SHIPS, data.ship)) return null;
+    if (!data) return null;
+    data.ship = this.savedShip(data.ship);
+    if (!Object.hasOwn(SHIPS, data.ship)) return null;
     const progress = new Progress(data.ship);
     const number = (value, max) => (Number.isFinite(value) ? Math.max(0, Math.min(max, Math.floor(value))) : 0);
     const list = (value) => (Array.isArray(value) ? value : []);
@@ -2842,6 +1814,13 @@ class Progress {
       damage: 1 + damage * UPGRADES.damage.step,
       cooldown: 1 / (1 + rate * UPGRADES.rate.step)
     };
+  }
+
+  static savedShip(ship) {
+    const wantsCustom = new URLSearchParams(location.search).get('ship') === 'custom';
+    if (wantsCustom && SHIPS.custom) return 'custom';
+    if (ship === 'custom' && !SHIPS.custom) return 'fighter'; // se borró la nave guardada
+    return ship;
   }
 }
 
@@ -2967,6 +1946,7 @@ class PlanetMenu {
     const row = this.row(weapon.name, `${weaponTags(weapon)}. ${weapon.detail}`, label, onClick, enabled);
     row.style.setProperty('--type', cssColor(weaponColor(weapon)));
     row.classList.add('weapon-row');
+    row.prepend(weaponIcon(id));
     return row;
   }
 
@@ -3025,19 +2005,18 @@ class PlanetMenu {
 
 // Lo que se ve de un enemigo. La vida, la posición y la conducta están en world.js (data)
 class Enemy {
-  constructor(data, tint) {
+  constructor(data, system) {
     this.data = data;
     this.id = data.id;
-    this.name = data.name;
+    // Las guardias de Nyx y Keth tienen aspecto y nombre propios
+    this.name = (!data.boss && ENEMY_TEMPLATES[system]?.[data.cls].name) || data.name;
     this.hitRadius = data.boss ? 8 : 3;
-    this.glow = null;
     this.windup = 0; // pasos que faltan para que el jefe embista
     this.dash = 0; // pasos que le quedan de embestida
     this.numbers = null; // daño acumulado que todavía no se mostró
-    this.mesh = ShipFactory.create(data.ship);
+    this.mesh = ShipFactory.createEnemy(data, system);
     this.mesh.position.set(data.x, 5, data.z);
-    if (data.boss) this.mesh.scale.setScalar(2.8);
-    if (tint) this.mesh.traverse((child) => child.material?.color.lerp(new THREE.Color(tint), 0.45));
+    if (data.boss) this.mesh.scale.setScalar(BOSS_SCALE);
   }
   get health() {
     return this.data.hp;
@@ -3062,15 +2041,19 @@ class Enemy {
     mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.25;
     if (this.windup > 0 && --this.windup === 0) this.dash = 35;
     else if (this.dash > 0) this.dash--;
-    // Color según el estado: paralizado, por embestir, con ácido, quemado
-    let glow = data.boss ? 0x330808 : 0;
-    if (data.fx & 2) glow = 0x7a2a00;
-    if (data.fx & 4) glow = 0x1f5a08;
-    if (this.windup || this.dash) glow = 0xaa3300;
-    if (data.fx & 1) glow = 0x142257;
-    if (glow === this.glow) return;
-    this.glow = glow;
-    mesh.traverse((child) => child.material?.emissive?.setHex(glow));
+    ShipFactory.setThrust(mesh, this.attacking ? 0.7 : 0.35);
+    // Color del halo según el estado: paralizado, por embestir, con ácido, quemado
+    const { halo, light } = mesh.userData;
+    let color = null;
+    if (data.fx & 2) color = 0xff7a1a;
+    if (data.fx & 4) color = 0x7dff3a;
+    if (this.windup || this.dash) color = 0xff5a10;
+    if (data.fx & 1) color = 0x4a7aff;
+    halo.material.color.setHex(color ?? light);
+    halo.material.opacity = color ? 0.85 : 0.22;
+    const tints = { 0xff7a1a: 0x5a2200, 0x7dff3a: 0x1f5a08, 0xff5a10: 0x5a1a00, 0x4a7aff: 0x142a70 };
+    ShipFactory.setTint(mesh, tints[color]);
+    ShipFactory.refresh(mesh);
   }
 }
 
@@ -3095,27 +2078,32 @@ class SpaceShooter {
   }
 
   updatePlanets() {
-    this.planets.forEach((planet) => {
-      planet.mesh.rotation.y += 0.004;
-      if (!planet.body) return;
-      planet.center.set(planet.body.x, 0, planet.body.z);
-      planet.mesh.position.copy(planet.center);
+    this.planets.forEach(({ mesh, air, body, center }) => {
+      mesh.userData.tick?.();
+      if (!body) return;
+      mesh.rotation.y += 0.002;
+      center.set(body.x, 0, body.z);
+      mesh.position.copy(center);
+      air.position.copy(center);
     });
-    this.station.mesh.rotation.y += 0.004;
+    this.station.mesh.rotation.y += 0.002;
     this.threatAreas.forEach((area) => {
       const { planet, mesh, radius } = area;
       area.hostile = this.enemies.some((enemy) => enemy.data.planet === planet.body && enemy.health > 0);
       mesh.position.set(planet.center.x, -1, planet.center.z);
-      mesh.material.color.setHex(area.hostile ? 0xff4646 : 0x50c8ff);
-      mesh.material.opacity = area.hostile ? 0.38 : 0.25;
+      mesh.material.color.setHex(area.hostile ? this.look.threat : 0x50c8ff);
+      mesh.material.opacity = area.hostile ? 0.45 : 0.25;
       mesh.scale.setScalar(area.hostile ? radius : radius * 0.7);
     });
   }
   initializeRenderer() {
     this.scene = new THREE.Scene();
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000);
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+    this.lookAtGround(0, 0);
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setClearColor(0x000011);
+    this.renderer.setClearColor(0x000000);
+    this.fx = new Particles(this.scene);
+    Baker.start(this.renderer);
     this.resize();
     document.getElementById('gameContainer').appendChild(this.renderer.domElement);
   }
@@ -3162,16 +2150,7 @@ class SpaceShooter {
   }
   createWaypointIndicator() {
     this.removeWaypointIndicator();
-
-    // Create a bigger arrow indicator
-    const arrowGeometry = new THREE.ConeGeometry(1.2, 4, 8); // CHANGED: bigger size (was 0.5, 2)
-    const arrowMaterial = new THREE.MeshBasicMaterial({
-      color: 0x6effee,
-      transparent: true,
-      opacity: 0.8
-    });
-    this.waypointIndicator = new THREE.Mesh(arrowGeometry, arrowMaterial);
-    // REMOVED: this.waypointIndicator.rotation.x = -Math.PI / 2; // Let lookAt handle direction
+    this.waypointIndicator = createWaypointArrow();
     this.scene.add(this.waypointIndicator);
   }
 
@@ -3326,7 +2305,6 @@ class SpaceShooter {
     this.empBursts = [];
     this.explosions = [];
     this.flashes = [];
-    this.trails = [];
     this.laserBeam = null;
     this.tractorBeam = null;
 
@@ -3337,8 +2315,6 @@ class SpaceShooter {
     this.landingProgress = 0;
     this.landingDuration = 5000;
     this.takeoffDirection = null;
-    this.landingGlow = null;
-    this.originalPlayerMaterials = null;
     this.landingPrompts = new Map();
     this.typewriterSpeed = 7;
     this.typewriterTimer = null;
@@ -3346,8 +2322,6 @@ class SpaceShooter {
 
     this.waypointIndicator = null;
     this.waypointReachedCooldown = 0;
-    this.previewRenderer = null;
-
     this.audioManager = new AudioManager();
     this.minimapManager = new MinimapManager();
     this.eventLogger = new EventLogger();
@@ -3355,21 +2329,24 @@ class SpaceShooter {
     this.net = new NetClient(this);
   }
   initializeScene() {
-    this.camera.position.set(0, 60, 60);
-    this.camera.lookAt(0, 0, 0);
-    this.scene.add(new THREE.AmbientLight(0x404040, 0.3));
-    const directionalLight = new THREE.DirectionalLight(0xffeedd, 0.8);
-    directionalLight.position.set(1, 10, 5);
-    this.scene.add(directionalLight);
-    this.sunLight = new THREE.PointLight(0xffaa00, 1, 1400);
+    addShipLights(this.scene);
+    this.sunLight = new THREE.PointLight(0xffaa00, 0.9, 1400);
+    this.sunLight.position.y = 20;
     this.scene.add(this.sunLight);
-    this.backgroundManager = new BackgroundManager(this.scene);
+    this.backdrop = new Backdrop(this.scene);
     // Halo bajo la nave propia, para no confundirla con las enemigas
-    this.playerHalo = createArea(6, 0x5ff2ff, 0.55);
-    this.playerHalo.position.y = 4;
-    this.playerHalo.renderOrder = 30;
-    this.scene.add(this.playerHalo);
+    this.playerHalo = createArea(7, 0x5ff2ff, 0.4);
+    this.playerHalo.renderOrder = -300;
+    this.playerBubble = createSprite(ringTexture(), 13, {
+      color: 0x6ac8ff,
+      opacity: 0,
+      additive: true,
+      order: 20,
+      face: true
+    });
+    this.scene.add(this.playerHalo, this.playerBubble);
     this.loadSystem('helios');
+    this.backdrop.update(0, 0, this.camera);
   }
   createPlayer() {
     if (this.playerShip) this.removeMesh(this.playerShip);
@@ -3431,7 +2408,7 @@ class SpaceShooter {
       const point = planet.center.clone().project(this.camera);
       prompt.style.display = '';
       prompt.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth}px`;
-      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - (planet.isStation ? 105 : 70)}px`;
+      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - (planet.isStation ? 115 : 70)}px`;
     });
   }
   startLanding(planet = null) {
@@ -3454,13 +2431,14 @@ class SpaceShooter {
     this.landingStartPos = this.playerShip.position.clone();
     this.landingStartTime = Date.now();
     this.playerVelocity.set(0, 0, 0);
-    this.makePlayerAlwaysVisible();
-    this.createLandingGlow();
     this.audioManager.playLanding();
   }
   updateLanding() {
     if (this.landingState === 'none') return;
-    const { center, isStation, config } = this.landingTarget;
+    const { isStation, config } = this.landingTarget;
+    // Se posa en la cara del planeta que mira a la cámara: así la nave se ve todo el tiempo
+    const lift = isStation ? 6 : config.radius * Math.SQRT1_2;
+    const center = this.landingTarget.center.clone().add(new THREE.Vector3(0, lift, lift));
     const ship = this.playerShip;
     if (this.landingState === 'landed') {
       // La nave acompaña al planeta en su órbita mientras se lee el diálogo
@@ -3471,48 +2449,38 @@ class SpaceShooter {
     const duration = isStation ? this.landingDuration * 0.3 : this.landingDuration;
     this.landingProgress = Math.min((Date.now() - this.landingStartTime) / duration, 1);
     const progress = this.easeInOutCubic(this.landingProgress);
+    const zoom = isStation ? 0.35 : 0.8;
     if (this.landingState === 'landing') {
       ship.position.lerpVectors(this.landingStartPos, center, progress);
       ship.scale.setScalar(Math.max(0.05, 1 - this.landingProgress * 0.95));
-      if (isStation) this.followPlayer();
-      else {
-        const { radius } = config;
-        const angle = this.landingProgress * 0.3;
-        this.camera.position.set(
-          center.x + Math.cos(angle) * radius * 2.2,
-          center.y + radius * 1.2,
-          center.z + Math.sin(angle) * radius * 2.2
-        );
-        this.camera.lookAt(ship.position);
-      }
+      ship.rotation.y = Math.atan2(center.x - this.landingStartPos.x, center.z - this.landingStartPos.z);
+      this.setZoom(1 + zoom * progress);
       if (this.landingProgress >= 1) {
-        this.removeLandingGlow();
-        this.restorePlayerDepth();
         this.landingState = 'landed';
         this.showDialogue();
       }
     } else {
-      const end = center.clone().addScaledVector(this.takeoffDirection, config.radius + (isStation ? 8 : 20));
+      const end = this.landingTarget.center
+        .clone()
+        .addScaledVector(this.takeoffDirection, config.radius + (isStation ? 8 : 20));
       end.y = 5;
       ship.position.lerpVectors(center, end, progress);
       ship.scale.setScalar(0.05 + this.landingProgress * 0.95);
-      if (isStation) this.followPlayer();
-      else {
-        const cameraStart = new THREE.Vector3(center.x, center.y + 20, center.z + 30);
-        this.camera.position.lerpVectors(cameraStart, new THREE.Vector3(end.x, 60, end.z + 60), progress);
-        this.camera.lookAt(ship.position);
-      }
+      ship.rotation.y = Math.atan2(this.takeoffDirection.x, this.takeoffDirection.z);
+      this.setZoom(1 + zoom * (1 - progress));
       if (this.landingProgress >= 1) {
         this.landingState = 'none';
         this.landingTarget = null;
-        this.removeLandingGlow();
-        this.restorePlayerDepth();
-        ship.rotation.y = Math.atan2(this.takeoffDirection.x, this.takeoffDirection.z);
         this.playerVelocity.copy(this.takeoffDirection).multiplyScalar(0.5);
+        ship.position.y = 5;
+        this.followPlayer();
         return;
       }
     }
-    this.updateLandingGlowEffect();
+    // Curva hacia la cámara, para rodear el planeta en vez de atravesarlo
+    ship.position.addScaledVector(VIEW, Math.sin(progress * Math.PI) * config.radius * 0.7);
+    this.followPlayer();
+    if (this.tick % 2 === 0) this.createTrail();
   }
   findSafeTakeoffDirection(planetCenter) {
     // Hacia afuera del sol: los planetas no comparten órbita, así que ese lado está libre
@@ -3553,8 +2521,6 @@ class SpaceShooter {
     this.landingState = 'taking_off';
     this.landingStartTime = Date.now();
     this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget.center);
-    this.makePlayerAlwaysVisible();
-    this.createLandingGlow();
     this.audioManager.playTakeoff();
     if (this.landingTarget.isStation) return;
     // La misión en curso tiene prioridad sobre el destino de la historia
@@ -3615,38 +2581,33 @@ class SpaceShooter {
     return false;
   }
   fireEMPBurst() {
-    const mesh = new THREE.Mesh(
-      sharedSphere(2, 16),
-      new THREE.MeshBasicMaterial({ color: 0x4169e1, transparent: true, opacity: 0.6, wireframe: true })
-    );
+    const mesh = createSprite(ringTexture(), 1, { color: 0x6a9aff, additive: true, order: 65, y: 0 });
     mesh.position.copy(this.playerShip.position);
-    mesh.renderOrder = 150;
-    this.empBursts.push({ mesh, life: 40, maxLife: 40, expansion: 0.8, maxRadius: 25, reached: new Set() });
+    this.empBursts.push({ mesh, life: 40, maxLife: 40, radius: 1, maxRadius: 25, reached: new Set() });
     this.scene.add(mesh);
+    for (let i = 0; i < 7; i++) {
+      const angle = (i / 7) * Math.PI * 2 + Math.random() * 0.6;
+      const end = mesh.position.clone().add(new THREE.Vector3(Math.sin(angle) * 22, 0, Math.cos(angle) * 22));
+      this.flashBolt(mesh.position, end, 0.22, 0x5a7aff, 22);
+    }
     this.audioManager.playWeaponSwitch();
     return true;
   }
 
   activateTractorBeam() {
-    this.tractorBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.5, 2, 40, 12),
-      new THREE.MeshBasicMaterial({ color: 0xff69b4, transparent: true, opacity: 0.4 })
-    );
+    this.tractorBeam = createSprite(coneTexture(), [30, 40], { color: 0xff69d0, additive: true, order: 30 });
     this.scene.add(this.tractorBeam);
     this.audioManager.playLaser();
   }
   updateEMPBursts() {
     this.empBursts = this.empBursts.filter((emp) => {
       emp.life--;
-      emp.expansion += 0.8;
-      const radius = Math.min(emp.expansion, emp.maxRadius);
-      emp.mesh.scale.setScalar(radius / 2);
-      emp.mesh.material.opacity = (emp.life / emp.maxLife) * 0.6;
-      emp.mesh.rotation.y += 0.1;
-      emp.mesh.rotation.x += 0.05;
+      emp.radius = Math.min(emp.radius + 0.9, emp.maxRadius);
+      emp.mesh.scale.setScalar(emp.radius * 1.08);
+      emp.mesh.material.opacity = emp.life / emp.maxLife;
       this.enemies.forEach((enemy) => {
         if (enemy.health <= 0 || emp.reached.has(enemy.id)) return;
-        if (enemy.mesh.position.distanceTo(emp.mesh.position) >= radius) return;
+        if (enemy.mesh.position.distanceTo(emp.mesh.position) >= emp.radius) return;
         emp.reached.add(enemy.id);
         if (this.net.connected) this.net.disabled.add(enemy.id);
         else this.world.disable(enemy.id, 300);
@@ -3659,12 +2620,24 @@ class SpaceShooter {
 
   updateTractorBeam() {
     if (!this.tractorBeam) return;
-    const { position } = this.playerShip;
+    const { position, rotation } = this.playerShip;
     const direction = this.getPlayerDirection();
     this.tractorBeam.position.copy(position).addScaledVector(direction, 20);
-    this.tractorBeam.lookAt(position.clone().addScaledVector(direction, 60));
-    this.tractorBeam.rotateX(Math.PI / 2);
-    this.tractorBeam.material.opacity = 0.3 + 0.15 * Math.sin(Date.now() * 0.01);
+    this.tractorBeam.rotation.y = rotation.y;
+    this.tractorBeam.material.opacity = 0.55 + 0.2 * Math.sin(Date.now() * 0.01);
+    // Chispas que viajan hacia la nave: se ve que atrae
+    const [ahead, side] = [15 + Math.random() * 24, (Math.random() - 0.5) * 12];
+    this.fx.emit(
+      position.x + direction.x * ahead + direction.z * side,
+      position.z + direction.z * ahead - direction.x * side,
+      {
+        angle: rotation.y + Math.PI,
+        speed: 0.7,
+        life: 22,
+        drag: 1,
+        color: 0xff8ae0
+      }
+    );
     this.enemies.forEach((enemy) => {
       if (enemy.health <= 0) return;
       const toEnemy = new THREE.Vector3().subVectors(enemy.mesh.position, position);
@@ -3679,13 +2652,9 @@ class SpaceShooter {
   }
 
   fireMine(weapon) {
-    const mesh = new THREE.Mesh(
-      sharedSphere(0.6, 12),
-      new THREE.MeshBasicMaterial({ color: weaponColor(weapon), transparent: true, opacity: 0.9 })
-    );
+    const mesh = createLoot('mine');
     mesh.position.copy(this.playerShip.position);
-    mesh.position.y += 0.5;
-    this.mines.push({ mesh, weapon, life: 600, pulseTime: 0, pulseSpeed: 0.08 + Math.random() * 0.04 });
+    this.mines.push({ mesh, weapon, life: 600 });
     this.scene.add(mesh);
     this.audioManager.playMine();
     return true;
@@ -3702,82 +2671,12 @@ class SpaceShooter {
     const projection = lineStart.clone().add(lineDir.multiplyScalar(t));
     return point.distanceTo(projection);
   }
-  makePlayerAlwaysVisible() {
-    if (!this.originalPlayerMaterials) {
-      this.originalPlayerMaterials = [];
-      this.playerShip.traverse((child) => {
-        if (child.isMesh) {
-          this.originalPlayerMaterials.push({
-            mesh: child,
-            material: child.material.clone()
-          });
-        }
-      });
-    }
-    this.playerShip.traverse((child) => {
-      if (child.isMesh) {
-        child.material.depthTest = !1;
-        child.material.depthWrite = !1;
-        child.renderOrder = 999;
-      }
-    });
-    this.playerShip.renderOrder = 999;
-  }
-  restorePlayerDepth() {
-    if (this.originalPlayerMaterials) {
-      this.originalPlayerMaterials.forEach(({ mesh, material }) => {
-        // ✅ Actually restore the original material
-        mesh.material = material;
-        mesh.renderOrder = 0;
-      });
-      this.playerShip.renderOrder = 0;
-      // Clear the backup to prevent memory leaks
-      this.originalPlayerMaterials = null;
-    }
-  }
-  createLandingGlow() {
-    this.removeLandingGlow();
-    this.landingGlow = this.playerShip.clone();
-    this.landingGlow.traverse((child) => {
-      if (!child.isMesh) return;
-      child.material = new THREE.MeshBasicMaterial({
-        color: 0x00ffff,
-        transparent: true,
-        opacity: 0.4,
-        side: THREE.DoubleSide,
-        depthTest: false,
-        depthWrite: false
-      });
-      child.renderOrder = 998;
-    });
-    this.scene.add(this.landingGlow);
-  }
-  removeLandingGlow() {
-    if (!this.landingGlow) return;
-    this.scene.remove(this.landingGlow);
-    // La geometría es la de la nave, solo se liberan los materiales
-    this.landingGlow.traverse((child) => child.material?.dispose());
-    this.landingGlow = null;
-  }
-  updateLandingGlowEffect() {
-    if (this.landingGlow && this.playerShip) {
-      this.landingGlow.position.copy(this.playerShip.position);
-      this.landingGlow.rotation.copy(this.playerShip.rotation);
-      const baseScale = this.playerShip.scale.x * 1.3;
-      this.landingGlow.scale.setScalar(baseScale);
-      const pulseIntensity = 0.2 + 0.8 * Math.sin(Date.now() * 0.008);
-      this.landingGlow.traverse((child) => {
-        if (child.isMesh && child.material) {
-          child.material.opacity = 0.2 + pulseIntensity * 0.4;
-          const hue = (Date.now() * 0.001) % 1;
-          child.material.color.setHSL(0.5 + hue * 0.2, 1, 0.6);
-        }
-      });
-    }
-  }
 
   update() {
-    if (!this.gameStarted) return;
+    if (!this.gameStarted) {
+      this.driftCamera();
+      return;
+    }
     this.tick++;
     if (this.net.connected) {
       this.world.ticks = this.net.worldTicks();
@@ -3791,7 +2690,7 @@ class SpaceShooter {
     this.updateLanding();
     if (this.landingState === 'none') this.updatePlayer();
     this.updateRecovery();
-    this.updateTrails();
+    this.fx.update();
     this.updateAllies();
     this.updateBullets();
     this.updateEnemyBullets();
@@ -3981,47 +2880,27 @@ class SpaceShooter {
   createAllyBullet(ally, target) {
     const { x, z } = ally.mesh.position;
     const angle = Math.atan2(target.mesh.position.x - x, target.mesh.position.z - z);
-    this.spawnShots({ type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8 }, { x, z }, angle);
-    const bullet = this.bullets[this.bullets.length - 1];
-    bullet.damage = 30;
-    bullet.mesh.material.color.setHex(0x00ff88);
+    const weapon = { type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a };
+    this.spawnShots(weapon, { x, z }, angle);
+    this.bullets[this.bullets.length - 1].damage = 30;
     this.audioManager.playBlaster(ally.mesh.position, this.playerShip.position);
   }
 
   createTrail() {
-    if (Math.random() > 0.3) return;
-    for (let i = 0; i < 3; i++) {
-      const angle = this.playerShip.rotation.y + Math.PI + (Math.random() - 0.5) * (Math.PI / 4);
-      const distance = 3 + Math.random() * 2;
-      const intensity = Math.random() * 0.5;
-      const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false });
-      material.color.setHSL(((intensity * 360 + 200) % 360) / 360, 0.8, 0.6);
-      const mesh = new THREE.Mesh(sharedSphere(1, 6), material);
-      mesh.position.set(
-        this.playerShip.position.x + Math.sin(angle) * distance,
-        3.5 + Math.random() * 0.5,
-        this.playerShip.position.z + Math.cos(angle) * distance
-      );
-      mesh.renderOrder = 50;
-      const life = 60 + Math.random() * 40;
-      this.trails.push({ mesh, life, maxLife: life, size: 0.3 + intensity * 0.5 });
-      this.scene.add(mesh);
-    }
-  }
-
-  updateTrails() {
-    this.trails = this.trails.filter((trail) => {
-      trail.life--;
-      if (trail.life <= 0) {
-        this.removeMesh(trail.mesh);
-        return false;
-      }
-      const fade = trail.life / trail.maxLife;
-      trail.mesh.material.opacity = fade * 0.7;
-      trail.mesh.scale.setScalar(fade * trail.size);
-      return true;
+    const { x, y, z } = this.playerShip.position;
+    const { light, size } = this.playerShip.userData;
+    const back = this.playerShip.rotation.y + Math.PI;
+    const away = size * 0.6 * this.playerShip.scale.x;
+    this.fx.emit(x + Math.sin(back) * away, z + Math.cos(back) * away, {
+      y,
+      angle: back + (Math.random() - 0.5) * 0.7,
+      speed: 0.12,
+      life: 45,
+      size: (0.8 + Math.random() * 1.2) * this.playerShip.scale.x,
+      color: light
     });
   }
+
   updatePlayer() {
     let moveX = 0;
     let moveZ = 0;
@@ -4061,16 +2940,12 @@ class SpaceShooter {
   }
 
   createEnemyBullet({ id, x, z, a, d }) {
-    const mesh = new THREE.Mesh(sharedSphere(0.45), new THREE.MeshBasicMaterial({ color: 0xff4757 }));
+    const enemy = this.enemies[id];
+    const mesh = createEnemyShot(enemy.data.boss);
     mesh.position.set(x, 5, z);
     const velocity = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(CONFIG.bullet.enemySpeed);
-    this.enemyBullets.push({
-      mesh,
-      velocity,
-      life: CONFIG.bullet.life,
-      damage: d,
-      source: `Disparo de ${this.enemies[id].name}`
-    });
+    faceStrip(mesh, velocity);
+    this.enemyBullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: d, source: `Disparo de ${enemy.name}` });
     this.scene.add(mesh);
     this.audioManager.playEnemyShot(mesh.position, this.playerShip.position);
   }
@@ -4095,11 +2970,7 @@ class SpaceShooter {
         bullet.velocity.lerp(back.normalize().multiplyScalar(bullet.speed), 0.15);
       }
       position.add(bullet.velocity);
-      if (weapon.grow) {
-        const age = 1 - bullet.life / bullet.maxLife;
-        bullet.mesh.scale.setScalar(1 + age * weapon.grow);
-        bullet.mesh.material.opacity = 0.75 * (1 - age);
-      }
+      this.animateBullet(bullet);
       const reach = weapon.reach || 0;
       const enemy = this.enemies.find(
         (e) => e.health > 0 && !bullet.hit?.has(e.id) && position.distanceTo(e.mesh.position) < e.hitRadius + reach
@@ -4150,7 +3021,7 @@ class SpaceShooter {
   updateArtifacts() {
     this.artifacts = this.artifacts.filter((artifact) => {
       artifact.life--;
-      const { mesh, mainBody, edges } = artifact;
+      const { mesh, phase } = artifact;
       const dx = this.playerShip.position.x - mesh.position.x;
       const dz = this.playerShip.position.z - mesh.position.z;
       const distance = Math.hypot(dx, dz);
@@ -4159,12 +3030,11 @@ class SpaceShooter {
         mesh.position.x += (dx / distance) * 1.2;
         mesh.position.z += (dz / distance) * 1.2;
       }
-      mesh.position.y = 1 + Math.sin(Date.now() * 0.005 + artifact.bobOffset) * 0.8;
-      mesh.rotation.y += 0.08;
-      mesh.rotation.x += 0.03;
-      const pulse = 0.3 + 0.4 * Math.sin(Date.now() * 0.008 + artifact.pulseOffset);
-      mainBody.material.opacity = 0.7 + 0.2 * pulse;
-      edges.material.opacity = 0.6 + 0.3 * pulse;
+      mesh.children[1].rotation.y += 0.04;
+      mesh.children[1].rotation.x += artifact.type === 'scrap' ? 0.03 : 0;
+      const pulse = Math.sin(this.tick * 0.08 + phase);
+      mesh.scale.setScalar(1 + 0.08 * pulse);
+      mesh.children[0].material.opacity = 0.4 + 0.15 * pulse;
       const taken = this.landingState === 'none' && distance < 6;
       if (taken) this.applyArtifactEffect(artifact);
       if (!taken && artifact.life > 0) return true;
@@ -4175,9 +3045,8 @@ class SpaceShooter {
   updateMines() {
     this.mines = this.mines.filter((mine) => {
       mine.life--;
-      mine.pulseTime += mine.pulseSpeed;
-      mine.mesh.material.opacity = 0.7 + 0.3 * Math.sin(mine.pulseTime);
-      mine.mesh.scale.setScalar(1 + 0.1 * Math.sin(mine.pulseTime * 0.7));
+      mine.mesh.children[1].rotation.y += 0.02;
+      mine.mesh.children[0].material.opacity = 0.5 + 0.3 * Math.sin(mine.life * 0.15);
       const triggered = this.enemies.some(
         (enemy) => enemy.health > 0 && mine.mesh.position.distanceTo(enemy.mesh.position) < 5 + enemy.hitRadius
       );
@@ -4207,10 +3076,14 @@ class SpaceShooter {
   }
   updateBackground() {
     const { x, z } = this.playerShip.position;
-    this.playerHalo.position.x = x;
-    this.playerHalo.position.z = z;
+    this.backdrop.update(this.ground.x, this.ground.z, this.camera);
+    this.playerHalo.position.set(x, 3, z);
     this.playerHalo.visible = this.landingState === 'none' && this.cloakTicks === 0;
-    this.backgroundManager.update(x, z, this.look.sky, this.world.mapRadius);
+    this.playerBubble.position.set(x, 6, z);
+    this.playerBubble.material.opacity *= 0.93;
+    ShipFactory.refresh(this.playerShip);
+    ShipFactory.setThrust(this.playerShip, Math.min(1, this.playerVelocity.length() / CONFIG.player.maxSpeed));
+    this.allies.forEach(({ mesh }) => ShipFactory.setThrust(mesh, 0.6));
   }
   updateMinimap() {
     this.minimapManager.update(
@@ -4236,37 +3109,21 @@ class SpaceShooter {
   }
   updateExplosions() {
     this.explosions = this.explosions.filter((explosion) => {
-      explosion.scale += 0.1;
-      explosion.mesh.scale.setScalar(explosion.scale * explosion.size);
-      explosion.mesh.material.opacity = Math.max(0, 0.8 - explosion.scale * 0.4);
-      if (explosion.scale < 2) return true;
+      explosion.age += 0.045;
+      if (explosion.age < 1) {
+        this.updateExplosion(explosion);
+        return true;
+      }
       this.removeMesh(explosion.mesh);
       return false;
     });
   }
 
   createArtifact(position, type, amount = 0) {
-    const { color } = CONFIG.artifacts[type];
-    const geometry = type === 'scrap' ? new THREE.OctahedronGeometry(1) : new THREE.BoxGeometry(2, 0.6, 1.2);
-    const mainBody = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(geometry),
-      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 })
-    );
-    const mesh = new THREE.Group();
-    mesh.add(mainBody, edges);
-    mesh.position.set(position.x, 1, position.z);
-    mesh.rotation.y = Math.random() * Math.PI * 2;
-    this.artifacts.push({
-      mesh,
-      mainBody,
-      edges,
-      type,
-      amount,
-      life: type === 'scrap' ? 1800 : 600,
-      bobOffset: Math.random() * Math.PI * 2,
-      pulseOffset: Math.random() * Math.PI * 2
-    });
+    const mesh = createLoot(type);
+    mesh.position.set(position.x, 3, position.z);
+    const life = type === 'scrap' ? 1800 : 600;
+    this.artifacts.push({ mesh, type, amount, life, phase: Math.random() * Math.PI * 2 });
     this.scene.add(mesh);
   }
 
@@ -4287,15 +3144,23 @@ class SpaceShooter {
     } else this.player.effects[type] = { active: true, endTime: Date.now() + config.duration };
     this.audioManager.playWeaponSwitch();
   }
-  createExplosion(position, size = 5, color = 0xff4757) {
-    const mesh = new THREE.Mesh(
-      sharedSphere(1, 16),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 })
-    );
-    mesh.position.copy(position);
-    mesh.scale.setScalar(0.01);
+  createExplosion(position, size = 5, color = 0xff6a3a) {
+    const { x, z } = position;
+    this.fx.burst(x, z, Math.min(46, Math.round(4 + size * 3.5)), {
+      speed: 0.25 + size * 0.07,
+      life: 26 + size * 3,
+      size: 1 + size * 0.14,
+      color
+    });
+    if (size < 2) return;
+    const mesh = new THREE.Group();
+    const flash = createSprite(orbTexture(color), 1, { additive: true, order: 70, face: true });
+    const ring = createSprite(ringTexture(), 1, { color, additive: true, order: 69, face: true });
+    mesh.add(ring, flash);
+    mesh.position.set(x, 6, z);
     this.scene.add(mesh);
-    this.explosions.push({ mesh, size, scale: 0 });
+    this.explosions.push({ mesh, flash, ring, size, age: 0 });
+    this.updateExplosion(this.explosions[this.explosions.length - 1]);
   }
   createDamageEffect(position) {
     this.createExplosion(position, 3, 0xffffff);
@@ -4363,22 +3228,7 @@ class SpaceShooter {
     document.getElementById('gameOver').classList.remove('hidden');
   }
   createHealingBeam(ally, target) {
-    const healGeom = new THREE.BufferGeometry().setFromPoints([
-      ally.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)),
-      target.position.clone().add(new THREE.Vector3(0, 0.5, 0))
-    ]);
-    const healMat = new THREE.LineBasicMaterial({
-      color: 0x00ff88,
-      transparent: true,
-      opacity: 0.8
-    });
-    const healBeam = new THREE.Line(healGeom, healMat);
-    this.scene.add(healBeam);
-
-    // Remove beam after short time
-    setTimeout(() => {
-      this.removeMesh(healBeam);
-    }, 200);
+    this.flashBeam(ally.mesh.position, target.position, 0.25, 0x4affa0, 14);
   }
 
   setupEventListeners() {
@@ -4517,44 +3367,16 @@ class SpaceShooter {
     selector.append(title, grid);
     document.body.append(selector);
   }
-  async renderShipPreview(canvas, shipType) {
-    // Create shared renderer only once
-    if (!this.previewRenderer) {
-      this.previewRenderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: true
-      });
-      this.previewRenderer.setSize(200, 200);
-      this.previewRenderer.setClearColor(0x000000, 0);
-    }
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-
-    const ship = ShipFactory.create(shipType);
-    ship.rotation.y = Math.PI * 0.3;
-    ship.rotation.x = 0;
-    scene.add(ship);
-
-    const light = new THREE.DirectionalLight(0xffffff, 1);
-    light.position.set(1, 1, 1);
-    scene.add(light);
-
-    camera.position.set(5, 10, 7);
-    camera.lookAt(0, 0, 0);
-
-    // Render once and copy to canvas
-    this.previewRenderer.render(scene, camera);
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(this.previewRenderer.domElement, 0, 0);
+  renderShipPreview(canvas, type) {
+    this.previews ??= new ShipPreview();
+    canvas.getContext('2d').drawImage(this.previews.render(SHIP_TEMPLATES[type]), 0, 0, canvas.width, canvas.height);
   }
   selectShip(shipType) {
     const selector = document.getElementById('shipSelector');
     if (!selector) return;
     selector.remove();
-    this.previewRenderer.dispose();
-    this.previewRenderer.forceContextLoss();
-    this.previewRenderer = null;
+    this.previews.dispose();
+    this.previews = null;
     this.beginPlay(new Progress(shipType));
   }
   animate(now) {
@@ -4573,6 +3395,7 @@ class SpaceShooter {
 
   removeMesh(mesh) {
     this.scene.remove(mesh);
+    mesh.userData.dispose?.();
     mesh.traverse((child) => {
       if (child.geometry && !child.geometry.userData.shared) child.geometry.dispose();
       if (child.material) child.material.dispose();
@@ -4586,9 +3409,9 @@ class SpaceShooter {
     this.camera.right = distance * aspectRatio;
     this.camera.top = distance;
     this.camera.bottom = -distance;
-    this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.setZoom(this.camera.zoom);
   }
 
   findSpawnPoint() {
@@ -4670,6 +3493,7 @@ class SpaceShooter {
     enemy.numbers.amount += amount * factor;
     enemy.numbers.type = type;
     enemy.numbers.factor = factor;
+    ShipFactory.flash(enemy.mesh, silent ? 0.25 : 0.7);
     if (!silent) this.audioManager.playEnemyHit();
   }
 
@@ -4681,7 +3505,9 @@ class SpaceShooter {
     this.player.health = Math.max(0, Math.round(this.player.health - (amount - absorbed)));
     this.shieldDelay = 180;
     const hull = absorbed < amount;
-    this.createExplosion(this.playerShip.position, 3, hull ? 0xffffff : 0x4facfe);
+    this.fx.burst(this.playerShip.position.x, this.playerShip.position.z, 8, { color: hull ? 0xff8a4a : 0x6ac8ff });
+    ShipFactory.flash(this.playerShip, hull ? 0.9 : 0.4);
+    if (!hull) this.playerBubble.material.opacity = 1;
     // Los golpes seguidos de lo mismo se suman en un solo aviso
     const isSame = this.lastHit?.source === source && this.tick - this.lastHit.tick < 90;
     this.lastHit = { source, amount: isSame ? this.lastHit.amount + amount : amount, tick: this.tick };
@@ -4719,8 +3545,7 @@ class SpaceShooter {
 
   followPlayer() {
     const { x, z } = this.playerShip.position;
-    this.camera.position.set(x, 60, z + 60);
-    this.camera.lookAt(this.playerShip.position);
+    this.lookAtGround(x, z);
   }
 
   pushOutOfPlanets(position, margin) {
@@ -4890,20 +3715,16 @@ class SpaceShooter {
 
   createZone({ k, x, z, r, t, d }, enemy) {
     const isStorm = k === 'storm';
-    const color = isStorm ? 0xb48cff : 0xff8a2a;
+    const color = isStorm ? 0xe69aff : 0xff8a2a;
     const mark = createArea(r * 1.25, color, 0.1);
     mark.position.set(x, 1, z);
-    mark.renderOrder = 40;
-    const body = new THREE.Mesh(
-      sharedSphere(1, 12),
-      new THREE.MeshBasicMaterial({ color: isStorm ? 0xe4d6ff : 0xffd9a0 })
-    );
-    body.renderOrder = 120;
+    mark.renderOrder = -200;
+    const body = createSprite(orbTexture(color), 1, { additive: true, order: 120, face: true });
     this.scene.add(mark, body);
     const origin = enemy.mesh.position.clone();
     const source = `${QFWorld.ATTACKS[k].name} de ${enemy.name}`;
     this.zones.push({ mark, body, isStorm, color, x, z, radius: r, life: t, total: t, damage: d, origin, source });
-    if (isStorm) this.flashBeam(origin, new THREE.Vector3(x, 30, z), 0.25, color, 25);
+    if (isStorm) this.flashBolt(origin, { x, y: STORM_HEIGHT, z }, 0.2, color, 22);
   }
 
   updateZones() {
@@ -4912,23 +3733,31 @@ class SpaceShooter {
       const { mark, body, isStorm, x, z, radius, origin } = zone;
       const progress = 1 - zone.life / zone.total;
       // La marca se intensifica de forma pareja hasta el impacto, sin parpadear
-      mark.material.opacity = 0.12 + 0.83 * progress * progress;
+      mark.material.opacity = 0.32 + 0.66 * progress * progress;
       if (isStorm) {
-        body.position.set(x, 30, z);
-        body.scale.setScalar(0.4 + progress * 2.2);
+        body.position.set(x, STORM_HEIGHT, z);
+        body.scale.setScalar(1 + progress * 6);
+        if (zone.life % 9 === 0) {
+          const angle = Math.random() * Math.PI * 2;
+          const reach = radius * (0.3 + progress * 0.7);
+          this.flashBolt(
+            body.position,
+            { x: x + Math.sin(angle) * reach, y: 1, z: z + Math.cos(angle) * reach },
+            0.12,
+            zone.color,
+            9
+          );
+        }
       } else {
-        body.position.set(
-          origin.x + (x - origin.x) * progress,
-          5 + Math.sin(progress * Math.PI) * 34,
-          origin.z + (z - origin.z) * progress
-        );
-        body.scale.setScalar(1.3);
-        if (zone.life % 3 === 0) this.addSmoke(body.position, zone.color);
+        const height = 5 + Math.sin(progress * Math.PI) * 34;
+        body.position.set(origin.x + (x - origin.x) * progress, height, origin.z + (z - origin.z) * progress);
+        body.scale.setScalar(3);
+        if (zone.life % 2 === 0) this.addSmoke(body.position, zone.color, 2.6);
       }
       if (zone.life > 0) return true;
 
       const impact = new THREE.Vector3(x, 5, z);
-      if (isStorm) this.strikeLightning(impact, zone.color);
+      if (isStorm) this.strikeLightning(impact, radius, zone.color, zone.origin);
       this.createExplosion(impact, radius / 2, zone.color);
       this.flashArea(impact, radius * 1.25, zone.color, 45);
       this.audioManager.playExplosion(1.5, impact, this.playerShip.position);
@@ -5032,8 +3861,6 @@ class SpaceShooter {
 
     this.landingState = 'none';
     this.landingTarget = null;
-    this.removeLandingGlow();
-    this.restorePlayerDepth();
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.landingPrompts.forEach((prompt) => (prompt.style.display = 'none'));
     this.playerShip.scale.setScalar(1);
@@ -5043,44 +3870,58 @@ class SpaceShooter {
   }
 
   loadSystem(id) {
-    this.planets.forEach(({ mesh }) => mesh.material.map?.dispose());
     this.scenery.forEach((mesh) => this.removeMesh(mesh));
     this.landingPrompts.forEach((prompt) => prompt.remove());
     this.landingPrompts.clear();
     this.world = new QFWorld.World(id);
     this.look = SYSTEM_LOOKS[this.world.id];
+    this.backdrop.setSystem(this.look);
+    this.sunLight.color.setHex(this.look.light);
+    this.reflections?.dispose();
+    this.reflections = createReflections(this.renderer, this.look.nebula);
+    this.scene.environment = this.reflections.texture;
     this.scenery = [];
     const add = (mesh) => {
       this.scenery.push(mesh);
       this.scene.add(mesh);
       return mesh;
     };
-    this.sunLight.color.setHex(this.look.light);
-
-    const sun = PlanetFactory.create(null, { radius: this.look.sunRadius, color: this.look.sun, irregularity: 0 });
-    this.planets = [sun, ...this.world.planets.map((body) => PlanetFactory.create(body))];
-    this.planets.forEach((planet) => add(planet.mesh));
+    const { sun, sunRadius, light, safe, threat } = this.look;
+    this.planets = [
+      {
+        mesh: createSunMesh(sunRadius, sun, this.backdrop.clouds.texture),
+        body: null,
+        center: new THREE.Vector3(),
+        config: { radius: sunRadius, color: sun[1] }
+      },
+      ...this.world.planets.map((body) => PlanetFactory.create(body))
+    ];
+    this.planets.forEach(({ mesh, air }) => {
+      add(mesh);
+      if (air) add(air);
+    });
 
     const { name, radius, x, z } = QFWorld.STATION;
     this.station = {
       isStation: true,
       name: `${name} ${this.world.system.name}`,
-      mesh: add(createStation(this.look.light)),
+      mesh: add(createStation(light)),
       center: new THREE.Vector3(x, 0, z),
       config: { radius, color: 0xffffff }
     };
     this.station.mesh.position.copy(this.station.center);
 
-    add(createArea(QFWorld.SAFE_RADIUS * 1.15, 0x00ff96, 0.4));
-    add(createArea(this.world.mapRadius * 1.1, 0xff3c46, 0.55, 'rim'));
+    add(createArea(QFWorld.SAFE_RADIUS * 1.15, safe, 0.42));
+    add(createArea(this.world.mapRadius * 1.5, threat, 0.5, 'rim'));
     this.threatAreas = this.planets.slice(1).map((planet) => {
       const guardRange = 48; // patrulla más alcance de los enemigos
-      const radius = planet.config.radius + guardRange;
-      return { planet, radius, hostile: true, mesh: add(createArea(radius, 0xff4646, 0.4)) };
+      const reach = planet.config.radius + guardRange;
+      return { planet, radius: reach, hostile: true, mesh: add(createArea(reach, threat, 0.4)) };
     });
 
-    this.enemies = this.world.enemies.map((data) => new Enemy(data, this.look.tint));
+    this.enemies = this.world.enemies.map((data) => new Enemy(data, this.world.id));
     this.enemies.forEach((enemy) => add(enemy.mesh));
+    this.updatePlanets();
   }
 
   isTargetable() {
@@ -5165,39 +4006,38 @@ class SpaceShooter {
       slot.className = 'weapon-slot';
       slot.classList.toggle('active', id === this.player.currentWeapon);
       slot.style.setProperty('--type', cssColor(weaponColor(weapon)));
+      slot.title = weapon.name;
+      slot.setAttribute('aria-label', weapon.name);
       const key = document.createElement('kbd');
       key.textContent = index + 1;
-      const name = document.createElement('span');
-      name.textContent = weapon.name;
       const cooldown = document.createElement('i');
-      slot.append(cooldown, key, name);
+      slot.append(weaponIcon(id), cooldown, key);
       slot.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.switchWeapon(id);
       });
       return { id, slot, cooldown };
     });
-    document.getElementById('weaponBar').replaceChildren(...this.weaponSlots.map(({ slot }) => slot));
+    document.getElementById('weaponSlots').replaceChildren(...this.weaponSlots.map(({ slot }) => slot));
+    this.setText('weaponName', WEAPONS[this.player.currentWeapon].name);
   }
 
   spawnShots(weapon, position, angle, visualOnly = false) {
-    const { count = 1, spread = 0, jitter = 0, size = 0.25, speed = CONFIG.bullet.speed } = weapon;
-    const { life = CONFIG.bullet.life } = weapon;
-    const color = weaponColor(weapon);
+    const { count = 1, spread = 0, jitter = 0, speed = CONFIG.bullet.speed, life = CONFIG.bullet.life } = weapon;
+    const color = weapon.tint ?? weaponColor(weapon);
     for (let i = 0; i < count; i++) {
       const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
       const direction = angle + offset + (Math.random() - 0.5) * 2 * jitter;
-      const mesh = new THREE.Mesh(
-        sharedSphere(size),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false })
-      );
-      mesh.renderOrder = 60;
-      mesh.position.set(position.x, 5.5, position.z);
+      const mesh = createShot(weapon, color);
+      const heading = new THREE.Vector3(Math.sin(direction), 0, Math.cos(direction));
+      mesh.position.set(position.x, 5.5, position.z).addScaledVector(heading, 3);
       this.scene.add(mesh);
       this.bullets.push({
         mesh,
         weapon,
-        velocity: new THREE.Vector3(Math.sin(direction), 0, Math.cos(direction)).multiplyScalar(speed),
+        color,
+        base: mesh.scale.x,
+        velocity: heading.multiplyScalar(speed),
         speed,
         life,
         maxLife: life,
@@ -5206,6 +4046,7 @@ class SpaceShooter {
         target: null,
         visualOnly
       });
+      this.animateBullet(this.bullets[this.bullets.length - 1]);
     }
   }
 
@@ -5244,9 +4085,21 @@ class SpaceShooter {
   }
 
   createCloud(position, weapon) {
-    const mesh = createArea(weapon.aoe, weaponColor(weapon), 0.7);
+    const mesh = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const puff = createSprite(puffTexture(), weapon.aoe * 1.5, {
+        color: weaponColor(weapon),
+        opacity: 0.5,
+        additive: true,
+        face: true,
+        order: 45
+      });
+      const angle = (i / 9) * Math.PI * 2;
+      const away = i ? weapon.aoe * 0.5 : 0;
+      puff.position.set(Math.sin(angle) * away, 0, Math.cos(angle) * away);
+      mesh.add(puff);
+    }
     mesh.position.set(position.x, 3, position.z);
-    mesh.renderOrder = 45;
     this.scene.add(mesh);
     this.clouds.push({ mesh, weapon, life: 300, damage: this.playerDamage(weapon.damage) });
   }
@@ -5255,7 +4108,11 @@ class SpaceShooter {
     this.clouds = this.clouds.filter((cloud) => {
       cloud.life--;
       const { mesh, weapon } = cloud;
-      mesh.material.opacity = Math.min(0.7, cloud.life / 60);
+      mesh.children.forEach((puff, i) => {
+        const swell = 1 + 0.12 * Math.sin(cloud.life * 0.05 + i);
+        puff.scale.setScalar(weapon.aoe * 0.75 * swell);
+        puff.material.opacity = Math.min(0.5, cloud.life / 90);
+      });
       if (cloud.life % 30 === 0) {
         this.enemies.forEach((enemy) => {
           const { x, z } = enemy.mesh.position;
@@ -5297,7 +4154,7 @@ class SpaceShooter {
       const enemy = this.findNearestEnemy(from, range, (e) => reached.has(e.id));
       if (!enemy) break;
       reached.add(enemy.id);
-      this.flashBeam(from, enemy.mesh.position, 0.3, weaponColor(weapon), 12);
+      this.flashBolt(from, enemy.mesh.position, 0.32, 0xc04aff, 14);
       this.damageEnemy(enemy, this.playerDamage(weapon.damage), weapon);
       from = enemy.mesh.position.clone();
       range = 28;
@@ -5372,29 +4229,25 @@ class SpaceShooter {
     this.removeMesh(body);
   }
 
-  strikeLightning(impact, color) {
-    let from = new THREE.Vector3(impact.x, 32, impact.z);
-    for (let i = 1; i <= 5; i++) {
-      const wobble = i === 5 ? 0 : 5;
-      const to = new THREE.Vector3(
-        impact.x + (Math.random() - 0.5) * wobble,
-        32 - (27 * i) / 5,
-        impact.z + (Math.random() - 0.5) * wobble
-      );
-      this.flashBeam(from, to, 0.5, i % 2 ? 0xffffff : color, 16);
-      from = to;
+  strikeLightning(impact, radius, color, origin) {
+    this.flashBolt(origin, { ...impact, y: STORM_HEIGHT }, 0.2, color, 14);
+    this.flashBolt({ ...impact, y: STORM_HEIGHT }, impact, 0.6, color, 20);
+    for (let i = 0; i < 7; i++) {
+      const angle = (i / 7) * Math.PI * 2 + Math.random();
+      const end = { x: impact.x + Math.sin(angle) * radius, z: impact.z + Math.cos(angle) * radius };
+      this.flashBolt(impact, end, 0.24, color, 22);
     }
   }
 
-  addSmoke(position, color) {
-    const mesh = new THREE.Mesh(
-      sharedSphere(1, 6),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false })
-    );
-    mesh.position.copy(position);
-    mesh.renderOrder = 110;
-    this.trails.push({ mesh, life: 28, maxLife: 28, size: 0.8 });
-    this.scene.add(mesh);
+  addSmoke(position, color, size = 1.6) {
+    this.fx.emit(position.x, position.z, {
+      y: position.y,
+      angle: Math.random() * 6.3,
+      speed: 0.05,
+      life: 26,
+      size,
+      color
+    });
   }
 
   createLane(enemy, angle, windup) {
@@ -5434,20 +4287,16 @@ class SpaceShooter {
   }
 
   createBeam(start, end, width, color) {
-    const mesh = new THREE.Mesh(
-      unitCylinder,
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false })
-    );
-    mesh.renderOrder = 100;
+    const mesh = createBeamMesh(color);
     this.placeBeam(mesh, start, end, width);
     return mesh;
   }
 
   placeBeam(mesh, start, end, width) {
-    const direction = new THREE.Vector3().subVectors(end, start);
-    mesh.position.copy(start).addScaledVector(direction, 0.5);
-    mesh.scale.set(width, direction.length() || 0.01, width);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    const line = new THREE.Vector3().subVectors(end, start);
+    mesh.position.copy(start).addScaledVector(line, 0.5);
+    mesh.scale.set(width * 3.4, 1, line.length() / 2 || 0.01);
+    faceStrip(mesh, line);
   }
 
   flashBeam(start, end, width, color, life) {
@@ -5459,7 +4308,11 @@ class SpaceShooter {
   updateFlashes() {
     this.flashes = this.flashes.filter((flash) => {
       flash.life--;
-      flash.material.opacity = 0.9 * (flash.life / flash.total);
+      flash.mesh.traverse(({ material }) => {
+        if (!material) return;
+        material.userData.opacity ??= material.opacity;
+        material.opacity = material.userData.opacity * (flash.life / flash.total);
+      });
       if (flash.life > 0) return true;
       this.removeMesh(flash.mesh);
       return false;
@@ -5486,6 +4339,7 @@ class SpaceShooter {
     this.setText('bossWeak', `Débil a ${weak.name.toLowerCase()}`);
     document.getElementById('bossWeak').style.color = cssColor(weak.color);
     document.getElementById('bossBar').style.transform = `scaleX(${boss.health / boss.data.maxHp})`;
+    this.setText('bossHp', `${Math.ceil(boss.health)} / ${boss.data.maxHp}`);
     const attack = boss.attack && this.tick < boss.attack.until ? ATTACKS[boss.attack.kind] : null;
     document.getElementById('bossAttack').classList.toggle('hidden', !attack);
     if (!attack) return;
@@ -5503,7 +4357,9 @@ class SpaceShooter {
     this.zones.forEach((zone) => this.removeZone(zone));
     this.zones = [];
     this.charges = [];
-    const lists = ['allies', 'trails', 'bullets', 'enemyBullets', 'lanes', 'artifacts', 'mines', 'clouds'];
+    this.fx.clear();
+    this.setZoom(1);
+    const lists = ['allies', 'bullets', 'enemyBullets', 'lanes', 'artifacts', 'mines', 'clouds'];
     [...lists, 'empBursts', 'explosions', 'flashes'].forEach((list) => {
       this[list].forEach((item) => this.removeMesh(item.mesh));
       this[list] = [];
@@ -5511,6 +4367,55 @@ class SpaceShooter {
     this.minimapManager.clearWaypoint();
     this.removeWaypointIndicator();
     this.waypointReachedCooldown = 0;
+  }
+
+  lookAtGround(x, z) {
+    this.ground = { x, z };
+    this.camera.position.set(x, 160, z + 160);
+    this.camera.lookAt(x, 0, z);
+  }
+
+  setZoom(zoom) {
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
+    this.fx.scale.value = (this.renderer.domElement.height / 88) * zoom;
+  }
+
+  driftCamera() {
+    if (document.getElementById('intro').classList.contains('hidden')) return;
+    const angle = performance.now() / 40000;
+    this.lookAtGround(Math.sin(angle) * 40, Math.cos(angle) * 30 - 10);
+    this.backdrop.update(this.ground.x, this.ground.z, this.camera);
+    this.planets[0].mesh.userData.tick();
+    this.station.mesh.rotation.y += 0.002;
+  }
+
+  updateExplosion({ flash, ring, size, age }) {
+    const grow = 1 - (1 - age) ** 3;
+    flash.scale.setScalar(size * (0.7 + grow * 1.3));
+    flash.material.opacity = (1 - age) ** 2;
+    ring.scale.setScalar(size * (0.4 + grow * 2));
+    ring.material.opacity = 0.8 * (1 - age);
+  }
+
+  flashBolt(start, end, width, color, life) {
+    const mesh = createBolt(start, end, width, color);
+    this.scene.add(mesh);
+    this.flashes.push({ mesh, life, total: life });
+  }
+
+  animateBullet({ mesh, weapon, color, base, velocity, life, maxLife }) {
+    const isLight = weapon.grow || (weapon.size >= 0.5 && !weapon.boomerang && weapon.type !== 'kinetic');
+    if (weapon.boomerang) mesh.rotation.y += 0.5;
+    else if (weapon.homing && weapon.type === 'kinetic') mesh.rotation.y = Math.atan2(velocity.x, velocity.z);
+    else if (!isLight) faceStrip(mesh, velocity);
+    if (weapon.grow) {
+      const age = 1 - life / maxLife;
+      mesh.scale.setScalar(base * (1 + age * weapon.grow));
+      mesh.material.opacity = 0.9 * (1 - age);
+    } else if (weapon.homing && life % 2 === 0) {
+      this.addSmoke(mesh.position, weapon.type === 'kinetic' ? 0xff9a4a : color, 1.3);
+    } else if (weapon.size >= 0.5 && life % 2 === 0) this.addSmoke(mesh.position, color, 1 + weapon.size * 2);
   }
 }
 const game = new SpaceShooter();

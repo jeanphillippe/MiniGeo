@@ -46,6 +46,8 @@ export class Room extends DurableObject {
       hidden: false, // aterrizado o camuflado: los enemigos no lo atacan
       damageLeft: MAX_DAMAGE_PER_SECOND,
       ship: 'player',
+      user: '',
+      name: '',
       lastSeen: Date.now(),
       windowStart: 0,
       messages: 0
@@ -96,6 +98,11 @@ export class Room extends DurableObject {
       const players = others.map((p) => this.describe(p));
       ws.send(JSON.stringify({ t: 'hi', id: player.id, now, players, w: this.world.packAll() }));
       this.broadcast({ t: 'join', p: this.describe(player) }, ws);
+    } else if (msg.t === 'me' && player.joined) {
+      // Nombre e id del chat, para mostrar sobre la nave y reconocer al grupo
+      player.user = /^qf_[a-f0-9]{8,40}$/.test(msg.u) ? msg.u : '';
+      player.name = typeof msg.n === 'string' ? msg.n.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 20) : '';
+      this.broadcast({ t: 'me', id: player.id, u: player.user, n: player.name }, ws);
     } else if (msg.t === 's' && player.joined) {
       player.state = state;
       player.hidden = msg.l === 1;
@@ -158,7 +165,7 @@ export class Room extends DurableObject {
   }
 
   describe(player) {
-    return { id: player.id, ship: player.ship, ...player.state };
+    return { id: player.id, ship: player.ship, u: player.user, n: player.name, ...player.state };
   }
 
   broadcast(message, except) {

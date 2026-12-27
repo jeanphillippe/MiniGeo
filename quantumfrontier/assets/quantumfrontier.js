@@ -5,6 +5,7 @@
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
+ * El chat y los grupos están en chat.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
  */
 const CONFIG = {
@@ -376,6 +377,8 @@ const SHOP_WEAPONS = [2, 3, 4, 5, 6, 7, 8];
 const CRATE_WEAPONS = [12, 13, 15, 16, 17, 18, 20, 21];
 
 const STEP = 1000 / 60;
+// Celular: el chat y el mapa ampliado usan el mismo lugar
+const isSmallScreen = () => window.innerWidth <= 600 || window.innerHeight <= 500;
 function hashStringToHue(str) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
@@ -698,6 +701,11 @@ class NetClient {
     };
     ws.onclose = (e) => this.handleClose(e.code);
   }
+  // Dice a los demás quién es: nombre para mostrar e id del chat, para reconocer al grupo
+  introduce() {
+    const { id, name } = this.game.chat;
+    if (this.connected && id) this.ws.send(JSON.stringify({ t: 'me', u: id, n: name }));
+  }
   handleClose(code) {
     const wasConnected = this.connected;
     this.reset();
@@ -725,15 +733,17 @@ class NetClient {
       this.clearActions();
       this.game.world.unpack(msg.w);
       msg.players.forEach((p) => this.addPlayer(p));
+      this.introduce();
       this.game.eventLogger.logSystem(`Conectado a la sala (${this.players.size + 1} en línea)`);
     } else if (msg.t === 'join') {
       this.addPlayer(msg.p);
-      this.game.eventLogger.logSystem('Entró otro piloto');
+    } else if (msg.t === 'me') {
+      const player = this.players.get(msg.id);
+      if (player) Object.assign(player, { user: msg.u, name: msg.n });
     } else if (msg.t === 's') {
       this.addSnapshot(msg);
     } else if (msg.t === 'bye') {
       this.removePlayer(msg.id);
-      this.game.eventLogger.logSystem('Un piloto salió');
     }
   }
   addPlayer(p) {
@@ -742,7 +752,13 @@ class NetClient {
     ship.position.set(p.x, 5, p.z);
     ship.rotation.y = p.r;
     this.game.scene.add(ship);
-    this.players.set(p.id, { ship, health: p.h, snaps: [{ time: performance.now(), x: p.x, z: p.z, r: p.r }] });
+    this.players.set(p.id, {
+      ship,
+      health: p.h,
+      user: p.u,
+      name: p.n,
+      snaps: [{ time: performance.now(), x: p.x, z: p.z, r: p.r }]
+    });
   }
   removePlayer(id) {
     const player = this.players.get(id);
@@ -811,7 +827,14 @@ class NetClient {
     return (Date.now() + this.clockOffset - Date.UTC(2026, 11, 1)) / STEP;
   }
   getPlayerPositions() {
-    return [...this.players].map(([id, p]) => ({ id, position: p.ship.position, health: p.health }));
+    return [...this.players].map(([id, { ship, health, user, name }]) => ({
+      id,
+      position: ship.position,
+      health,
+      name,
+      user,
+      isGroup: this.game.chat.isInGroup(user)
+    }));
   }
   disconnect() {
     clearTimeout(this.retryTimer);
@@ -869,6 +892,7 @@ class NetClient {
     this.clearActions();
   }
 }
+const MAP_TILT = Math.SQRT1_2; // cuánto achica lo vertical la cámara, inclinada 45 grados
 class MinimapManager {
   constructor() {
     this.canvas = document.getElementById('minimapCanvas');
@@ -879,11 +903,18 @@ class MinimapManager {
   }
 
   setupEvents() {
-    document.getElementById('minimapToggle').addEventListener('click', () => this.toggleExpanded());
-    this.canvas.addEventListener('click', (e) => {
+    // pointerdown y no click: con un dedo en la cruceta, el segundo dedo no genera clics
+    const on = (element, action) =>
+      element.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        action(e);
+      });
+    on(document.getElementById('minimapToggle'), () => this.toggleExpanded());
+    on(this.canvas, (e) => {
       if (this.expanded) this.setWaypoint(e);
       else this.toggleExpanded();
     });
+    window.addEventListener('resize', () => this.measure());
   }
 
   updateWaypoint() {
@@ -894,8 +925,8 @@ class MinimapManager {
   setWaypoint(event) {
     const rect = this.canvas.getBoundingClientRect();
     const view = this.getView(game.playerShip.position);
-    const x = (((event.clientX - rect.left) / rect.width - 0.5) * view.size) / view.scale + view.x;
-    const z = (((event.clientY - rect.top) / rect.height - 0.5) * view.size) / view.scale + view.z;
+    const x = (((event.clientX - rect.left) / rect.width - 0.5) * view.width) / view.scale + view.x;
+    const z = (((event.clientY - rect.top) / rect.height - 0.5) * view.height) / (view.scale * MAP_TILT) + view.z;
     let planet = null;
     let nearest = Infinity;
     [...game.planets, game.station].forEach((candidate) => {
@@ -911,18 +942,30 @@ class MinimapManager {
   }
   toggleExpanded() {
     this.expanded = !this.expanded;
-    document.getElementById('minimap').classList.toggle('expanded', this.expanded);
+    if (this.expanded && game.chat.panel.isOpen && isSmallScreen()) game.chat.panel.toggle(false);
+    document.getElementById('mapPanel').classList.toggle('expanded', this.expanded);
     document.getElementById('minimapToggle').textContent = this.expanded ? '×' : '⤢';
-    this.expandedSize = document.getElementById('minimap').clientWidth;
+    this.measure();
+  }
+  // El tamaño lo decide la hoja de estilo; acá solo se lee, sin deformar el dibujo
+  measure() {
+    this.width = this.canvas.clientWidth;
+    this.height = this.canvas.clientHeight;
   }
   update(playerPos, playerAngle, planets, enemies, otherPlayers, conquered) {
     const { ctx, canvas, expanded } = this;
     const view = this.getView(playerPos);
-    const { size, scale } = view;
+    const { width, height, scale } = view;
+    if (!width) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    if (canvas.width !== size * ratio) canvas.width = canvas.height = size * ratio;
+    const [pixelsX, pixelsY] = [Math.round(width * ratio), Math.round(height * ratio)];
+    if (canvas.width !== pixelsX || canvas.height !== pixelsY) {
+      canvas.width = pixelsX;
+      canvas.height = pixelsY;
+    }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const toMap = (x, z) => [(x - view.x) * scale + size / 2, (z - view.z) * scale + size / 2];
+    // El mapa tiene la misma inclinación que la vista: lo que en el mapa queda en diagonal, en pantalla también
+    const toMap = (x, z) => [(x - view.x) * scale + width / 2, (z - view.z) * scale * MAP_TILT + height / 2];
     const circle = (x, z, radius) => {
       ctx.beginPath();
       ctx.arc(...toMap(x, z), radius, 0, Math.PI * 2);
@@ -931,27 +974,35 @@ class MinimapManager {
     const area = (x, z, radius, hex, alpha) => {
       const [mapX, mapY] = toMap(x, z);
       const r = radius * scale;
-      if (mapX + r < 0 || mapY + r < 0 || mapX - r > size || mapY - r > size) return;
-      const gradient = ctx.createRadialGradient(mapX, mapY, 0, mapX, mapY, r);
+      if (mapX + r < 0 || mapY + r < 0 || mapX - r > width || mapY - r > height) return;
+      const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       gradient.addColorStop(0, rgba(hex, alpha));
       gradient.addColorStop(0.55, rgba(hex, alpha * 0.55));
       gradient.addColorStop(1, rgba(hex, 0));
+      ctx.save();
+      ctx.translate(mapX, mapY);
+      ctx.scale(1, MAP_TILT);
       ctx.fillStyle = gradient;
-      ctx.fillRect(mapX - r, mapY - r, r * 2, r * 2);
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
     };
 
-    ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = 'rgba(4, 8, 24, 0.92)';
-    ctx.fillRect(0, 0, size, size);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = expanded ? 'rgba(4, 8, 24, 0.6)' : 'rgba(4, 8, 24, 0.7)'; // deja ver el espacio detrás
+    ctx.fillRect(0, 0, width, height);
 
     // Fuera del sistema: rojo que crece hacia afuera
     const [sunX, sunY] = toMap(0, 0);
     const edge = game.world.mapRadius * scale;
-    const rim = ctx.createRadialGradient(sunX, sunY, edge * 0.86, sunX, sunY, edge * 1.08);
+    const rim = ctx.createRadialGradient(0, 0, edge * 0.86, 0, 0, edge * 1.08);
     rim.addColorStop(0, rgba(game.look.threat, 0));
     rim.addColorStop(1, rgba(game.look.threat, 0.22));
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.scale(1, MAP_TILT);
     ctx.fillStyle = rim;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(-sunX, -sunY / MAP_TILT, width, height / MAP_TILT);
+    ctx.restore();
 
     area(0, 0, QFWorld.SAFE_RADIUS * 1.15, game.look.safe, 0.75);
     game.threatAreas.forEach(({ planet, radius, hostile }) => {
@@ -967,10 +1018,12 @@ class MinimapManager {
       if (expanded && body) {
         ctx.lineWidth = 1;
         ctx.strokeStyle = 'rgba(150, 170, 200, 0.18)';
-        circle(0, 0, body.config.distance * scale);
+        const orbit = body.config.distance * scale;
+        ctx.beginPath();
+        ctx.ellipse(sunX, sunY, orbit, orbit * MAP_TILT, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      const radius = Math.max(3.5, config.radius * scale * (expanded ? 1 : 0.4));
+      const radius = Math.max(expanded ? 3 : 2.5, config.radius * scale * (expanded ? 0.9 : 0.4));
       ctx.fillStyle = cssColor(config.color);
       circle(center.x, center.z, radius);
       ctx.fill();
@@ -978,12 +1031,12 @@ class MinimapManager {
         const [x, y] = toMap(center.x, center.z);
         const free = conquered.includes(body.config.name);
         ctx.fillStyle = free ? '#7dffc0' : '#ffffff';
-        ctx.font = '600 12px system-ui, sans-serif';
+        ctx.font = '600 11px Oxanium, system-ui, sans-serif';
         ctx.textAlign = 'center';
         const label = `${free ? '✓ ' : ''}${body.config.name} · ${body.level}`;
         // Arriba del planeta, o abajo si pisaría otro nombre
         const half = ctx.measureText(label).width / 2 + 3;
-        const labelX = Math.max(half, Math.min(size - half, x));
+        const labelX = Math.max(half, Math.min(width - half, x));
         const overlaps = (labelY) =>
           labels.some((other) => Math.abs(other.y - labelY) < 13 && Math.abs(other.x - labelX) < other.half + half);
         const labelY = overlaps(y - radius - 5) ? y + radius + 14 : y - radius - 5;
@@ -1002,7 +1055,8 @@ class MinimapManager {
     ctx.lineTo(stationX - 5, stationY);
     ctx.fill();
     if (expanded) {
-      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 11px Oxanium, system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText('Estación', stationX + 9, stationY - 4);
     }
@@ -1017,9 +1071,9 @@ class MinimapManager {
 
     ctx.lineWidth = 1;
     otherPlayers.forEach((player) => {
-      ctx.fillStyle = `hsl(${hashStringToHue(player.id) * 360}, 70%, 60%)`;
+      ctx.fillStyle = player.isGroup ? '#4dffa6' : `hsl(${hashStringToHue(player.id) * 360}, 70%, 60%)`;
       ctx.strokeStyle = '#ffffff';
-      circle(player.position.x, player.position.z, 3);
+      circle(player.position.x, player.position.z, player.isGroup ? 4 : 3);
       ctx.fill();
       ctx.stroke();
     });
@@ -1031,13 +1085,13 @@ class MinimapManager {
       circle(this.waypoint.x, this.waypoint.z, 3);
       ctx.fill();
       ctx.stroke();
-      const dx = this.waypoint.x - playerPos.x;
-      const dz = this.waypoint.z - playerPos.z;
-      if (!expanded && Math.hypot(dx, dz) * scale > size * 0.45) {
+      const dx = (this.waypoint.x - playerPos.x) * scale;
+      const dy = (this.waypoint.z - playerPos.z) * scale * MAP_TILT;
+      if (!expanded && Math.hypot(dx, dy) > width * 0.42) {
         // Flecha en el borde, apuntando al destino
-        const angle = Math.atan2(dx, dz);
-        const x = playerX + Math.sin(angle) * size * 0.43;
-        const y = playerY + Math.cos(angle) * size * 0.43;
+        const angle = Math.atan2(dx, dy);
+        const x = playerX + Math.sin(angle) * width * 0.44;
+        const y = playerY + Math.cos(angle) * width * 0.44;
         ctx.fillStyle = '#ffd35c';
         ctx.beginPath();
         ctx.moveTo(x, y);
@@ -1048,9 +1102,10 @@ class MinimapManager {
     }
 
     // La nave: triángulo que apunta hacia donde mira
+    const heading = Math.atan2(Math.sin(playerAngle), Math.cos(playerAngle) * MAP_TILT);
     const tip = (turn, length) => [
-      playerX + Math.sin(playerAngle + turn) * length,
-      playerY + Math.cos(playerAngle + turn) * length
+      playerX + Math.sin(heading + turn) * length,
+      playerY + Math.cos(heading + turn) * length
     ];
     ctx.fillStyle = '#5ff2ff';
     ctx.beginPath();
@@ -1064,11 +1119,13 @@ class MinimapManager {
   }
 
   getView(playerPos) {
+    if (!this.width) this.measure();
+    const { width, height } = this;
     if (this.expanded) {
-      const size = this.expandedSize;
-      return { size, scale: (size * 0.47) / game.world.mapRadius, x: 0, z: 0 };
+      const fit = Math.min(width, height / MAP_TILT);
+      return { width, height, scale: (fit * 0.47) / game.world.mapRadius, x: 0, z: 0 };
     }
-    return { size: 150, scale: 0.42, x: playerPos.x, z: playerPos.z };
+    return { width, height, scale: width / 360, x: playerPos.x, z: playerPos.z };
   }
 }
 class AudioManager {
@@ -1484,8 +1541,9 @@ class EventLogger {
     `;
     const openBtn = document.createElement('button');
     openBtn.id = 'eventsOpenBtn';
-    openBtn.className = 'panel';
-    openBtn.textContent = 'Eventos';
+    openBtn.textContent = '☰';
+    openBtn.title = 'Eventos';
+    openBtn.setAttribute('aria-label', 'Eventos');
     document.getElementById('mapPanel').append(openBtn);
     document.getElementById('gameContainer').append(panel);
     this.setupEventListeners();
@@ -2277,6 +2335,8 @@ class SpaceShooter {
     this.playerVelocity = new THREE.Vector3();
     this.selectedShipType = 'player';
     this.keys = {};
+    this.shownAttack = null;
+    this.attacksSeen = {};
     this.touchControls = { moveX: 0, moveY: 0, firing: false };
     this.fireQueued = false;
     this.nextShot = {};
@@ -2327,6 +2387,7 @@ class SpaceShooter {
     this.eventLogger = new EventLogger();
     this.planetMenu = new PlanetMenu(this);
     this.net = new NetClient(this);
+    this.chat = new GameChat(this);
   }
   initializeScene() {
     addShipLights(this.scene);
@@ -2359,21 +2420,38 @@ class SpaceShooter {
   switchWeapon(id) {
     if (!this.progress.loadout.includes(id)) return;
     this.player.currentWeapon = id;
-    const slot = this.progress.loadout.indexOf(id) + 1;
-    document.getElementById('weaponBtn').innerHTML = `ARMA<br>${slot}`;
     this.stopBeams();
     this.audioManager.playWeaponSwitch();
     this.renderWeaponBar();
-  }
-  cycleWeapon() {
-    const { loadout } = this.progress;
-    this.switchWeapon(loadout[(loadout.indexOf(this.player.currentWeapon) + 1) % loadout.length]);
   }
   isPlanetLandable({ body, isStation }) {
     if (isStation) return true;
     if (!body) return false;
     if (this.progress.conquered.includes(body.config.name)) return true;
     return this.world.enemies.every((enemy) => enemy.planet !== body || enemy.hp <= 0);
+  }
+  // Nombre sobre las naves de otros jugadores, en verde los del grupo
+  renderNameTags() {
+    const layer = document.getElementById('nameTags');
+    const players = this.net.getPlayerPositions().filter(({ name }) => name);
+    while (layer.childElementCount < players.length) layer.append(document.createElement('span'));
+    [...layer.children].forEach((tag, index) => {
+      const player = players[index];
+      const point = player?.position.clone().project(this.camera);
+      const isVisible = point && Math.abs(point.x) < 1 && Math.abs(point.y) < 1;
+      tag.hidden = !isVisible;
+      if (!isVisible) return;
+      if (tag.textContent !== player.name) tag.textContent = player.name;
+      tag.classList.toggle('group', player.isGroup);
+      const x = (point.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (point.y * -0.5 + 0.5) * window.innerHeight;
+      tag.style.transform = `translate(${x.toFixed(1)}px, ${(y + 26).toFixed(1)}px) translateX(-50%)`;
+    });
+    if (this.tick % 15) return;
+    document.querySelectorAll('#groupHud i').forEach((life) => {
+      const player = players.find(({ user }) => user === life.dataset.user);
+      life.style.setProperty('--life', player ? Math.max(0, player.health / 1000) : 1);
+    });
   }
   renderLandingPrompts() {
     [...this.planets, this.station].forEach((planet) => {
@@ -2714,6 +2792,7 @@ class SpaceShooter {
     this.updateWaypointIndicator();
     if (this.waypointReachedCooldown > 0) this.waypointReachedCooldown--;
     if (this.tick % 2 === 0) this.updateMinimap();
+    this.renderNameTags();
     this.updateHUD();
     if (this.tick % 600 === 0) this.progress.save();
   }
@@ -3176,10 +3255,9 @@ class SpaceShooter {
       document.getElementById(`${key}Bar`).style.transform = `scaleX(${Math.max(0, player[key] / stats[key])})`;
       this.setText(`${key}Value`, Math.floor(player[key]));
     });
-    this.setText('shipName', SHIPS[progress.ship].name);
     this.setText('score', progress.score);
     this.setText('scrap', progress.scrap);
-    this.setText('playerCount', this.net.statusText);
+    this.setText('playerCount', this.net.url ? this.net.statusText : '');
     document.getElementById('lowHealth').classList.toggle('hidden', player.health > stats.health * 0.25);
 
     this.weaponSlots.forEach(({ id, slot, cooldown }) => {
@@ -3250,9 +3328,16 @@ class SpaceShooter {
       document.getElementById('gameOver').classList.add('hidden');
       document.getElementById('intro').classList.remove('hidden');
       this.net.disconnect();
+      this.chat.stop();
       this.updateMenu();
     });
     document.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return; // escribiendo en el chat
+      if (e.code === 'Enter' && this.chat.running && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        this.chat.panel.toggle(true, true);
+        return;
+      }
       if (!this.gameStarted || this.landingState === 'landed') return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys[e.code] = true;
@@ -3312,10 +3397,6 @@ class SpaceShooter {
     ['touchend', 'touchcancel'].forEach((type) => {
       dpad.addEventListener(type, () => setDpad(0, 0));
       fireBtn.addEventListener(type, setFiring(false));
-    });
-    document.getElementById('weaponBtn').addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (this.gameStarted) this.cycleWeapon();
     });
   }
   startGame() {
@@ -3404,7 +3485,8 @@ class SpaceShooter {
 
   resize() {
     const aspectRatio = window.innerWidth / window.innerHeight;
-    const distance = 44;
+    // En pantallas angostas se aleja, para que entren la nave y un jefe a la vez
+    const distance = Math.max(44, 32 / aspectRatio);
     this.camera.left = -distance * aspectRatio;
     this.camera.right = distance * aspectRatio;
     this.camera.top = distance;
@@ -3597,10 +3679,17 @@ class SpaceShooter {
       const position = new THREE.Vector3(event.x, 5, event.z);
       this.createExplosion(position, enemy.data.boss ? 14 : 5);
       this.audioManager.playExplosion(1, position, this.playerShip.position);
-      if (event.who.includes(this.net.connected ? this.net.id : 'me')) this.rewardKill(enemy, position);
+      if (this.isOurKill(event.who, position)) this.rewardKill(enemy, position);
     }
   }
 
+  // Cuenta lo propio, y lo del grupo si uno está cerca
+  isOurKill(who, position) {
+    if (!this.net.connected) return who.includes('me');
+    if (who.includes(this.net.id)) return true;
+    if (this.landingState !== 'none' || position.distanceTo(this.playerShip.position) > 120) return false;
+    return who.some((id) => this.chat.isInGroup(this.net.players.get(id)?.user));
+  }
   rewardKill(enemy, position) {
     const { boss, score, scrap, planet } = enemy.data;
     this.progress.score += score;
@@ -3835,10 +3924,11 @@ class SpaceShooter {
     this.gameStarted = true;
     this.setInitialWaypoint();
     this.net.connect();
+    this.chat.start();
     // La ayuda de teclas se muestra al empezar y después se pliega sola
     this.toggleControls(true);
     clearTimeout(this.controlsTimer);
-    this.controlsTimer = setTimeout(() => this.toggleControls(false), 14000);
+    this.controlsTimer = setTimeout(() => this.toggleControls(false), 9000);
   }
 
   resetPlayer() {
@@ -4019,7 +4109,11 @@ class SpaceShooter {
       return { id, slot, cooldown };
     });
     document.getElementById('weaponSlots').replaceChildren(...this.weaponSlots.map(({ slot }) => slot));
+    // El nombre se muestra un momento al cambiar de arma
     this.setText('weaponName', WEAPONS[this.player.currentWeapon].name);
+    const label = document.getElementById('weaponName');
+    label.getAnimations().forEach((animation) => animation.cancel());
+    label.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
   }
 
   spawnShots(weapon, position, angle, visualOnly = false) {
@@ -4332,6 +4426,7 @@ class SpaceShooter {
   updateBossHUD(x, z) {
     const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 120);
     document.getElementById('bossHud').classList.toggle('hidden', !boss);
+    document.getElementById('gameContainer').classList.toggle('in-boss', Boolean(boss));
     if (!boss) return;
     const { CLASSES, DAMAGE_TYPES, ATTACKS } = QFWorld;
     const weak = DAMAGE_TYPES[CLASSES[boss.data.cls].weak];
@@ -4343,8 +4438,13 @@ class SpaceShooter {
     const attack = boss.attack && this.tick < boss.attack.until ? ATTACKS[boss.attack.kind] : null;
     document.getElementById('bossAttack').classList.toggle('hidden', !attack);
     if (!attack) return;
+    if (boss.attack !== this.shownAttack) {
+      this.shownAttack = boss.attack;
+      this.attacksSeen[attack.name] = (this.attacksSeen[attack.name] || 0) + 1;
+    }
     this.setText('attackName', attack.name);
-    this.setText('attackTip', attack.tip);
+    // El consejo aparece las primeras veces; después alcanza con el nombre
+    this.setText('attackTip', this.attacksSeen[attack.name] <= 3 ? attack.tip : '');
   }
 
   toggleControls(open) {
@@ -4378,7 +4478,7 @@ class SpaceShooter {
   setZoom(zoom) {
     this.camera.zoom = zoom;
     this.camera.updateProjectionMatrix();
-    this.fx.scale.value = (this.renderer.domElement.height / 88) * zoom;
+    this.fx.scale.value = (this.renderer.domElement.height / (this.camera.top * 2)) * zoom;
   }
 
   driftCamera() {

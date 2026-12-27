@@ -1,48 +1,918 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="es">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Quantum Frontier</title>
-    <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background: #000;
+        font-family: "Courier New", monospace;
+        overflow: hidden;
+      }
+      #gameContainer {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+      }
+      canvas {
+        display: block;
+      }
+      .screen {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #0a0a2e, #16213e, #0f3460);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        color: #fff;
+        z-index: 1000;
+        transition:
+          opacity 0.5s,
+          visibility 0.5s;
+      }
+      .screen h1 {
+        font-size: 4rem;
+        margin: 0;
+        text-shadow: 0 0 20px #4facfe;
+        background: linear-gradient(45deg, #4facfe, #00f2fe);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: #fff0;
+        animation: glow 2s infinite alternate;
+      }
+      .screen p {
+        font-size: 1.2rem;
+        margin: 20px 0;
+        text-align: center;
+        max-width: 600px;
+        line-height: 1.6;
+      }
+      #startBtn {
+        padding: 15px 30px;
+        font-size: 1.5rem;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        border: none;
+        color: #fff;
+        cursor: pointer;
+        border-radius: 50px;
+        transition: all 0.3s;
+        box-shadow: 0 4px 15px rgb(0 0 0 / 0.3);
+      }
+      #startBtn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+      }
+      #playAgainBtn,
+      #backToMenuBtn {
+        padding: 12px 25px;
+        font-size: 1.2rem;
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        border: none;
+        color: #fff;
+        cursor: pointer;
+        border-radius: 40px;
+        transition: all 0.3s;
+        box-shadow: 0 4px 15px rgb(0 0 0 / 0.3);
+        margin: 10px;
+      }
+      #playAgainBtn:hover,
+      #backToMenuBtn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+      }
+      #playAgainBtn {
+        background: linear-gradient(45deg, #00ff88, #00d4aa);
+      }
+      #backToMenuBtn {
+        background: linear-gradient(45deg, #ff6b6b, #ff5252);
+      }
+      @keyframes glow {
+        0% {
+          text-shadow: 0 0 20px #4facfe;
+        }
+        100% {
+          text-shadow:
+            0 0 30px #4facfe,
+            0 0 40px #00f2fe;
+        }
+      }
+      #hud {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        color: #4facfe;
+        font-size: 1rem;
+        z-index: 100;
+        text-shadow: 0 0 10px rgb(79 172 254 / 0.8);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      #healthHud {
+        color: #0f8;
+        font-weight: 700;
+      }
+      #scoreHud {
+        color: #feca57;
+        font-weight: 700;
+      }
+      #weaponHud {
+        color: #ff6b6b;
+        font-weight: 700;
+      }
+      #coordinates {
+        color: rgb(79 172 254 / 0.7);
+        font-size: 0.9rem;
+      }
+      #minimap {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 120px;
+        height: 120px;
+        border: 2px solid rgb(79 172 254 / 0.4);
+        border-radius: 8px;
+        background: rgb(0 0 0 / 0.8);
+        backdrop-filter: blur(5px);
+        z-index: 100;
+        transition: all 0.3s ease;
+        cursor: pointer;
+      }
+      #minimap.expanded {
+        width: 300px;
+        height: 300px;
+        right: 50%;
+        top: 50%;
+        transform: translate(50%, -50%);
+        z-index: 1001;
+      }
+      #minimapCanvas {
+        width: 100%;
+        height: 100%;
+        border-radius: 6px;
+      }
+      #minimapToggle {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        width: 20px;
+        height: 20px;
+        background: rgb(79 172 254 / 0.8);
+        color: #fff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        cursor: pointer;
+        border: 1px solid rgb(79 172 254 / 0.6);
+      }
+      #minimapToggle:hover {
+        background: rgb(79 172 254);
+      }
+      .hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #controls {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        color: rgb(255 255 255 / 0.7);
+        font-size: 0.9rem;
+        text-align: right;
+        z-index: 100;
+      }
+      #effects {
+        position: relative;
+        top: 0px;
+        left: 0px;
+        color: #feca57;
+        font-size: 0.8rem;
+        z-index: 100;
+        text-shadow: 0 0 10px rgb(254 202 87 / 0.8);
+      }
+      #mobileControls {
+        position: absolute;
+        bottom: 20px;
+        left: 0px;
+        right: 20px;
+        display: none;
+        z-index: 200;
+      }
+      #dpad {
+        position: absolute;
+        bottom: 0px;
+        left: 20px;
+        width: 120px;
+        height: 120px;
+      }
+      #dpadOuter {
+        width: 120px;
+        height: 120px;
+        border: 3px solid rgb(79 172 254 / 0.6);
+        border-radius: 50%;
+        position: absolute;
+        background: rgb(0 0 0 / 0.3);
+        backdrop-filter: blur(5px);
+      }
+      #dpadInner {
+        width: 40px;
+        height: 40px;
+        background: rgb(79 172 254 / 0.8);
+        border-radius: 50%;
+        position: absolute;
+        top: 40px;
+        left: 40px;
+        transition: all 0.1s ease;
+        box-shadow: 0 0 15px rgb(79 172 254 / 0.6);
+      }
+      #fireBtn {
+        position: absolute;
+        bottom: 0px;
+        right: 0px;
+        width: 80px;
+        height: 80px;
+        border: 3px solid rgb(255 75 87 / 0.6);
+        border-radius: 50%;
+        background: rgb(255 75 87 / 0.3);
+        color: #fff;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        backdrop-filter: blur(5px);
+        box-shadow: 0 0 20px rgb(255 75 87 / 0.4);
+        font-weight: 700;
+      }
+      #weaponBtn {
+        position: absolute;
+        bottom: 90px;
+        right: 0px;
+        width: 60px;
+        height: 60px;
+        border: 3px solid rgb(254 202 87 / 0.6);
+        border-radius: 50%;
+        background: rgb(254 202 87 / 0.3);
+        color: #fff;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        backdrop-filter: blur(5px);
+        box-shadow: 0 0 20px rgb(254 202 87 / 0.4);
+        font-weight: 700;
+      }
+      #fireBtn:active,
+      #weaponBtn:active {
+        transform: scale(0.95);
+      }
+      @media (max-width: 768px), (pointer: coarse) {
+        #mobileControls {
+          display: block;
+          bottom: 90px;
+        }
+        #controls {
+          display: none;
+        }
+      }
+      @media (max-width: 768px) {
+        .screen h1 {
+          font-size: 2.5rem;
+        }
+        .screen p {
+          font-size: 1rem;
+          padding: 0 20px;
+        }
+        #hud {
+          font-size: 0.9rem;
+        }
+        #minimap {
+          width: 100px;
+          height: 100px;
+        }
+        #minimap.expanded {
+          width: 250px;
+          height: 250px;
+        }
+      }
+      #hud div {
+        margin: 2px 0;
+        padding: 2px 0;
+      }
+      #effects div {
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.7;
+        }
+      }
+      #dpadOuter:active {
+        background: rgb(79 172 254 / 0.2);
+      }
+      #fireBtn:active {
+        background: rgb(255 75 87 / 0.5);
+        box-shadow: 0 0 30px rgb(255 75 87 / 0.6);
+      }
+      #weaponBtn:active {
+        background: rgb(254 202 87 / 0.5);
+        box-shadow: 0 0 30px rgb(254 202 87 / 0.6);
+      }
+      .fade-in {
+        animation: fadeIn 1s ease-in;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (max-width: 480px) {
+        .screen h1 {
+          font-size: 2rem;
+        }
+        #dpad {
+          width: 100px;
+          height: 100px;
+        }
+        #dpadOuter {
+          width: 100px;
+          height: 100px;
+        }
+        #dpadInner {
+          width: 35px;
+          height: 35px;
+          top: 32.5px;
+          left: 32.5px;
+        }
+        #fireBtn {
+          width: 90px;
+          height: 90px;
+          font-size: 12px;
+        }
+        #weaponBtn {
+          width: 50px;
+          height: 50px;
+          font-size: 10px;
+        }
+        #minimap {
+          width: 80px;
+          height: 80px;
+        }
+        #minimap.expanded {
+          width: 200px;
+          height: 200px;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      canvas {
+        image-rendering: optimizeSpeed;
+        image-rendering: -moz-crisp-edges;
+        image-rendering: -webkit-optimize-contrast;
+        image-rendering: optimize-contrast;
+      }
+      #landingPrompts {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 150;
+      }
+      #dialogueSystem {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgb(0 0 0 / 0.8);
+        display: flex;
+        padding-top: 3em;
+        vertical-align: top;
+        justify-content: center;
+        align-items: flex-start;
+        z-index: 1000;
+        backdrop-filter: blur(5px);
+      }
+      #dialogueBox {
+        background: linear-gradient(135deg, #0a0a2e, #16213e);
+        border: 0 solid #104840;
+        border-radius: 15px;
+        padding: 0;
+        max-width: 90vw;
+        width: 500px;
+        text-align: center;
+        box-shadow: 0 0 30px #003c71;
+      }
+      #planetImage {
+        font-size: 4rem;
+        margin-bottom: 15px;
+        border-radius: 14px 14px 0 0;
+        overflow: hidden;
+        text-shadow: 0 0 20px rgb(79 172 254 / 0.6);
+      }
+      #planetImage img {
+        width: 100%;
+        height: auto;
+        display: block;
+        animation: planetZoom 18s ease-in-out infinite;
+      }
+      @keyframes planetZoom {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.07);
+        }
+      }
+      #dialogueContent h3 {
+        color: #4facfe;
+        margin-top: 0;
+        font-size: 1.5rem;
+        text-shadow: 0 0 10px rgb(79 172 254 / 0.8);
+      }
+      #dialogueOptions {
+        margin-bottom: 1em;
+      }
+      #dialogueContent p {
+        color: #fff;
+        margin: 20px 0;
+        padding: 0 30px;
+        line-height: 1.6em;
+        min-height: 60px;
+        max-height: 12em;
+        text-align: left;
+        overflow-y: scroll;
+      }
+      @media (max-width: 768px) {
+        #dialogueBox {
+          padding: 0;
+          width: 95vw;
+          max-width: none;
+        }
+        #dialogueSystem {
+          padding-top: 1em;
+        }
+        #planetImage {
+          font-size: 3rem;
+        }
+        #dialogueContent h3 {
+          font-size: 1.2rem;
+        }
+        #dialogueContent p {
+          font-size: 0.9rem;
+          min-height: 50px;
+        }
+      }
+      .dialogue-btn {
+        background: linear-gradient(45deg, #1e32e9, #2196f3);
+        border: none;
+        color: #fff;
+        padding: 12px 24px;
+        font-size: 1rem;
+        border-radius: 25px;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin: 10px;
+      }
+      .dialogue-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgb(0 0 0 / 0.3);
+      }
+      #gameContainer canvas,
+      #mobileControls {
+        touch-action: none;
+      }
+      #gameContainer {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #effects {
+        white-space: pre-line;
+      }
+      #dialogueBox {
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+      @media (max-height: 500px) {
+        #mobileControls {
+          bottom: 20px;
+        }
+        #hud {
+          font-size: 0.8rem;
+          gap: 2px;
+          top: 10px;
+        }
+        #eventsOpenBtn {
+          top: 20px !important;
+          right: 155px !important;
+        }
+        #dialogueSystem {
+          padding-top: 0.5em;
+        }
+        #dialogueContent h3 {
+          margin: 0;
+        }
+        #dialogueContent p {
+          max-height: 6em;
+          margin: 8px 0;
+        }
+        #planetImage img {
+          max-height: 22vh;
+          object-fit: cover;
+        }
+      }
+      #hud #multiplayerStatus {
+        align-self: flex-start;
+        color: #00f2fe;
+        font-size: 12px;
+        background: rgb(0 0 0 / 0.7);
+        padding: 5px 10px;
+        border-radius: 5px;
+      }
+      #finalScore {
+        font-size: 2rem;
+        color: #feca57;
+        margin: 20px 0;
+        text-shadow: 0 0 15px rgb(254 202 87 / 0.8);
+      }
+      .landing-prompt {
+        position: absolute;
+        transform: translateX(-50%);
+        text-align: center;
+        white-space: nowrap;
+      }
+      .landing-name {
+        color: #4facfe;
+        font-size: 18px;
+        font-weight: 700;
+        text-shadow: 0 0 15px rgb(79 172 254 / 0.9);
+        margin-bottom: 6px;
+      }
+      .landing-button {
+        pointer-events: auto;
+        cursor: pointer;
+        color: #0f8;
+        font:
+          700 14px "Courier New",
+          monospace;
+        background: rgb(0 0 0 / 0.8);
+        padding: 8px 14px;
+        border-radius: 15px;
+        border: 2px solid rgb(0 255 136 / 0.6);
+        animation: pulse 2s infinite;
+      }
+      #notifications {
+        position: absolute;
+        top: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 900;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+        text-align: center;
+        pointer-events: none;
+      }
+      .notification {
+        padding: 15px 25px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f8;
+        background: rgb(0 0 0 / 0.8);
+        border: 2px solid rgb(0 255 136 / 0.6);
+        text-shadow: 0 0 15px rgb(0 255 136 / 0.9);
+        animation: notice 3s ease-out forwards;
+      }
+      .notification.goal {
+        color: #feca57;
+        border-color: rgb(254 202 87 / 0.6);
+        text-shadow: 0 0 15px rgb(254 202 87 / 0.9);
+      }
+      @keyframes notice {
+        0% {
+          opacity: 0;
+          transform: translateY(-20px);
+        }
+        15%,
+        80% {
+          opacity: 1;
+          transform: none;
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+      }
+      #planetImage img {
+        max-height: 26vh;
+        object-fit: cover;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #intro {
+        gap: 12px;
+      }
+      #continueBtn {
+        padding: 15px 30px;
+        font-size: 1.5rem;
+        background: linear-gradient(45deg, #00ff88, #00d4aa);
+        border: none;
+        color: #06281c;
+        cursor: pointer;
+        border-radius: 50px;
+      }
+      #scrapHud {
+        color: #ffb142;
+        font-weight: 700;
+        margin-left: 10px;
+      }
+      #zoneHud {
+        color: #ff9f7a;
+        font-size: 0.85rem;
+      }
+      #missionHud {
+        color: #fff;
+        font-size: 0.8rem;
+        max-width: 260px;
+      }
+      #hud .bar-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        margin: 0;
+        padding: 0;
+      }
+      .bar-row span:first-child {
+        width: 56px;
+      }
+      .bar {
+        width: 120px;
+        height: 8px;
+        overflow: hidden;
+        border-radius: 4px;
+        background: rgb(255 255 255 / 0.15);
+      }
+      #hud .bar div,
+      .bar div {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        transform-origin: left;
+      }
+      #shieldBar {
+        background: #4facfe;
+      }
+      #healthBar {
+        background: #00ff88;
+      }
+      #energyBar {
+        background: #feca57;
+      }
+      #energyHud.empty {
+        color: #ff4757;
+      }
+      #bossHud {
+        position: absolute;
+        top: 90px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 90;
+        text-align: center;
+        color: #ff8fe8;
+        font-weight: 700;
+        pointer-events: none;
+      }
+      #bossHud .bar {
+        width: min(320px, 50vw);
+        height: 10px;
+        margin-top: 6px;
+      }
+      #bossBar {
+        background: #ff3fd0;
+      }
+      #planetTabs {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 16px;
+      }
+      #planetTabs button,
+      .planet-row button {
+        font:
+          700 13px "Courier New",
+          monospace;
+        color: #fff;
+        background: rgb(79 172 254 / 0.2);
+        border: 1px solid rgb(79 172 254 / 0.6);
+        border-radius: 8px;
+        padding: 9px 12px;
+        cursor: pointer;
+      }
+      #planetTabs button.active {
+        background: #1e6fd9;
+      }
+      .planet-row button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #planetPanel {
+        margin: 14px 20px;
+        max-height: 14em;
+        overflow-y: auto;
+      }
+      .planet-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 4px;
+        text-align: left;
+        color: #fff;
+        border-bottom: 1px solid rgb(255 255 255 / 0.12);
+      }
+      .planet-row span {
+        display: block;
+        font-size: 0.8rem;
+        opacity: 0.8;
+        margin-top: 3px;
+      }
+      #planetScrap {
+        color: #ffb142;
+        font-weight: 700;
+        margin: 8px 0;
+      }
+      #shipSelector {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        overflow-y: auto;
+        padding: 24px 12px;
+        text-align: center;
+        background: linear-gradient(45deg, #0a0a0a, #1a1a2e);
+      }
+      #shipSelector h2 {
+        color: #00f2fe;
+        font-size: clamp(22px, 4vw, 40px);
+        margin: 0 0 20px;
+        text-shadow: 0 0 20px rgb(0 242 254 / 0.8);
+      }
+      .ship-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+        gap: 12px;
+        max-width: 1160px;
+        margin: 0 auto;
+      }
+      .ship-card {
+        font-family: inherit;
+        color: #fff;
+        cursor: pointer;
+        padding: 10px;
+        border-radius: 15px;
+        background: rgb(0 242 254 / 0.1);
+        border: 2px solid rgb(0 242 254 / 0.3);
+      }
+      .ship-card:hover,
+      .ship-card:focus-visible {
+        border-color: #00f2fe;
+        box-shadow: 0 0 30px rgb(0 242 254 / 0.5);
+      }
+      .ship-card canvas {
+        width: 100%;
+        max-width: 120px;
+        margin: 0 auto;
+      }
+      .ship-stat {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 11px;
+        margin: 3px 0;
+      }
+      .ship-stat meter {
+        width: 60%;
+        height: 10px;
+      }
+      .ship-card small {
+        display: block;
+        margin-top: 6px;
+        color: #feca57;
+      }
+      @media (max-width: 600px) {
+        .notification {
+          padding: 8px 14px;
+          font-size: 12px;
+        }
+        #notifications {
+          top: 36%;
+          width: 80vw;
+        }
+        #bossHud {
+          top: auto;
+          bottom: 235px;
+        }
+      }
+      @media (max-height: 500px) {
+        #bossHud {
+          top: 90px;
+        }
+        #planetImage {
+          display: none;
+        }
+        #planetPanel {
+          max-height: 8em;
+          margin: 6px 16px;
+        }
+        #missionHud {
+          display: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="gameContainer">
-      <div id="intro">
+      <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
-        <p>Navega a través de espacios peligrosos. Decide a quién ayudar en tu camino. Enfrenta naves enemigas que ocupan mundos lejanos. Mantente alerta: te atacarán si te acercas demasiado.</p>
+        <p>
+          Navega a través de espacios peligrosos. Decide a quién ayudar en tu camino. Enfrenta naves enemigas que ocupan
+          mundos lejanos. Mantente alerta: te atacarán si te acercas demasiado.
+        </p>
+        <button id="continueBtn" hidden>CONTINUAR</button>
         <button id="startBtn">PLAY</button>
       </div>
       <div id="hud">
-        <div id="healthHud">✚ <span id="health">1000</span>
+        <div id="shieldHud" class="bar-row">
+          <span>Escudo</span>
+          <div class="bar"><div id="shieldBar"></div></div>
+          <span id="shieldValue"></span>
         </div>
-        <div id="scoreHud">★ <span id="score">0</span>
+        <div id="healthHud" class="bar-row">
+          <span>Casco</span>
+          <div class="bar"><div id="healthBar"></div></div>
+          <span id="healthValue"></span>
+        </div>
+        <div id="energyHud" class="bar-row">
+          <span>Energía</span>
+          <div class="bar"><div id="energyBar"></div></div>
+          <span id="energyValue"></span>
+        </div>
+        <div>
+          <span id="scoreHud">★ <span id="score">0</span></span> <span id="scrapHud">◆ <span id="scrap">0</span></span>
         </div>
         <div id="weaponHud">
           <span id="currentWeapon">1-Blaster</span>
         </div>
-        <div id="coordinates">
-          <span id="posX">0</span>, <span id="posZ">0</span>
-        </div>
+        <div id="coordinates"><span id="posX">0</span>, <span id="posZ">0</span></div>
+        <div id="zoneHud"></div>
+        <div id="missionHud"></div>
         <div id="effects"></div>
-        <div id="multiplayerStatus" style="
-    top: 10px; left: 10px; 
-    color: #00f2fe; font-family: 'Courier New', monospace; 
-    font-size: 12px; background: rgba(0,0,0,0.7); 
-    padding: 5px 10px; border-radius: 5px; z-index: 100;
-">
-    <span id="playerCount">Conectando...</span>
-</div>
+        <div id="multiplayerStatus"><span id="playerCount">Modo solo</span></div>
+      </div>
+      <div id="bossHud" class="hidden">
+        <span id="bossName"></span>
+        <div class="bar"><div id="bossBar"></div></div>
       </div>
       <div id="minimap">
         <canvas id="minimapCanvas" width="120" height="120"></canvas>
         <div id="minimapToggle">⊞</div>
       </div>
-      
+
       <div id="controls">
         <div>WASD/←↑→ | Mover</div>
-        <div>ESPACIO  | Disparar</div>
-        <div>1-8 Cambiar Carga</div>
+        <div>ESPACIO | Disparar</div>
+        <div>1-8 | Cambiar arma</div>
+        <div>E | Aterrizar</div>
+        <div>M | Mapa</div>
+        <div>F | Llamar aliado</div>
       </div>
       <div id="mobileControls">
         <div id="dpad">
@@ -50,35 +920,38 @@
           <div id="dpadInner"></div>
         </div>
         <div id="fireBtn">FIRE</div>
-        <div id="weaponBtn">W <br>1 </div>
+        <div id="weaponBtn">W <br />1</div>
+      </div>
+      <div id="notifications"></div>
+      <div id="landingPrompts"></div>
+      <div id="dialogueSystem" class="hidden">
+        <div id="dialogueBox">
+          <div id="dialogueContent">
+            <div id="planetImage"></div>
+            <h3 id="dialogueTitle"></h3>
+            <div id="planetTabs"></div>
+            <p id="dialogueText"></p>
+            <div id="planetPanel" hidden></div>
+            <div id="planetScrap"></div>
+            <div id="dialogueOptions">
+              <button id="takeOffBtn" class="dialogue-btn">Despegar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="gameOver" class="screen hidden">
+        <h1>Game Over</h1>
+        <div id="finalScore"></div>
+        <p id="lostScrap"></p>
+        <p>Tu misión terminó. La galaxia recuerda tu coraje.</p>
+        <div>
+          <button id="playAgainBtn">Reaparecer</button>
+          <button id="backToMenuBtn">Menú principal</button>
+        </div>
       </div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js"></script>
-  
-    <style>body{margin:0;padding:0;background:#000;font-family:'Courier New',monospace;overflow:hidden}#gameContainer{position:relative;width:100vw;height:100vh}canvas{display:block}#intro{position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#0a0a2e,#16213e,#0f3460);display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;z-index:1000;transition:opacity 0.5s}#intro h1{font-size:4rem;margin:0;text-shadow:0 0 20px #4facfe;background:linear-gradient(45deg,#4facfe,#00f2fe);-webkit-background-clip:text;-webkit-text-fill-color:#fff0;animation:glow 2s infinite alternate}#intro p{font-size:1.2rem;margin:20px 0;text-align:center;max-width:600px;line-height:1.6}#startBtn{padding:15px 30px;font-size:1.5rem;background:linear-gradient(45deg,#667eea,#764ba2);border:none;color:#fff;cursor:pointer;border-radius:50px;transition:all 0.3s;box-shadow:0 4px 15px rgb(0 0 0 / .3)}#startBtn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgb(0 0 0 / .4)}#playAgainBtn,#backToMenuBtn{padding:12px 25px;font-size:1.2rem;background:linear-gradient(45deg,#667eea,#764ba2);border:none;color:#fff;cursor:pointer;border-radius:40px;transition:all 0.3s;box-shadow:0 4px 15px rgb(0 0 0 / .3);margin:10px}#playAgainBtn:hover,#backToMenuBtn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgb(0 0 0 / .4)}#playAgainBtn{background:linear-gradient(45deg,#00ff88,#00d4aa)}#backToMenuBtn{background:linear-gradient(45deg,#ff6b6b,#ff5252)}@keyframes glow{0%{text-shadow:0 0 20px #4facfe}100%{text-shadow:0 0 30px #4facfe,0 0 40px #00f2fe}}#hud{position:absolute;top:20px;left:20px;color:#4facfe;font-size:1rem;z-index:100;text-shadow:0 0 10px rgb(79 172 254 / .8);display:flex;flex-direction:column;gap:8px}#healthHud{color:#0f8;font-weight:700}#scoreHud{color:#feca57;font-weight:700}#weaponHud{color:#ff6b6b;font-weight:700}#coordinates{color:rgb(79 172 254 / .7);font-size:.9rem}#minimap{position:absolute;top:20px;right:20px;width:120px;height:120px;border:2px solid rgb(79 172 254 / .4);border-radius:8px;background:rgb(0 0 0 / .8);backdrop-filter:blur(5px);z-index:100;transition:all 0.3s ease;cursor:pointer}#minimap.expanded{width:300px;height:300px;right:50%;top:50%;transform:translate(50%,-50%);z-index:1001}#minimapCanvas{width:100%;height:100%;border-radius:6px}#minimapToggle{position:absolute;top:-8px;right:-8px;width:20px;height:20px;background:rgb(79 172 254 / .8);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;border:1px solid rgb(79 172 254 / .6)}#minimapToggle:hover{background:rgb(79 172 254)}.hidden{opacity:0;pointer-events:none}#controls{position:absolute;bottom:20px;right:20px;color:rgb(255 255 255 / .7);font-size:.9rem;text-align:right;z-index:100}#effects{position:relative;top:0px;left:0px;color:#feca57;font-size:.8rem;z-index:100;text-shadow:0 0 10px rgb(254 202 87 / .8)}#mobileControls{position:absolute;bottom:20px;left:0px;right:20px;display:none;z-index:200}#dpad{position:absolute;bottom:0px;left:20px;width:120px;height:120px}#dpadOuter{width:120px;height:120px;border:3px solid rgb(79 172 254 / .6);border-radius:50%;position:absolute;background:rgb(0 0 0 / .3);backdrop-filter:blur(5px)}#dpadInner{width:40px;height:40px;background:rgb(79 172 254 / .8);border-radius:50%;position:absolute;top:40px;left:40px;transition:all 0.1s ease;box-shadow:0 0 15px rgb(79 172 254 / .6)}#fireBtn{position:absolute;bottom:0px;right:0px;width:80px;height:80px;border:3px solid rgb(255 75 87 / .6);border-radius:50%;background:rgb(255 75 87 / .3);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;user-select:none;backdrop-filter:blur(5px);box-shadow:0 0 20px rgb(255 75 87 / .4);font-weight:700}#weaponBtn{position:absolute;bottom:90px;right:0px;width:60px;height:60px;border:3px solid rgb(254 202 87 / .6);border-radius:50%;background:rgb(254 202 87 / .3);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;user-select:none;backdrop-filter:blur(5px);box-shadow:0 0 20px rgb(254 202 87 / .4);font-weight:700}#fireBtn:active,#weaponBtn:active{transform:scale(.95)}@media(max-width:768px){#mobileControls{display:block;bottom:90px;}#controls{display:none}#intro h1{font-size:2.5rem}#intro p{font-size:1rem;padding:0 20px}#hud{font-size:.9rem}#minimap{width:100px;height:100px}#minimap.expanded{width:250px;height:250px}}#hud div{margin:2px 0;padding:2px 0}#effects div{animation:pulse 2s infinite}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}#dpadOuter:active{background:rgb(79 172 254 / .2)}#fireBtn:active{background:rgb(255 75 87 / .5);box-shadow:0 0 30px rgb(255 75 87 / .6)}#weaponBtn:active{background:rgb(254 202 87 / .5);box-shadow:0 0 30px rgb(254 202 87 / .6)}.fade-in{animation:fadeIn 1s ease-in}@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@media(max-width:480px){#intro h1{font-size:2rem}#dpad{width:100px;height:100px}#dpadOuter{width:100px;height:100px}#dpadInner{width:35px;height:35px;top:32.5px;left:32.5px}#fireBtn{width:90px;height:90px;font-size:12px}#weaponBtn{width:50px;height:50px;font-size:10px}#minimap{width:80px;height:80px}#minimap.expanded{width:200px;height:200px}}*{box-sizing:border-box}canvas{image-rendering:optimizeSpeed;image-rendering:-moz-crisp-edges;image-rendering:-webkit-optimize-contrast;image-rendering:optimize-contrast}#landingPrompts{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:150}@keyframes landingPulse{0%,100%{opacity:1;transform:translateX(-50%)scale(1);box-shadow:0 0 10px rgb(0 255 136 / .6)}50%{opacity:.8;transform:translateX(-50%)scale(1.05);box-shadow:0 0 20px rgb(0 255 136 / .8)}}#dialogueSystem{position:absolute;top:0;left:0;width:100%;height:100%;background:rgb(0 0 0 / .8);display:flex;padding-top:3em;vertical-align:top;justify-content:center;align-items:flex-start;z-index:1000;backdrop-filter:blur(5px)}#dialogueBox{background:linear-gradient(135deg,#0a0a2e,#16213e);border:0 solid #104840;border-radius:15px;padding:0;max-width:90vw;width:500px;text-align:center;box-shadow:0 0 30px #003c71}#planetImage{font-size:4rem;margin-bottom:15px;border-radius:14px 14px 0 0;overflow:hidden;text-shadow:0 0 20px rgb(79 172 254 / .6)}#planetImage img{width:100%;height:auto;display:block;animation:planetZoom 18s ease-in-out infinite}@keyframes planetZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}#dialogueContent h3{color:#4facfe;margin-top:0;font-size:1.5rem;text-shadow:0 0 10px rgb(79 172 254 / .8)}#dialogueOptions{margin-bottom:1em}#dialogueContent p{color:#fff;margin:20px 0;padding:0 30px;line-height:1.6em;min-height:60px;max-height:12em;text-align:left;overflow-y:scroll}@media(max-width:768px){#dialogueBox{padding:0;width:95vw;max-width:none}#dialogueSystem{padding-top:1em}#planetImage{font-size:3rem}#dialogueContent h3{font-size:1.2rem}#dialogueContent p{font-size:.9rem;min-height:50px}}.dialogue-btn{background:linear-gradient(45deg,#1e32e9,#2196F3);border:none;color:#fff;padding:12px 24px;font-size:1rem;border-radius:25px;cursor:pointer;transition:all 0.3s;margin:10px}.dialogue-btn:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgb(0 0 0 / .3)}#landBtn{position:absolute;bottom:20px;right:100px;width:60px;height:60px;border:3px solid rgb(0 255 136 / .6);border-radius:50%;background:rgb(0 255 136 / .3);color:#fff;font-size:12px;display:none;align-items:center;justify-content:center;user-select:none;backdrop-filter:blur(5px);box-shadow:0 0 20px rgb(0 255 136 / .4);font-weight:700}#landingPrompts div{white-space:nowrap}@media(max-width:768px){#mobileControls #landBtn{display:flex}}
-.event-player-join {
-    border-left-color: #00ff88;
-    background: rgba(0, 255, 136, 0.1);
-}
-
-.event-connection {
-    border-left-color: #00f2fe;
-    background: rgba(0, 242, 254, 0.1);
-}
-
-.event-error {
-    border-left-color: #ff4757;
-    background: rgba(255, 71, 87, 0.1);
-}
-.weapon-indicator {
-    position: absolute;
-    bottom: 20px;
-    right: 20px;
-    color: #00ff88;
-    font-family: 'Courier New', monospace;
-    text-shadow: 0 0 10px rgba(0, 255, 136, 0.8);
-}
-  </style>
+    <script src="./quantumfrontier/assets/world.js?v=2"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=2"></script>
   </body>
 </html>

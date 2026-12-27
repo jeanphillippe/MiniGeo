@@ -1,0 +1,14 @@
+{
+  "name": "quantumfrontier-multiplayer",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  // SQLite es el único tipo de Durable Object incluido en el plan gratis
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    // Páginas que pueden conectarse, separadas por coma
+    "ALLOWED_ORIGINS": "https://minigeo.org,https://www.minigeo.org,https://jeanphillippe.github.io"
+  }
+}

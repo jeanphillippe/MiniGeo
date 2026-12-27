@@ -1,2779 +1,1997 @@
-      const CONFIG = {
-        player: {
-          acc: 0.1,
-          maxSpeed: 0.8,
-          friction: 0.92,
-          health: 1000
-        },
-        space: {
-          starCount: 1000,
-          rotSpeed: 0.0001,
-          size: 600
-        },
-        enemy: {
-          orbitMod: 8,
-          baseSpeed: 0.015,
-          speedVar: 0.005,
-          attackRange: 40,
-          health: 30,
-          chaseSpeed: 0.3,
-          retSpeed: 0.3,
-          shootCooldown: 120,
-          minDistance: 4
-        },
-        bullet: {
-          speed: 2,
-          life: 80,
-          damage: 10,
-          enemySpeed: 1.5,
-          enemyDamage: 15
-        },
-        weapons: {
-          laser: {
-            damage: 20,
-            width: 10,
-            maxDist: 100
-          }
-        },
-        audio: {
-          speed: {
-            color: 0x00ff00,
-            effect: 'speed',
-            mult: 1.5,
-            duration: 30000
-          },
-          damage: {
-            color: 0xff0000,
-            effect: 'damage',
-            mult: 2,
-            duration: 30000
-          },
-          health: {
-            color: 0x0088ff,
-            effect: 'health',
-            amount: 200,
-            duration: 0
-          }
-        }
-      };
-      class ShipFactory {
-        static templates = {
-          player: {
-            type: 'tie',
-            scale: 0.9,
-            cockpit: 'octahedron',
-            cockpitScale: 1.5,
-            panelCount: 2,
-            panelShape: 'diamond',
-            panelSize: 4,
-            panelDist: 2.2,
-            panelThick: 0.1,
-            panelY: 0.2,
-            panelZ: 0.1,
-            panelRotX: -50,
-            panelRotY: 0,
-            panelAngle: 0,
-            hasStruts: !0,
-            strutType: 'hexagonal',
-            strutThick: 0.19,
-            strutCount: 1,
-            strutAngle: -90,
-            primaryColor: 0x3742fa,
-            secondaryColor: 0x2f3542,
-            accentColor: 0x70a1ff,
-            cockpitColor: 0xff4757
-          },
-          fighter: {
-    type: 'classic',
-    scale: 1,
-    bodyWidth: 1.9,
-    bodyHeight: 0.9,
-    bodyLength: 4,
-    hasWings: true,
-    wingSpan: 4,
-    wingThick: 0.2,
-    wingPos: -1,
-    wingRotY: 0,
-    wingDihedral: 0,
-    engineCount: 1,
-    engineSize: 0.6,
-    enginePosZ: -2.4,
-    engineSpacing: 1.5,
-    hasCockpit: true,
-    cockpit: 'sphere',
-    cockpitScale: 0.7,
-    cockpitY: 0.2,
-    cockpitZ: 1,
-    primaryColor: 0xff1100,
-    secondaryColor: 0xff1900,
-    accentColor: 0xfff700,
-    cockpitColor: 0x2e2d2f
-},
-          interceptor: {
-            type: 'tie',
-            scale: 1.33,
-            cockpit: 'sphere',
-            cockpitScale: 1.2,
-            panelCount: 2,
-            panelShape: 'hexagon',
-            panelSize: 2,
-            panelDist: 2.5,
-            panelThick: 0.1,
-            panelY: 0,
-            panelZ: 0,
-            panelRotX: 5,
-            panelRotY: -90,
-            panelAngle: 90,
-            hasStruts: !0,
-            strutType: 'cylinder',
-            strutThick: 0.11,
-            strutCount: 1,
-            strutAngle: 90,
-            primaryColor: 0x9b59b6,
-            secondaryColor: 0x8e44ad,
-            accentColor: 0xd63031,
-            cockpitColor: 0x2d3436
-          },
-          heavy: {
-            type: 'classic',
-            scale: 1.2,
-            bodyWidth: 2.5,
-            bodyHeight: 0.4,
-            bodyLength: 5,
-            hasWings: !0,
-            wingSpan: 5,
-            wingThick: 0.3,
-            wingPos: -1.5,
-            wingRotY: 0,
-            wingDihedral: 0,
-            engineCount: 4,
-            engineSize: 0.4,
-            enginePosZ: -2.5,
-            engineSpacing: 1.5,
-            hasCockpit: !0,
-            cockpit: 'sphere',
-            cockpitScale: 0.5,
-            cockpitY: 0.4,
-            cockpitZ: 1.5,
-            primaryColor: 0x2ed573,
-            secondaryColor: 0x1e90ff,
-            accentColor: 0x7bed9f,
-            cockpitColor: 0xff5252
-          },
-          scout: {
-            type: 'classic',
-    scale: 1.1,
-    bodyWidth: 2.8,
-    bodyHeight: 1.2,
-    bodyLength: 6,
-    hasWings: true,
-    wingSpan: 7.7,
-    wingThick: 0.15,
-    wingPos: -1.3,
-    wingRotY: 0,
-    wingDihedral: 0,
-    engineCount: 6,
-    engineSize: 0.5,
-    enginePosZ: -1.1,
-    engineSpacing: 1.3,
-    hasCockpit: true,
-    cockpit: 'cylinder',
-    cockpitScale: 1.1,
-    cockpitY: 0.2,
-    cockpitZ: 1.2,
-    primaryColor: 0x5f27cd,
-    secondaryColor: 0x4a0b89,
-    accentColor: 0xff9f43,
-    cockpitColor: 0xe98d0c
-          },
-          purplediamond: {
-            type: 'tie',
-            scale: 1.8,
-            cockpit: 'octahedron',
-            cockpitScale: 2.1,
-            panelCount: 2,
-            panelShape: 'triangle',
-            panelSize: 1.4,
-            panelDist: 2,
-            panelThick: 0.5,
-            panelY: 0,
-            panelZ: 0.1,
-            panelRotX: 35,
-            panelRotY: 5,
-            panelAngle: 0,
-            hasStruts: !1,
-            strutType: 'cylinder',
-            strutThick: 0.19,
-            strutCount: 3,
-            strutAngle: -10,
-            primaryColor: 0x5f27cd,
-            secondaryColor: 0xfeca57,
-            accentColor: 0x96ceb4,
-            cockpitColor: 0x5f27cd
-          },
-          doradito: {
-            type: 'tie',
-            scale: 0.5,
-            cockpit: 'dodecahedron',
-            cockpitScale: 2.1,
-            panelCount: 2,
-            panelShape: 'diamond',
-            panelSize: 4,
-            panelDist: 3.3,
-            panelThick: 0.4,
-            panelY: 0.2,
-            panelZ: -2,
-            panelRotX: -90,
-            panelRotY: 90,
-            panelAngle: 0,
-            hasStruts: !0,
-            strutType: 'box',
-            strutThick: 0.29,
-            strutCount: 2,
-            strutAngle: -40,
-            primaryColor: 0xff9f43,
-            secondaryColor: 0xff6b6b,
-            accentColor: 0xfeca57,
-            cockpitColor: 0xfeca57
-          }
-        };
-        static geometries = {
-          hexagon: (sz) => new THREE.CylinderGeometry(sz, sz, 0.1, 6),
-          square: (sz) => new THREE.BoxGeometry(sz, sz, 0.1),
-          diamond: (sz) => {
-            const g = new THREE.OctahedronGeometry(sz / 1.4);
-            g.scale(1, 1, 0.1);
-            return g
-          },
-          circle: (sz) => new THREE.CylinderGeometry(sz / 2, sz / 2, 0.1, 16),
-          triangle: (sz) => {
-            const g = new THREE.ConeGeometry(sz, 0.1, 3);
-            g.rotateX(Math.PI / 2);
-            return g
-          },
-          star: (sz) => {
-            const shape = new THREE.Shape();
-            const outerRadius = sz;
-            const innerRadius = sz * 0.5;
-            const spikes = 5;
-            for (let i = 0; i < spikes * 2; i++) {
-              const angle = (i / (spikes * 2)) * Math.PI * 2;
-              const radius = i % 2 === 0 ? outerRadius : innerRadius;
-              const x = Math.cos(angle) * radius;
-              const y = Math.sin(angle) * radius;
-              if (i === 0) shape.moveTo(x, y);
-              else shape.lineTo(x, y)
-            }
-            return new THREE.ExtrudeGeometry(shape, {
-              depth: 0.1,
-              bevelEnabled: !1
-            })
-          }
-        };
-        static create(templateName, customProps = {}) {
-          const template = {
-            ...this.templates[templateName],
-            ...customProps
-          };
-          if (!template) {
-            console.warn(`Ship template '${templateName}' not found`);
-            return this.create('fighter')
-          }
-          return template.type === 'tie' ? this.createTieShip(template) : this.createClassicShip(template)
-        }
-        static createTieShip(cfg) {
-          const ship = new THREE.Group();
-          const sc = cfg.scale || 1.8;
-          let cockpitGeom;
-          switch (cfg.cockpit || 'sphere') {
-            case 'sphere':
-              cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 1.2) * sc, 12, 12);
+/*
+ * Quantum Frontier
+ * Índice: CONFIG y WEAPONS (balance) · ShipFactory · PlanetFactory · fondos · NetClient (cooperativo) ·
+ * MinimapManager · AudioManager · EventLogger · Enemy · Progress (guardado, naves, mejoras y misiones) ·
+ * PlanetMenu (taller, tienda) · SpaceShooter (juego)
+ * Planetas, enemigos y jefes están en world.js, que también usa el servidor.
+ * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
+ */
+const CONFIG = {
+  net: {
+    url: '', // wss://... del Worker. Vacío = modo solo, no se conecta a nada
+    room: 'lobby', // sala por defecto, se puede cambiar con ?room=nombre
+    sendEvery: 6, // pasos entre envíos (6 = 10 mensajes por segundo como máximo)
+    delay: 150 // ms de retraso al dibujar otras naves, para interpolar
+  },
+  maxAllies: 6,
+  player: {
+    acc: 0.1,
+    maxSpeed: 0.8,
+    friction: 0.92
+  },
+  space: {
+    starCount: 3000,
+    rotSpeed: 0.0001,
+    size: 900
+  },
+  bullet: {
+    speed: 2,
+    life: 80,
+    damage: 10,
+    enemySpeed: 1.5
+  },
+  weapons: {
+    laser: {
+      damage: 20,
+      width: 10,
+      maxDist: 100
+    }
+  },
+  artifacts: {
+    scrap: {
+      color: 0xffb142
+    },
+    speed: {
+      color: 0x00ff00,
+      effect: 'speed',
+      mult: 1.5,
+      duration: 30000
+    },
+    damage: {
+      color: 0xff0000,
+      effect: 'damage',
+      mult: 2,
+      duration: 30000
+    },
+    health: {
+      color: 0x0088ff,
+      effect: 'health',
+      amount: 200,
+      duration: 0
+    }
+  }
+};
+// cooldown: pasos entre disparos. energy: lo que gasta cada disparo (el Tractor, cada paso)
+const WEAPONS = {
+  1: { name: 'Blaster', cooldown: 9, energy: 2, detail: 'Disparo simple, casi no gasta energía' },
+  2: { name: 'Scatter', cooldown: 16, energy: 6, detail: 'Tres disparos en abanico' },
+  3: { name: 'Shotgun', cooldown: 26, energy: 11, detail: 'Cinco disparos, mejor de cerca' },
+  4: { name: 'Mines', cooldown: 40, energy: 14, detail: 'Explotan al acercarse un enemigo' },
+  5: { name: 'Laser', cooldown: 10, energy: 5, detail: 'Rayo continuo que atraviesa naves' },
+  6: { name: 'EMP', cooldown: 360, energy: 40, detail: 'Paraliza a los enemigos cercanos' },
+  7: { name: 'Homing', cooldown: 32, energy: 12, detail: 'Misil que persigue al enemigo más cercano' },
+  8: { name: 'Tractor', cooldown: 0, energy: 0.5, detail: 'Atrae y daña lo que tienes enfrente' }
+};
+const STEP = 1000 / 60;
+// Geometrías compartidas: se crean una vez y no se liberan al quitar cada bala o explosión
+const sharedSpheres = {};
+function sharedSphere(radius, segments = 8) {
+  const key = radius + '/' + segments;
+  if (!sharedSpheres[key]) {
+    sharedSpheres[key] = new THREE.SphereGeometry(radius, segments, segments);
+    sharedSpheres[key].userData.shared = true;
+  }
+  return sharedSpheres[key];
+}
+function hashStringToHue(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  return (((hash % 360) + 360) % 360) / 360;
+}
+
+class ShipFactory {
+  static templates = {
+    player: {
+      type: 'tie',
+      scale: 0.9,
+      cockpit: 'octahedron',
+      cockpitScale: 1.5,
+      panelCount: 2,
+      panelShape: 'diamond',
+      panelSize: 4,
+      panelDist: 2.2,
+      panelThick: 0.1,
+      panelY: 0.2,
+      panelZ: 0.1,
+      panelRotX: -50,
+      panelRotY: 0,
+      panelAngle: 0,
+      hasStruts: !0,
+      strutType: 'hexagonal',
+      strutThick: 0.19,
+      strutCount: 1,
+      strutAngle: -90,
+      primaryColor: 0x3742fa,
+      secondaryColor: 0x2f3542,
+      accentColor: 0x70a1ff,
+      cockpitColor: 0xff4757
+    },
+    fighter: {
+      type: 'classic',
+      scale: 1,
+      bodyWidth: 1.9,
+      bodyHeight: 0.9,
+      bodyLength: 4,
+      hasWings: true,
+      wingSpan: 4,
+      wingThick: 0.2,
+      wingPos: -1,
+      wingRotY: 0,
+      wingDihedral: 0,
+      engineCount: 1,
+      engineSize: 0.6,
+      enginePosZ: -2.4,
+      engineSpacing: 1.5,
+      hasCockpit: true,
+      cockpit: 'sphere',
+      cockpitScale: 0.7,
+      cockpitY: 0.2,
+      cockpitZ: 1,
+      primaryColor: 0xff1100,
+      secondaryColor: 0xff1900,
+      accentColor: 0xfff700,
+      cockpitColor: 0x2e2d2f
+    },
+    interceptor: {
+      type: 'tie',
+      scale: 1.33,
+      cockpit: 'sphere',
+      cockpitScale: 1.2,
+      panelCount: 2,
+      panelShape: 'hexagon',
+      panelSize: 2,
+      panelDist: 2.5,
+      panelThick: 0.1,
+      panelY: 0,
+      panelZ: 0,
+      panelRotX: 5,
+      panelRotY: -90,
+      panelAngle: 90,
+      hasStruts: !0,
+      strutType: 'cylinder',
+      strutThick: 0.11,
+      strutCount: 1,
+      strutAngle: 90,
+      primaryColor: 0x9b59b6,
+      secondaryColor: 0x8e44ad,
+      accentColor: 0xd63031,
+      cockpitColor: 0x2d3436
+    },
+    heavy: {
+      type: 'classic',
+      scale: 1.2,
+      bodyWidth: 2.5,
+      bodyHeight: 0.4,
+      bodyLength: 5,
+      hasWings: !0,
+      wingSpan: 5,
+      wingThick: 0.3,
+      wingPos: -1.5,
+      wingRotY: 0,
+      wingDihedral: 0,
+      engineCount: 4,
+      engineSize: 0.4,
+      enginePosZ: -2.5,
+      engineSpacing: 1.5,
+      hasCockpit: !0,
+      cockpit: 'sphere',
+      cockpitScale: 0.5,
+      cockpitY: 0.4,
+      cockpitZ: 1.5,
+      primaryColor: 0x2ed573,
+      secondaryColor: 0x1e90ff,
+      accentColor: 0x7bed9f,
+      cockpitColor: 0xff5252
+    },
+    scout: {
+      type: 'classic',
+      scale: 1.1,
+      bodyWidth: 2.8,
+      bodyHeight: 1.2,
+      bodyLength: 6,
+      hasWings: true,
+      wingSpan: 7.7,
+      wingThick: 0.15,
+      wingPos: -1.3,
+      wingRotY: 0,
+      wingDihedral: 0,
+      engineCount: 6,
+      engineSize: 0.5,
+      enginePosZ: -1.1,
+      engineSpacing: 1.3,
+      hasCockpit: true,
+      cockpit: 'cylinder',
+      cockpitScale: 1.1,
+      cockpitY: 0.2,
+      cockpitZ: 1.2,
+      primaryColor: 0x5f27cd,
+      secondaryColor: 0x4a0b89,
+      accentColor: 0xff9f43,
+      cockpitColor: 0xe98d0c
+    },
+    purplediamond: {
+      type: 'tie',
+      scale: 1.8,
+      cockpit: 'octahedron',
+      cockpitScale: 2.1,
+      panelCount: 2,
+      panelShape: 'triangle',
+      panelSize: 1.4,
+      panelDist: 2,
+      panelThick: 0.5,
+      panelY: 0,
+      panelZ: 0.1,
+      panelRotX: 35,
+      panelRotY: 5,
+      panelAngle: 0,
+      hasStruts: !1,
+      strutType: 'cylinder',
+      strutThick: 0.19,
+      strutCount: 3,
+      strutAngle: -10,
+      primaryColor: 0x5f27cd,
+      secondaryColor: 0xfeca57,
+      accentColor: 0x96ceb4,
+      cockpitColor: 0x5f27cd
+    },
+    doradito: {
+      type: 'tie',
+      scale: 0.5,
+      cockpit: 'dodecahedron',
+      cockpitScale: 2.1,
+      panelCount: 2,
+      panelShape: 'diamond',
+      panelSize: 4,
+      panelDist: 3.3,
+      panelThick: 0.4,
+      panelY: 0.2,
+      panelZ: -2,
+      panelRotX: -90,
+      panelRotY: 90,
+      panelAngle: 0,
+      hasStruts: !0,
+      strutType: 'box',
+      strutThick: 0.29,
+      strutCount: 2,
+      strutAngle: -40,
+      primaryColor: 0xff9f43,
+      secondaryColor: 0xff6b6b,
+      accentColor: 0xfeca57,
+      cockpitColor: 0xfeca57
+    }
+  };
+  static geometries = {
+    hexagon: (sz) => new THREE.CylinderGeometry(sz, sz, 0.1, 6),
+    square: (sz) => new THREE.BoxGeometry(sz, sz, 0.1),
+    diamond: (sz) => {
+      const g = new THREE.OctahedronGeometry(sz / 1.4);
+      g.scale(1, 1, 0.1);
+      return g;
+    },
+    circle: (sz) => new THREE.CylinderGeometry(sz / 2, sz / 2, 0.1, 16),
+    triangle: (sz) => {
+      const g = new THREE.ConeGeometry(sz, 0.1, 3);
+      g.rotateX(Math.PI / 2);
+      return g;
+    },
+    star: (sz) => {
+      const shape = new THREE.Shape();
+      const outerRadius = sz;
+      const innerRadius = sz * 0.5;
+      const spikes = 5;
+      for (let i = 0; i < spikes * 2; i++) {
+        const angle = (i / (spikes * 2)) * Math.PI * 2;
+        const radius = i % 2 === 0 ? outerRadius : innerRadius;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      return new THREE.ExtrudeGeometry(shape, {
+        depth: 0.1,
+        bevelEnabled: !1
+      });
+    }
+  };
+  static create(templateName, customProps = {}) {
+    const template = {
+      ...this.templates[templateName],
+      ...customProps
+    };
+    if (!Object.hasOwn(this.templates, templateName)) {
+      console.warn(`Ship template '${templateName}' not found`);
+      return this.create('fighter');
+    }
+    return template.type === 'tie' ? this.createTieShip(template) : this.createClassicShip(template);
+  }
+  static createTieShip(cfg) {
+    const ship = new THREE.Group();
+    const sc = cfg.scale || 1.8;
+    let cockpitGeom;
+    switch (cfg.cockpit || 'sphere') {
+      case 'sphere':
+        cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 1.2) * sc, 12, 12);
+        break;
+      case 'box':
+        cockpitGeom = new THREE.BoxGeometry(
+          (cfg.cockpitScale || 1.2) * sc,
+          (cfg.cockpitScale || 1.2) * sc,
+          (cfg.cockpitScale || 1.2) * sc
+        );
+        break;
+      case 'octahedron':
+        cockpitGeom = new THREE.OctahedronGeometry((cfg.cockpitScale || 1.2) * sc);
+        break;
+      case 'cylinder':
+        cockpitGeom = new THREE.CylinderGeometry(
+          (cfg.cockpitScale || 1.2) * sc,
+          (cfg.cockpitScale || 1.2) * sc,
+          (cfg.cockpitScale || 1.2) * sc,
+          8
+        );
+        break;
+      case 'dodecahedron':
+        cockpitGeom = new THREE.DodecahedronGeometry((cfg.cockpitScale || 1.2) * sc);
+        break;
+      default:
+        cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 1.2) * sc, 12, 12);
+    }
+    const cockpitMat = new THREE.MeshLambertMaterial({
+      color: cfg.cockpitColor || 0xff5252
+    });
+    const cockpit = new THREE.Mesh(cockpitGeom, cockpitMat);
+    ship.add(cockpit);
+    for (let i = 0; i < (cfg.panelCount || 2); i++) {
+      const panelGeom = this.geometries[cfg.panelShape || 'hexagon']((cfg.panelSize || 2) * sc);
+      panelGeom.scale(1, 1, (cfg.panelThick || 0.1) * sc * 10);
+      const panelMat = new THREE.MeshLambertMaterial({
+        color: cfg.primaryColor || 0x2ed573
+      });
+      const panel = new THREE.Mesh(panelGeom, panelMat);
+      const angle = (i * Math.PI * 2) / (cfg.panelCount || 2);
+      const x = Math.cos(angle) * (cfg.panelDist || 2.5) * sc;
+      const z = Math.sin(angle) * (cfg.panelDist || 2.5) * sc;
+      panel.position.set(x, (cfg.panelY || 0) * sc, z + (cfg.panelZ || 0) * sc);
+      panel.rotation.x = ((cfg.panelRotX || 0) * Math.PI) / 180;
+      panel.rotation.y = angle + Math.PI / 2 + ((cfg.panelRotY || 0) * Math.PI) / 180;
+      panel.rotation.z = ((cfg.panelAngle || 0) * Math.PI) / 180;
+      ship.add(panel);
+      if (cfg.hasStruts !== !1) {
+        for (let s = 0; s < (cfg.strutCount || 1); s++) {
+          let strutGeom;
+          const strutLength = (cfg.panelDist || 2.5) * sc * 0.8;
+          switch (cfg.strutType || 'cylinder') {
+            case 'cylinder':
+              strutGeom = new THREE.CylinderGeometry(
+                (cfg.strutThick || 0.1) * sc,
+                (cfg.strutThick || 0.1) * sc,
+                strutLength,
+                8
+              );
               break;
             case 'box':
-              cockpitGeom = new THREE.BoxGeometry((cfg.cockpitScale || 1.2) * sc, (cfg.cockpitScale || 1.2) * sc, (cfg.cockpitScale || 1.2) * sc);
+              strutGeom = new THREE.BoxGeometry(
+                (cfg.strutThick || 0.1) * sc * 2,
+                strutLength,
+                (cfg.strutThick || 0.1) * sc * 2
+              );
               break;
-            case 'octahedron':
-              cockpitGeom = new THREE.OctahedronGeometry((cfg.cockpitScale || 1.2) * sc);
-              break;
-            case 'cylinder':
-              cockpitGeom = new THREE.CylinderGeometry((cfg.cockpitScale || 1.2) * sc, (cfg.cockpitScale || 1.2) * sc, (cfg.cockpitScale || 1.2) * sc, 8);
-              break;
-            case 'dodecahedron':
-              cockpitGeom = new THREE.DodecahedronGeometry((cfg.cockpitScale || 1.2) * sc);
+            case 'hexagonal':
+              strutGeom = new THREE.CylinderGeometry(
+                (cfg.strutThick || 0.1) * sc,
+                (cfg.strutThick || 0.1) * sc,
+                strutLength,
+                6
+              );
               break;
             default:
-              cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 1.2) * sc, 12, 12)
+              strutGeom = new THREE.CylinderGeometry(
+                (cfg.strutThick || 0.1) * sc,
+                (cfg.strutThick || 0.1) * sc,
+                strutLength,
+                8
+              );
           }
-          const cockpitMat = new THREE.MeshLambertMaterial({
-            color: cfg.cockpitColor || 0xff5252
+          const strutMat = new THREE.MeshLambertMaterial({
+            color: cfg.secondaryColor || 0x1e90ff
           });
-          const cockpit = new THREE.Mesh(cockpitGeom, cockpitMat);
-          ship.add(cockpit);
-          for (let i = 0; i < (cfg.panelCount || 2); i++) {
-            const panelGeom = this.geometries[cfg.panelShape || 'hexagon']((cfg.panelSize || 2) * sc);
-            panelGeom.scale(1, 1, (cfg.panelThick || 0.1) * sc * 10);
-            const panelMat = new THREE.MeshLambertMaterial({
-              color: cfg.primaryColor || 0x2ed573
-            });
-            const panel = new THREE.Mesh(panelGeom, panelMat);
-            const angle = (i * Math.PI * 2) / (cfg.panelCount || 2);
-            const x = Math.cos(angle) * (cfg.panelDist || 2.5) * sc;
-            const z = Math.sin(angle) * (cfg.panelDist || 2.5) * sc;
-            panel.position.set(x, (cfg.panelY || 0) * sc, z + (cfg.panelZ || 0) * sc);
-            panel.rotation.x = ((cfg.panelRotX || 0) * Math.PI) / 180;
-            panel.rotation.y = angle + Math.PI / 2 + ((cfg.panelRotY || 0) * Math.PI) / 180;
-            panel.rotation.z = ((cfg.panelAngle || 0) * Math.PI) / 180;
-            ship.add(panel);
-            if (cfg.hasStruts !== !1) {
-              for (let s = 0; s < (cfg.strutCount || 1); s++) {
-                let strutGeom;
-                const strutLength = (cfg.panelDist || 2.5) * sc * 0.8;
-                switch (cfg.strutType || 'cylinder') {
-                  case 'cylinder':
-                    strutGeom = new THREE.CylinderGeometry((cfg.strutThick || 0.1) * sc, (cfg.strutThick || 0.1) * sc, strutLength, 8);
-                    break;
-                  case 'box':
-                    strutGeom = new THREE.BoxGeometry((cfg.strutThick || 0.1) * sc * 2, strutLength, (cfg.strutThick || 0.1) * sc * 2);
-                    break;
-                  case 'hexagonal':
-                    strutGeom = new THREE.CylinderGeometry((cfg.strutThick || 0.1) * sc, (cfg.strutThick || 0.1) * sc, strutLength, 6);
-                    break;
-                  default:
-                    strutGeom = new THREE.CylinderGeometry((cfg.strutThick || 0.1) * sc, (cfg.strutThick || 0.1) * sc, strutLength, 8)
-                }
-                const strutMat = new THREE.MeshLambertMaterial({
-                  color: cfg.secondaryColor || 0x1e90ff
-                });
-                const strut = new THREE.Mesh(strutGeom, strutMat);
-                const strutOffset = (cfg.strutCount || 1) > 1 ? (s - ((cfg.strutCount || 1) - 1) / 2) * 0.3 * sc : 0;
-                const strutX = x / 2;
-                const strutZ = (z + (cfg.panelZ || 0) * sc) / 2 + strutOffset;
-                strut.position.set(strutX, (cfg.panelY || 0) * sc / 2, strutZ);
-                strut.rotation.z = -angle + ((cfg.strutAngle || 0) * Math.PI) / 180;
-                if ((cfg.strutType || 'cylinder') === 'box') {
-                  strut.rotation.y = angle
-                }
-                ship.add(strut)
-              }
-            }
+          const strut = new THREE.Mesh(strutGeom, strutMat);
+          const strutOffset = (cfg.strutCount || 1) > 1 ? (s - ((cfg.strutCount || 1) - 1) / 2) * 0.3 * sc : 0;
+          const strutX = x / 2;
+          const strutZ = (z + (cfg.panelZ || 0) * sc) / 2 + strutOffset;
+          strut.position.set(strutX, ((cfg.panelY || 0) * sc) / 2, strutZ);
+          strut.rotation.z = -angle + ((cfg.strutAngle || 0) * Math.PI) / 180;
+          if ((cfg.strutType || 'cylinder') === 'box') {
+            strut.rotation.y = angle;
           }
-          return ship
-        }
-        static createClassicShip(cfg) {
-          const ship = new THREE.Group();
-          const sc = cfg.scale || 1.8;
-          const bodyGeom = new THREE.BoxGeometry((cfg.bodyWidth || 2) * sc, (cfg.bodyHeight || 0.3) * sc, (cfg.bodyLength || 4) * sc);
-          const bodyMat = new THREE.MeshLambertMaterial({
-            color: cfg.primaryColor || 0x2ed573
-          });
-          const body = new THREE.Mesh(bodyGeom, bodyMat);
-          ship.add(body);
-          if (cfg.hasWings !== !1) {
-            const wingGeom = new THREE.BoxGeometry((cfg.wingSpan || 4) * sc, (cfg.wingThick || 0.2) * sc, 1 * sc);
-            const wingMat = new THREE.MeshLambertMaterial({
-              color: cfg.secondaryColor || 0x1e90ff
-            });
-            const wing = new THREE.Mesh(wingGeom, wingMat);
-            wing.position.set(0, -0.1 * sc, (cfg.wingPos || -1) * sc);
-            wing.rotation.z = ((cfg.wingRotY || 0) * Math.PI) / 180;
-            wing.rotation.x = ((cfg.wingDihedral || 0) * Math.PI) / 180;
-            ship.add(wing)
-          }
-          const engineCount = cfg.engineCount || 2;
-          const engineSpacing = cfg.engineSpacing || 1.5;
-          const enginePositions = [];
-          if (engineCount === 1) {
-            enginePositions.push([0, 0])
-          } else if (engineCount === 2) {
-            enginePositions.push([-(engineSpacing * sc), 0], [engineSpacing * sc, 0])
-          } else if (engineCount === 3) {
-            enginePositions.push([0, 0], [-(engineSpacing * sc), 0], [engineSpacing * sc, 0])
-          } else if (engineCount === 4) {
-            enginePositions.push([-(engineSpacing * sc), 0], [engineSpacing * sc, 0], [-(engineSpacing * sc), 0.3 * sc], [engineSpacing * sc, 0.3 * sc])
-          } else if (engineCount === 6) {
-            enginePositions.push([-(engineSpacing * sc), 0], [engineSpacing * sc, 0], [-(engineSpacing * sc) * 0.7, 0.3 * sc], [engineSpacing * sc * 0.7, 0.3 * sc], [-(engineSpacing * sc) * 0.7, -0.3 * sc], [engineSpacing * sc * 0.7, -0.3 * sc])
-          }
-          for (let i = 0; i < enginePositions.length; i++) {
-            const engineGeom = new THREE.SphereGeometry((cfg.engineSize || 0.3) * sc, 8, 8);
-            const engineMat = new THREE.MeshBasicMaterial({
-              color: cfg.accentColor || 0x7bed9f,
-              transparent: !0,
-              opacity: 0.8
-            });
-            const engine = new THREE.Mesh(engineGeom, engineMat);
-            engine.position.set(enginePositions[i][0], enginePositions[i][1], (cfg.enginePosZ || -2) * sc);
-            ship.add(engine)
-          }
-          if (cfg.hasCockpit !== !1) {
-            let cockpitGeom;
-            switch (cfg.cockpit || 'sphere') {
-              case 'sphere':
-                cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 0.4) * sc, 8, 8);
-                break;
-              case 'box':
-                cockpitGeom = new THREE.BoxGeometry((cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc);
-                break;
-              case 'cylinder':
-                cockpitGeom = new THREE.CylinderGeometry((cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc, 8);
-                break;
-              case 'cone':
-                cockpitGeom = new THREE.ConeGeometry((cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc * 1.5, 8);
-                break;
-              default:
-                cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 0.4) * sc, 8, 8)
-            }
-            const cockpitMat = new THREE.MeshLambertMaterial({
-              color: cfg.cockpitColor || 0xff5252
-            });
-            const cockpit = new THREE.Mesh(cockpitGeom, cockpitMat);
-            cockpit.position.set(0, (cfg.cockpitY || 0.3) * sc, (cfg.cockpitZ || 0.5) * sc);
-            ship.add(cockpit)
-          }
-          return ship
+          ship.add(strut);
         }
       }
-      class EnemyFactory {
-        static types = {
-          'f': {
-            shipType: 'fighter',
-            health: 30,
-            chaseSpeed: 0.4,
-            weaponType: 'rapid',
-            attackRange: 40,
-            score: 100
-          },
-          'i': {
-            shipType: 'interceptor',
-            health: 50,
-            chaseSpeed: 0.5,
-            weaponType: 'burst',
-            attackRange: 40,
-            score: 150
-          },
-          's': {
-            shipType: 'scout',
-            health: 50,
-            chaseSpeed: 0.6,
-            weaponType: 'burst',
-            attackRange: 40,
-            score: 150
-          },
-          'd': {
-            shipType: 'doradito',
-            health: 50,
-            chaseSpeed: 0.6,
-            weaponType: 'burst',
-            attackRange: 40,
-            score: 150
-          },
-          'p': {
-            shipType: 'purplediamond',
-            health: 50,
-            chaseSpeed: 0.6,
-            weaponType: 'burst',
-            attackRange: 40,
-            score: 150
-          },
-          'h': {
-            shipType: 'heavy',
-            health: 100,
-            chaseSpeed: 0.3,
-            weaponType: 'heavy',
-            attackRange: 45,
-            score: 200
-          }
-        };
-        static create(type, planet, index, totalCount) {
-          const config = this.types[type];
-          if (!config) {
-            console.warn(`Enemy type '${type}' not found`);
-            return null
-          }
-          const ship = ShipFactory.create(config.shipType);
-          const angle = (index * Math.PI * 2) / totalCount;
-          return {
-            mesh: ship,
-            planet: planet,
-            angle: angle,
-            originalAngle: angle,
-            speed: CONFIG.enemy.baseSpeed + Math.random() * CONFIG.enemy.speedVar,
-            attackRange: config.attackRange,
-            attacking: !1,
-            retreating: !1,
-            health: config.health,
-            maxHealth: config.health,
-            type: type,
-            chaseSpeed: config.chaseSpeed,
-            shootCooldown: 0,
-            weaponType: config.weaponType,
-            score: config.score,
-            stuck: !1
-          }
-        }
-      }
-      class PlanetFactory {
-        static configs = [{
-          radius: 18,
-          color: 0xff6b6b,
-          distance: 100,
-          enemyCount: 9,
-          enemyType: 'f',
-           style: 'sharp',          // 🔧 Angular mining/industrial surface
-          irregularity: 0,   
-          health: 200,
-          orbitCenter: {
-            x: 0,
-            z: 0
-          },
-          orbitSpeed: 0.005,
-          startAngle: 0,
-          dialogue: {
-            name: 'Asteria Prime',
-            image: './quantumfrontier/assets/images/planets.jpeg',
-             setStoryWaypoint:'Helion IV',
-            baseText: 'Asteria Prime fue una vez el mayor exportador de minerales raros del sector, con flotas de cargueros despegando diariamente hacia los mundos centrales. Ahora solo quedan torres de perforación oxidadas y pueblos fantasma barridos por tormentas de polvo. Entre los datos fragmentados de las últimas semanas antes del abandono, algo no encaja. Transferencias nocturnas, códigos de embarque alterados, y un patrón que solo alguien con tu experiencia podría reconocer: contrabando a gran escala.El rastro apunta hacia los cañones rocosos de Helion IV, donde los mercenarios no hacen preguntas.',
-            flagTexts: {
-              visited_proxima: 'Energy readings from Proxima Centauri b indicate this planet was part of an interconnected network.',
-              visited_trappist: 'The quantum signatures resonate with TRAPPIST-1e readings - confirming the ancient network theory.'
-            }
-          }
-        }, {
-          radius: 25,
-          color: 0xff0000,
-          distance: 180,
-          enemyCount: 6,
-          enemyType: 'd',
-          health: 300,
-          orbitCenter: {
-            x: 0,
-            z: 0
-          },
-          orbitSpeed: 0.003,
-          startAngle: Math.PI / 4,
-          dialogue: {
-            name: 'Pyrrhos',
-             setStoryWaypoint:'Helion IV',
-            image: './quantumfrontier/assets/images/planets44.jpeg',
-            baseText: 'Pyrrhos es un infierno de lava y roca fundida donde los ríos de magma serpentean entre picos de basalto negro. El calor es tan intenso que incluso los drones más resistentes fallan después de pocas horas de exposición. Aquí, la supervivencia se mide en minutos. Enterrada en las profundidades rocosas, una forja milenaria late con el resplandor de cristales semi-formados. Los grabados en las paredes hablan de una civilización que dominaba energías capaces de abrir puertas entre mundos. Pero también advierten sobre el precio de tal poder. Las inscripciones apuntan hacia "los guardianes del mundo verde" en Viridara, donde el conocimiento ancestral aguarda entre las ruinas envueltas en vegetación.',
-            flagTexts: {
-              visited_kepler: 'The crystalline formations here match those found on Kepler-442b - part of the same stellar engineering project.',
-              visited_trappist: 'Cross-referencing with TRAPPIST-1e data reveals this is a mining outpost for the ancient network.'
-            }
-          }
-        }, {
-          radius: 25,
-          color: 0x00ff88,
-          distance: 220,
-          enemyCount: 6,
-          irregularity: 0.4,   
-          enemyType: 'p',
-          health: 300,
-          orbitCenter: {
-            x: 50,
-            z: 50
-          },
-          orbitSpeed: 0.002,
-          startAngle: Math.PI / 2,
-          dialogue: {
-            name: 'Helion IV',
-            image: 'quantumfrontier/assets/images/planets3.jpeg',
-            baseText: 'Los cañones de arenisca roja de Helion IV ocultan una de las fortalezas mercenarias más temidas del sector exterior. Durante décadas, estas paredes rocosas han protegido operaciones que los mundos centrales prefieren ignorar: tráfico de armas, información clasificada, y cargamentos que oficialmente nunca existieron. Las patrullas aéreas que surcan los desfiladeros son solo la primera advertencia. Aquí, la lealtad se compra con créditos y las preguntas equivocadas pueden costarte más que tu nave. Pero los registros de Asteria Prime no mienten: algo importante pasó por esta fortaleza. Un contacto en las cantinas subterráneas menciona algo perturbador: el FSA intentó un asalto reciente que terminó en desastre. Los mercenarios hablan de "fragmentos cristalinos" y una guerra que apenas está comenzando.',
-            flagTexts: {
-              visited_kepler: 'The quantum signatures here resonate with similar readings from Kepler-442b. This confirms the ancient network theory.',
-              visited_proxima: 'Data correlation with Proxima Centauri b suggests this was the central hub of an ancient civilization.'
-            }
-          }
-        }, {
-          radius: 15,
-          color: 0x87ceeb,
-          distance: 140,
-          enemyCount: 4,
-          enemyType: 'f',
-          irregularity: 0,
-          health: 150,
-          orbitCenter: {
-            x: -30,
-            z: 20
-          },
-          orbitSpeed: 0.007,
-          startAngle: Math.PI,
-          dialogue: {
-            name: 'Glacialis',
-            image: './quantumfrontier/assets/images/planets.jpeg',
-            setStoryWaypoint: 'Asteria Prime',
-            baseText: 'Glacialis es un mundo de hielo eterno donde las temperaturas nunca superan los -200°C. Vastas llanuras de hielo azul se extienden hasta el horizonte, interrumpidas por imponentes cordilleras cristalinas que brillan bajo la luz de estrellas distantes. Bajo la superficie helada, antiguos complejos de investigación permanecen preservados en el tiempo. Los laboratorios criogénicos aún funcionan con energía geotérmica, manteniendo muestras de civilizaciones perdidas y experimentos que desafían la comprensión actual. Los registros hablan de "muestras de Asteria Prime" almacenadas en las bóvedas más profundas.',
-            flagTexts: {
-              visited_asteria: 'Cryogenic logs confirm mineral samples from Asteria Prime were stored here before the evacuation.',
-              visited_pyrrhos: 'Temperature differential studies between this ice world and Pyrrhos reveal connected research projects.'
-            }
-          }
-        }, {
-          radius: 35,
-          color: 0x4b0082,
-          distance: 320,
-          enemyCount: 12,
-          enemyType: 'd',
-          irregularity: 0.6,
-          health: 500,
-          orbitCenter: {
-            x: 0,
-            z: 0
-          },
-          orbitSpeed: 0.001,
-          startAngle: Math.PI / 6,
-          dialogue: {
-            name: 'Tempest Major',
-            image: './quantumfrontier/assets/images/planets44.jpeg',
-            setStoryWaypoint: 'Pyrrhos',
-            baseText: 'Tempest Major es un gigante gaseoso de tormentas perpetuas donde vientos de 2000 km/h crean un ballet caótico de nubes violetas y relámpagos plasmáticos. Sus tres lunas principales orbitan en formación, cada una equipada con estaciones de investigación atmosférica abandonadas. En las capas superiores de la atmósfera, plataformas flotantes extraen gases raros utilizados en la fabricación de cristales de energía. Los trabajadores que sobrevivieron al abandono masivo hablan de extrañas resonancias que emergían desde las profundidades del planeta. Las frecuencias registradas coinciden con las emanaciones cristalinas de Pyrrhos.',
-            flagTexts: {
-              visited_pyrrhos: 'Atmospheric resonance patterns match the crystal formations found on Pyrrhos.',
-              visited_helion: 'Gas extraction records show shipments to mercenary bases on Helion IV.'
-            }
-          }
-        }, {
-          radius: 20,
-          color: 0xffa500,
-          distance: 260,
-          enemyCount: 8,
-          enemyType: 'p',
-          style: 'sharp',
-          irregularity: 0.2,
-          health: 250,
-          orbitCenter: {
-            x: 80,
-            z: -40
-          },
-          orbitSpeed: 0.004,
-          startAngle: Math.PI / 3,
-          dialogue: {
-            name: 'Aridus',
-            image: './quantumfrontier/assets/images/planets3.jpeg',
-            setStoryWaypoint: 'Glacialis',
-            baseText: 'Aridus es un desierto sin fin de dunas doradas que cambian con los vientos solares. Dos soles gemelos baten este mundo durante 30 horas al día, creando un paisaje de espejismos y oasis efímeros donde la realidad se distorsiona. Ocultas entre las dunas, estructuras piramidales de metal oxidado emergen ocasionalmente después de las tormentas. Estas ruinas contienen archivos holográficos de una civilización nómada que dominaba la navegación interdimensional. Los archivos mencionan "refugios de hielo" donde guardaban sus descubrimientos más valiosos.',
-            flagTexts: {
-              visited_glacialis: 'Archive cross-references confirm research caches were hidden on the ice world Glacialis.',
-              visited_tempest: 'Navigation records show this civilization used gas giant gravitational fields for interdimensional travel.'
-            }
-          }
-        }];
-
-        static createPlanetTexture(color, radius, type) {
-          const canvas = document.createElement('canvas');
-          canvas.width = 512;
-          canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-          const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-          if (type === 'gas') {
-            gradient.addColorStop(0, `hsl(${(color >> 16) & 255}, 70%, 60%)`);
-            gradient.addColorStop(0.3, `hsl(${((color >> 8) & 255) + 20}, 80%, 45%)`);
-            gradient.addColorStop(0.7, `hsl(${(color & 255) + 40}, 60%, 35%)`);
-            gradient.addColorStop(1, `hsl(${(color >> 16) & 255}, 50%, 25%)`);
-            ctx.fillStyle = gradient;
-            ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 8; i++) {
-              ctx.strokeStyle = `hsla(${((color >> 8) & 255) + i * 10}, 60%, ${40 + i * 3}%, 0.6)`;
-              ctx.lineWidth = 2 + Math.random() * 3;
-              ctx.beginPath();
-              ctx.moveTo(0, 100 + i * 40 + Math.sin(i) * 20);
-              for (let x = 0; x < 512; x += 10) {
-                ctx.lineTo(x, 100 + i * 40 + Math.sin(x * 0.02 + i) * 15 + Math.cos(x * 0.01) * 10)
-              }
-              ctx.stroke()
-            }
-          } else if (type === 'ice') {
-            const iceGrad = ctx.createLinearGradient(0, 0, 512, 512);
-            iceGrad.addColorStop(0, '#b3e5fc');
-            iceGrad.addColorStop(0.5, '#81d4fa');
-            iceGrad.addColorStop(1, '#4fc3f7');
-            ctx.fillStyle = iceGrad;
-            ctx.fillRect(0, 0, 512, 512);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-            for (let i = 0; i < 200; i++) {
-              const x = Math.random() * 512;
-              const y = Math.random() * 512;
-              const size = Math.random() * 3 + 1;
-              ctx.fillRect(x, y, size, size)
-            }
-            for (let i = 0; i < 50; i++) {
-              ctx.strokeStyle = 'rgba(200, 230, 255, 0.6)';
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 20 + 5, 0, Math.PI * 2);
-              ctx.stroke()
-            }
-          } else {
-            const baseHue = (color >> 16) & 255;
-            ctx.fillStyle = `hsl(${baseHue}, 40%, 35%)`;
-            ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 100; i++) {
-              const x = Math.random() * 512;
-              const y = Math.random() * 512;
-              const size = Math.random() * 15 + 5;
-              ctx.fillStyle = `hsla(${baseHue + Math.random() * 30 - 15}, 50%, ${25 + Math.random() * 20}%, 0.7)`;
-              ctx.beginPath();
-              ctx.arc(x, y, size, 0, Math.PI * 2);
-              ctx.fill()
-            }
-            for (let i = 0; i < 50; i++) {
-              const x = Math.random() * 512;
-              const y = Math.random() * 512;
-              const size = Math.random() * 8 + 3;
-              ctx.fillStyle = `hsla(${baseHue}, 30%, 20%, 0.8)`;
-              ctx.beginPath();
-              ctx.arc(x, y, size, 0, Math.PI * 2);
-              ctx.fill()
-            }
-          }
-          return new THREE.CanvasTexture(canvas)
-        }
-static createIrregularPlanet(radius, irregularity = 0, style = 'highdetail') {
-  // Configurar subdivisiones según el estilo
-   
-  let subdivisions;
-  switch(style) {
-    case 'lowpoly':     subdivisions = [8, 6];   break;  // 🔧 Muy angular
-    case 'sharp':       subdivisions = [16, 12]; break;  // 🔧 Angular pero con más detalle
-    case 'medium':      subdivisions = [32, 24]; break;  // 🔧 Balance
-    case 'smooth':      subdivisions = [64, 64]; break;  // 🔧 Suave (original)
-    case 'highdetail':  subdivisions = [128, 96]; break; // 🔧 Muy detallado
-    default:            subdivisions = [32, 24];
+    }
+    return ship;
   }
-  
-  const geometry = new THREE.SphereGeometry(radius, subdivisions[0], subdivisions[1]);
-  const positions = geometry.attributes.position.array;
-  const noise = new PerlinNoise(Math.random());
-  
-  for (let i = 0; i < positions.length; i += 3) {
-    const x = positions[i];
-    const y = positions[i + 1];
-    const z = positions[i + 2];
-    const distance = Math.sqrt(x*x + y*y + z*z);
-    
-    const nx = x / radius;
-    const ny = y / radius;
-    const nz = z / radius;
-    
-    // Aplicar ruido según el estilo
-    let heightVariation = 0;
-    
-    if (style === 'lowpoly') {
-      // 🔧 ESTILO LOW POLY - Pocos detalles, cambios dramáticos
-      heightVariation += noise.noise(nx * 2, ny * 2, nz * 2) * 0.8;
-      heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.4;
-      
-      // Cuantizar para crear "steps" más marcados
-      heightVariation = Math.floor(heightVariation * 4) / 4;
-      
-    } else if (style === 'sharp') {
-      // 🔧 ESTILO SHARP - Detalles medios con bordes definidos
-      heightVariation += noise.noise(nx * 3, ny * 3, nz * 3) * 0.7;
-      heightVariation += noise.noise(nx * 6, ny * 6, nz * 6) * 0.3;
-      heightVariation += noise.noise(nx * 12, ny * 12, nz * 12) * 0.1;
-      
-      // Aplicar función que acentúa los contrastes
-      heightVariation = Math.sign(heightVariation) * Math.pow(Math.abs(heightVariation), 0.7);
-      
-    } else if (style === 'terraced') {
-      // 🔧 ESTILO TERRAZAS - Como mesas/escalones
-      heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.6;
-      heightVariation += noise.noise(nx * 8, ny * 8, nz * 8) * 0.3;
-      
-      // Crear terrazas/escalones
-      const steps = 6;
-      heightVariation = Math.floor(heightVariation * steps) / steps;
-      
+  static createClassicShip(cfg) {
+    const ship = new THREE.Group();
+    const sc = cfg.scale || 1.8;
+    const bodyGeom = new THREE.BoxGeometry(
+      (cfg.bodyWidth || 2) * sc,
+      (cfg.bodyHeight || 0.3) * sc,
+      (cfg.bodyLength || 4) * sc
+    );
+    const bodyMat = new THREE.MeshLambertMaterial({
+      color: cfg.primaryColor || 0x2ed573
+    });
+    const body = new THREE.Mesh(bodyGeom, bodyMat);
+    ship.add(body);
+    if (cfg.hasWings !== !1) {
+      const wingGeom = new THREE.BoxGeometry((cfg.wingSpan || 4) * sc, (cfg.wingThick || 0.2) * sc, 1 * sc);
+      const wingMat = new THREE.MeshLambertMaterial({
+        color: cfg.secondaryColor || 0x1e90ff
+      });
+      const wing = new THREE.Mesh(wingGeom, wingMat);
+      wing.position.set(0, -0.1 * sc, (cfg.wingPos || -1) * sc);
+      wing.rotation.z = ((cfg.wingRotY || 0) * Math.PI) / 180;
+      wing.rotation.x = ((cfg.wingDihedral || 0) * Math.PI) / 180;
+      ship.add(wing);
+    }
+    const engineCount = cfg.engineCount || 2;
+    const engineSpacing = cfg.engineSpacing || 1.5;
+    const enginePositions = [];
+    if (engineCount === 1) {
+      enginePositions.push([0, 0]);
+    } else if (engineCount === 2) {
+      enginePositions.push([-(engineSpacing * sc), 0], [engineSpacing * sc, 0]);
+    } else if (engineCount === 3) {
+      enginePositions.push([0, 0], [-(engineSpacing * sc), 0], [engineSpacing * sc, 0]);
+    } else if (engineCount === 4) {
+      enginePositions.push(
+        [-(engineSpacing * sc), 0],
+        [engineSpacing * sc, 0],
+        [-(engineSpacing * sc), 0.3 * sc],
+        [engineSpacing * sc, 0.3 * sc]
+      );
+    } else if (engineCount === 6) {
+      enginePositions.push(
+        [-(engineSpacing * sc), 0],
+        [engineSpacing * sc, 0],
+        [-(engineSpacing * sc) * 0.7, 0.3 * sc],
+        [engineSpacing * sc * 0.7, 0.3 * sc],
+        [-(engineSpacing * sc) * 0.7, -0.3 * sc],
+        [engineSpacing * sc * 0.7, -0.3 * sc]
+      );
+    }
+    for (let i = 0; i < enginePositions.length; i++) {
+      const engineGeom = new THREE.SphereGeometry((cfg.engineSize || 0.3) * sc, 8, 8);
+      const engineMat = new THREE.MeshBasicMaterial({
+        color: cfg.accentColor || 0x7bed9f,
+        transparent: !0,
+        opacity: 0.8
+      });
+      const engine = new THREE.Mesh(engineGeom, engineMat);
+      engine.position.set(enginePositions[i][0], enginePositions[i][1], (cfg.enginePosZ || -2) * sc);
+      ship.add(engine);
+    }
+    if (cfg.hasCockpit !== !1) {
+      let cockpitGeom;
+      switch (cfg.cockpit || 'sphere') {
+        case 'sphere':
+          cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 0.4) * sc, 8, 8);
+          break;
+        case 'box':
+          cockpitGeom = new THREE.BoxGeometry(
+            (cfg.cockpitScale || 0.4) * sc,
+            (cfg.cockpitScale || 0.4) * sc,
+            (cfg.cockpitScale || 0.4) * sc
+          );
+          break;
+        case 'cylinder':
+          cockpitGeom = new THREE.CylinderGeometry(
+            (cfg.cockpitScale || 0.4) * sc,
+            (cfg.cockpitScale || 0.4) * sc,
+            (cfg.cockpitScale || 0.4) * sc,
+            8
+          );
+          break;
+        case 'cone':
+          cockpitGeom = new THREE.ConeGeometry((cfg.cockpitScale || 0.4) * sc, (cfg.cockpitScale || 0.4) * sc * 1.5, 8);
+          break;
+        default:
+          cockpitGeom = new THREE.SphereGeometry((cfg.cockpitScale || 0.4) * sc, 8, 8);
+      }
+      const cockpitMat = new THREE.MeshLambertMaterial({
+        color: cfg.cockpitColor || 0xff5252
+      });
+      const cockpit = new THREE.Mesh(cockpitGeom, cockpitMat);
+      cockpit.position.set(0, (cfg.cockpitY || 0.3) * sc, (cfg.cockpitZ || 0.5) * sc);
+      ship.add(cockpit);
+    }
+    return ship;
+  }
+}
+class PlanetFactory {
+  static configs = [
+    {
+      color: 0xff6b6b,
+      style: 'sharp', // 🔧 Angular mining/industrial surface
+      irregularity: 0,
+      dialogue: {
+        name: 'Asteria Prime',
+        image: './quantumfrontier/assets/images/planets.jpeg',
+        setStoryWaypoint: 'Helion IV',
+        baseText:
+          'Asteria Prime fue una vez el mayor exportador de minerales raros del sector, con flotas de cargueros despegando diariamente hacia los mundos centrales. Ahora solo quedan torres de perforación oxidadas y pueblos fantasma barridos por tormentas de polvo. Entre los datos fragmentados de las últimas semanas antes del abandono, algo no encaja. Transferencias nocturnas, códigos de embarque alterados, y un patrón que solo alguien con tu experiencia podría reconocer: contrabando a gran escala. El rastro apunta hacia los cañones rocosos de Helion IV, donde los mercenarios no hacen preguntas.',
+        flagTexts: {
+          visited_proxima:
+            'Energy readings from Proxima Centauri b indicate this planet was part of an interconnected network.',
+          visited_trappist:
+            'The quantum signatures resonate with TRAPPIST-1e readings - confirming the ancient network theory.'
+        }
+      }
+    },
+    {
+      color: 0xff0000,
+      dialogue: {
+        name: 'Pyrrhos',
+        setStoryWaypoint: 'Helion IV',
+        image: './quantumfrontier/assets/images/planets44.jpeg',
+        baseText:
+          'Pyrrhos es un infierno de lava y roca fundida donde los ríos de magma serpentean entre picos de basalto negro. El calor es tan intenso que incluso los drones más resistentes fallan después de pocas horas de exposición. Aquí, la supervivencia se mide en minutos. Enterrada en las profundidades rocosas, una forja milenaria late con el resplandor de cristales semi-formados. Los grabados en las paredes hablan de una civilización que dominaba energías capaces de abrir puertas entre mundos. Pero también advierten sobre el precio de tal poder. Las inscripciones apuntan hacia los cañones rocosos de Helion IV: la fortaleza de los mercenarios se levantó sobre las ruinas de sus antiguos guardianes.',
+        flagTexts: {
+          visited_kepler:
+            'The crystalline formations here match those found on Kepler-442b - part of the same stellar engineering project.',
+          visited_trappist:
+            'Cross-referencing with TRAPPIST-1e data reveals this is a mining outpost for the ancient network.'
+        }
+      }
+    },
+    {
+      color: 0x00ff88,
+      irregularity: 0.4,
+      dialogue: {
+        name: 'Helion IV',
+        image: 'quantumfrontier/assets/images/planets3.jpeg',
+        baseText:
+          'Los cañones de arenisca roja de Helion IV ocultan una de las fortalezas mercenarias más temidas del sector exterior. Durante décadas, estas paredes rocosas han protegido operaciones que los mundos centrales prefieren ignorar: tráfico de armas, información clasificada, y cargamentos que oficialmente nunca existieron. Las patrullas aéreas que surcan los desfiladeros son solo la primera advertencia. Aquí, la lealtad se compra con créditos y las preguntas equivocadas pueden costarte más que tu nave. Pero los registros de Asteria Prime no mienten: algo importante pasó por esta fortaleza. Un contacto en las cantinas subterráneas menciona algo perturbador: el FSA intentó un asalto reciente que terminó en desastre. Los mercenarios hablan de "fragmentos cristalinos" y una guerra que apenas está comenzando.',
+        flagTexts: {
+          visited_kepler:
+            'The quantum signatures here resonate with similar readings from Kepler-442b. This confirms the ancient network theory.',
+          visited_proxima:
+            'Data correlation with Proxima Centauri b suggests this was the central hub of an ancient civilization.'
+        }
+      }
+    },
+    {
+      color: 0x87ceeb,
+      irregularity: 0,
+      dialogue: {
+        name: 'Glacialis',
+        image: './quantumfrontier/assets/images/planets.jpeg',
+        setStoryWaypoint: 'Asteria Prime',
+        baseText:
+          'Glacialis es un mundo de hielo eterno donde las temperaturas nunca superan los -200°C. Vastas llanuras de hielo azul se extienden hasta el horizonte, interrumpidas por imponentes cordilleras cristalinas que brillan bajo la luz de estrellas distantes. Bajo la superficie helada, antiguos complejos de investigación permanecen preservados en el tiempo. Los laboratorios criogénicos aún funcionan con energía geotérmica, manteniendo muestras de civilizaciones perdidas y experimentos que desafían la comprensión actual. Los registros hablan de "muestras de Asteria Prime" almacenadas en las bóvedas más profundas.',
+        flagTexts: {
+          visited_asteria:
+            'Los registros criogénicos confirman que acá se guardaron muestras minerales de Asteria Prime antes de la evacuación.',
+          visited_pyrrhos:
+            'Los estudios térmicos entre este mundo de hielo y Pyrrhos revelan proyectos de investigación conectados.'
+        }
+      }
+    },
+    {
+      color: 0x4b0082,
+      irregularity: 0.6,
+      dialogue: {
+        name: 'Tempest Major',
+        image: './quantumfrontier/assets/images/planets44.jpeg',
+        setStoryWaypoint: 'Pyrrhos',
+        baseText:
+          'Tempest Major es un gigante gaseoso de tormentas perpetuas donde vientos de 2000 km/h crean un ballet caótico de nubes violetas y relámpagos plasmáticos. Sus tres lunas principales orbitan en formación, cada una equipada con estaciones de investigación atmosférica abandonadas. En las capas superiores de la atmósfera, plataformas flotantes extraen gases raros utilizados en la fabricación de cristales de energía. Los trabajadores que sobrevivieron al abandono masivo hablan de extrañas resonancias que emergían desde las profundidades del planeta. Las frecuencias registradas coinciden con las emanaciones cristalinas de Pyrrhos.',
+        flagTexts: {
+          visited_pyrrhos:
+            'Los patrones de resonancia atmosférica coinciden con las formaciones de cristal de Pyrrhos.',
+          visited_helion: 'Los registros de extracción de gas muestran envíos a las bases mercenarias de Helion IV.'
+        }
+      }
+    },
+    {
+      color: 0xffa500,
+      style: 'sharp',
+      irregularity: 0.2,
+      dialogue: {
+        name: 'Aridus',
+        image: './quantumfrontier/assets/images/planets3.jpeg',
+        setStoryWaypoint: 'Glacialis',
+        baseText:
+          'Aridus es un desierto sin fin de dunas doradas que cambian con los vientos solares. Dos soles gemelos baten este mundo durante 30 horas al día, creando un paisaje de espejismos y oasis efímeros donde la realidad se distorsiona. Ocultas entre las dunas, estructuras piramidales de metal oxidado emergen ocasionalmente después de las tormentas. Estas ruinas contienen archivos holográficos de una civilización nómada que dominaba la navegación interdimensional. Los archivos mencionan "refugios de hielo" donde guardaban sus descubrimientos más valiosos.',
+        flagTexts: {
+          visited_glacialis:
+            'Los archivos confirman que se ocultaron depósitos de investigación en el mundo helado de Glacialis.',
+          visited_tempest:
+            'Los registros de navegación muestran que esta civilización usaba la gravedad de los gigantes gaseosos para viajar entre dimensiones.'
+        }
+      }
+    }
+  ];
+
+  static createPlanetTexture(color, radius, type) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+    if (type === 'gas') {
+      gradient.addColorStop(0, `hsl(${(color >> 16) & 255}, 70%, 60%)`);
+      gradient.addColorStop(0.3, `hsl(${((color >> 8) & 255) + 20}, 80%, 45%)`);
+      gradient.addColorStop(0.7, `hsl(${(color & 255) + 40}, 60%, 35%)`);
+      gradient.addColorStop(1, `hsl(${(color >> 16) & 255}, 50%, 25%)`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 8; i++) {
+        ctx.strokeStyle = `hsla(${((color >> 8) & 255) + i * 10}, 60%, ${40 + i * 3}%, 0.6)`;
+        ctx.lineWidth = 2 + Math.random() * 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 100 + i * 40 + Math.sin(i) * 20);
+        for (let x = 0; x < 512; x += 10) {
+          ctx.lineTo(x, 100 + i * 40 + Math.sin(x * 0.02 + i) * 15 + Math.cos(x * 0.01) * 10);
+        }
+        ctx.stroke();
+      }
+    } else if (type === 'ice') {
+      const iceGrad = ctx.createLinearGradient(0, 0, 512, 512);
+      iceGrad.addColorStop(0, '#b3e5fc');
+      iceGrad.addColorStop(0.5, '#81d4fa');
+      iceGrad.addColorStop(1, '#4fc3f7');
+      ctx.fillStyle = iceGrad;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      for (let i = 0; i < 200; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const size = Math.random() * 3 + 1;
+        ctx.fillRect(x, y, size, size);
+      }
+      for (let i = 0; i < 50; i++) {
+        ctx.strokeStyle = 'rgba(200, 230, 255, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(Math.random() * 512, Math.random() * 512, Math.random() * 20 + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else {
-      // 🔧 ESTILO SMOOTH (original)
-      heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.6;
-      heightVariation += noise.noise(nx * 8, ny * 8, nz * 8) * 0.3;
-      heightVariation += noise.noise(nx * 16, ny * 16, nz * 16) * 0.1;
+      const baseHue = (color >> 16) & 255;
+      ctx.fillStyle = `hsl(${baseHue}, 40%, 35%)`;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 100; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const size = Math.random() * 15 + 5;
+        ctx.fillStyle = `hsla(${baseHue + Math.random() * 30 - 15}, 50%, ${25 + Math.random() * 20}%, 0.7)`;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 50; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const size = Math.random() * 8 + 3;
+        ctx.fillStyle = `hsla(${baseHue}, 30%, 20%, 0.8)`;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    
-    const newDistance = radius + (heightVariation * irregularity * radius);
-    const factor = newDistance / distance;
-    
-    positions[i] = x * factor;
-    positions[i + 1] = y * factor;
-    positions[i + 2] = z * factor;
+    return new THREE.CanvasTexture(canvas);
   }
-  
-  geometry.attributes.position.needsUpdate = true;
-  
-  // 🔧 CONTROL DE SUAVIZADO
-  if (style === 'lowpoly' || style === 'sharp' || style === 'terraced') {
-    // NO computar normales suaves = mantener bordes sharp
-    geometry.computeFaceNormals();
-  } else {
-    // Computar normales suaves para apariencia "blobby"
-    geometry.computeVertexNormals();
-  }
-  
-  return geometry;
-}
- static create(index,config=null){
-    const cfg=config||this.configs[index%this.configs.length];
-    const planetTypes=['rocky','ice','rocky','rocky','gas'];
-    const initialAngle=cfg.startAngle||((Math.PI*2/this.configs.length)*index);
-    let planetGeom;
-    const irregularity=cfg.irregularity!==undefined?cfg.irregularity:0.3;
-    if(irregularity===0){
-        planetGeom=new THREE.SphereGeometry(cfg.radius,32,24)
-    }else{
-        planetGeom=this.createIrregularPlanet(cfg.radius,irregularity,cfg.style||'medium')
+  static createIrregularPlanet(radius, irregularity = 0, style = 'highdetail') {
+    // Configurar subdivisiones según el estilo
+
+    let subdivisions;
+    switch (style) {
+      case 'lowpoly':
+        subdivisions = [8, 6];
+        break; // 🔧 Muy angular
+      case 'sharp':
+        subdivisions = [16, 12];
+        break; // 🔧 Angular pero con más detalle
+      case 'medium':
+        subdivisions = [32, 24];
+        break; // 🔧 Balance
+      case 'smooth':
+        subdivisions = [64, 64];
+        break; // 🔧 Suave (original)
+      case 'highdetail':
+        subdivisions = [128, 96];
+        break; // 🔧 Muy detallado
+      default:
+        subdivisions = [32, 24];
     }
-    
-    // Don't use complex textures for highly emissive objects (like suns)
-    const isHighlyEmissive = cfg.emissiveIntensity && cfg.emissiveIntensity > 0.5;
-    const texture = isHighlyEmissive ? null : this.createPlanetTexture(cfg.color,cfg.radius,planetTypes[index%planetTypes.length]);
-    const materialProps = texture ? {map:texture,color:cfg.color} : {color:cfg.color};
-    
-    if(cfg.emissive!==undefined){
-        materialProps.emissive=new THREE.Color(cfg.emissive);
-        materialProps.emissiveIntensity=cfg.emissiveIntensity||0.3
+
+    let geometry = new THREE.SphereGeometry(radius, subdivisions[0], subdivisions[1]);
+    const positions = geometry.attributes.position.array;
+    const noise = new PerlinNoise(Math.random());
+
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i];
+      const y = positions[i + 1];
+      const z = positions[i + 2];
+      const distance = Math.sqrt(x * x + y * y + z * z);
+
+      const nx = x / radius;
+      const ny = y / radius;
+      const nz = z / radius;
+
+      // Aplicar ruido según el estilo
+      let heightVariation = 0;
+
+      if (style === 'lowpoly') {
+        // 🔧 ESTILO LOW POLY - Pocos detalles, cambios dramáticos
+        heightVariation += noise.noise(nx * 2, ny * 2, nz * 2) * 0.8;
+        heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.4;
+
+        // Cuantizar para crear "steps" más marcados
+        heightVariation = Math.floor(heightVariation * 4) / 4;
+      } else if (style === 'sharp') {
+        // 🔧 ESTILO SHARP - Detalles medios con bordes definidos
+        heightVariation += noise.noise(nx * 3, ny * 3, nz * 3) * 0.7;
+        heightVariation += noise.noise(nx * 6, ny * 6, nz * 6) * 0.3;
+        heightVariation += noise.noise(nx * 12, ny * 12, nz * 12) * 0.1;
+
+        // Aplicar función que acentúa los contrastes
+        heightVariation = Math.sign(heightVariation) * Math.pow(Math.abs(heightVariation), 0.7);
+      } else if (style === 'terraced') {
+        // 🔧 ESTILO TERRAZAS - Como mesas/escalones
+        heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.6;
+        heightVariation += noise.noise(nx * 8, ny * 8, nz * 8) * 0.3;
+
+        // Crear terrazas/escalones
+        const steps = 6;
+        heightVariation = Math.floor(heightVariation * steps) / steps;
+      } else {
+        // 🔧 ESTILO SMOOTH (original)
+        heightVariation += noise.noise(nx * 4, ny * 4, nz * 4) * 0.6;
+        heightVariation += noise.noise(nx * 8, ny * 8, nz * 8) * 0.3;
+        heightVariation += noise.noise(nx * 16, ny * 16, nz * 16) * 0.1;
+      }
+
+      const newDistance = radius + heightVariation * irregularity * radius;
+      const factor = newDistance / distance;
+
+      positions[i] = x * factor;
+      positions[i + 1] = y * factor;
+      positions[i + 2] = z * factor;
     }
-    
-    let planetMat;
-    if(cfg.emissiveIntensity&&cfg.emissiveIntensity>0.5){
-        // Fix: MeshBasicMaterial doesn't support emissiveIntensity, so we multiply the color
-        const emissiveColor = materialProps.emissive || new THREE.Color(cfg.color);
-        const intensity = cfg.emissiveIntensity || 1.0;
-        emissiveColor.multiplyScalar(intensity);
-        
-        const basicMaterialProps = {
-            color:cfg.color,
-            emissive:emissiveColor
-        };
-        if(texture) basicMaterialProps.map = texture;
-        
-        planetMat=new THREE.MeshBasicMaterial(basicMaterialProps)
-    }else{
-        const lambertMaterialProps = {color: cfg.color};
-        if(texture) lambertMaterialProps.map = texture;
-        if(materialProps.emissive) lambertMaterialProps.emissive = materialProps.emissive;
-        if(materialProps.emissiveIntensity) lambertMaterialProps.emissiveIntensity = materialProps.emissiveIntensity;
-        
-        planetMat=new THREE.MeshLambertMaterial(lambertMaterialProps)
-    }
-    
-    const planet=new THREE.Mesh(planetGeom,planetMat);
-    const x=(cfg.orbitCenter?.x||0)+Math.cos(initialAngle)*cfg.distance;
-    const z=(cfg.orbitCenter?.z||0)+Math.sin(initialAngle)*cfg.distance;
-    planet.position.set(x,0,z);
-    planet.rotation.y=Math.random()*Math.PI*2;
-    const orbitRadius=cfg.radius+CONFIG.enemy.orbitMod;
-    
-    return{
-        mesh:planet,
-        radius:orbitRadius,
-        center:planet.position.clone(),
-        config:cfg,
-        health:cfg.health,
-        maxHealth:cfg.health,
-        destroyed:!1,
-        orbitCenter:{x:cfg.orbitCenter?.x||0,z:cfg.orbitCenter?.z||0},
-        orbitDistance:cfg.distance,
-        orbitSpeed:cfg.orbitSpeed||0.001,
-        currentAngle:initialAngle
-    }
-}
-      }
-      class PerlinNoise {
-        constructor(seed = Math.random()) {
-          this.seed = seed;
-          this.p = [];
-          for (let i = 0; i < 512; i++) {
-            this.p[i] = Math.floor(Math.random() * 256)
-          }
-          for (let i = 0; i < 256; i++) {
-            this.p[256 + i] = this.p[i]
-          }
-        }
-        fade(t) {
-          return t * t * t * (t * (t * 6 - 15) + 10)
-        }
-        lerp(t, a, b) {
-          return a + t * (b - a)
-        }
-        grad(hash, x, y, z) {
-          const h = hash & 15;
-          const u = h < 8 ? x : y;
-          const v = h < 4 ? y : h === 12 || h === 14 ? x : z;
-          return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v)
-        }
-        noise(x, y, z) {
-          const X = Math.floor(x) & 255;
-          const Y = Math.floor(y) & 255;
-          const Z = Math.floor(z) & 255;
-          x -= Math.floor(x);
-          y -= Math.floor(y);
-          z -= Math.floor(z);
-          const u = this.fade(x);
-          const v = this.fade(y);
-          const w = this.fade(z);
-          const A = this.p[X] + Y;
-          const AA = this.p[A] + Z;
-          const AB = this.p[A + 1] + Z;
-          const B = this.p[X + 1] + Y;
-          const BA = this.p[B] + Z;
-          const BB = this.p[B + 1] + Z;
-          return this.lerp(w, this.lerp(v, this.lerp(u, this.grad(this.p[AA], x, y, z), this.grad(this.p[BA], x - 1, y, z)), this.lerp(u, this.grad(this.p[AB], x, y - 1, z), this.grad(this.p[BB], x - 1, y - 1, z))), this.lerp(v, this.lerp(u, this.grad(this.p[AA + 1], x, y, z - 1), this.grad(this.p[BA + 1], x - 1, y, z - 1)), this.lerp(u, this.grad(this.p[AB + 1], x, y - 1, z - 1), this.grad(this.p[BB + 1], x - 1, y - 1, z - 1))))
-        }
-        turbulence2d(x, y, octaves, persistence) {
-          let value = 0;
-          let amplitude = 1;
-          let frequency = 1;
-          let maxValue = 0;
-          for (let i = 0; i < octaves; i++) {
-            value += Math.abs(this.noise(x * frequency, y * frequency, 0)) * amplitude;
-            maxValue += amplitude;
-            amplitude *= persistence;
-            frequency *= 2
-          }
-          return value / maxValue
-        }
-      }
-      class Gradient {
-        constructor() {
-          this.points = []
-        }
-        add(point) {
-          this.points.push(point);
-          this.points.sort((a, b) => a[0] - b[0])
-        }
-        get(t) {
-          if (this.points.length === 0) return [0, 0, 0];
-          if (t <= this.points[0][0]) return [this.points[0][1], this.points[0][2], this.points[0][3]];
-          if (t >= this.points[this.points.length - 1][0]) {
-            const last = this.points[this.points.length - 1];
-            return [last[1], last[2], last[3]]
-          }
-          for (let i = 0; i < this.points.length - 1; i++) {
-            const p1 = this.points[i];
-            const p2 = this.points[i + 1];
-            if (t >= p1[0] && t <= p2[0]) {
-              const factor = (t - p1[0]) / (p2[0] - p1[0]);
-              return [Math.floor(p1[1] + (p2[1] - p1[1]) * factor), Math.floor(p1[2] + (p2[2] - p1[2]) * factor), Math.floor(p1[3] + (p2[3] - p1[3]) * factor)]
-            }
-          }
-          return [0, 0, 0]
-        }
-      }
-      class DeepSpaceGenerator {
-        constructor() {
-          this.createTexture()
-        }
-        createTexture() {
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 1024;
-          const ctx = canvas.getContext('2d');
-          const imageData = ctx.getImageData(0, 0, 1024, 1024);
-          const noise1 = new PerlinNoise(Math.random());
-          const noise2 = new PerlinNoise(Math.random());
-          const noise3 = new PerlinNoise(Math.random());
-          const gradient = new Gradient();
-          const colorThemes = [
-            [
-              [5, 5, 15],
-              [15, 25, 45],
-              [25, 15, 60],
-              [10, 5, 25]
-            ],
-            [
-              [15, 5, 5],
-              [45, 15, 25],
-              [60, 25, 15],
-              [25, 10, 5]
-            ],
-            [
-              [5, 15, 10],
-              [15, 45, 35],
-              [25, 60, 45],
-              [10, 25, 15]
-            ],
-            [
-              [15, 5, 15],
-              [35, 15, 45],
-              [50, 25, 60],
-              [20, 10, 25]
-            ]
-          ];
-          const theme = colorThemes[Math.floor(Math.random() * colorThemes.length)];
-          gradient.add([0, theme[0][0], theme[0][1], theme[0][2]]);
-          gradient.add([0.3, theme[1][0], theme[1][1], theme[1][2]]);
-          gradient.add([0.6, theme[2][0], theme[2][1], theme[2][2]]);
-          gradient.add([1, theme[3][0], theme[3][1], theme[3][2]]);
-          const data = imageData.data;
-          for (let y = 0; y < 1024; y++) {
-            for (let x = 0; x < 1024; x++) {
-              const nx = x / 1024 * 8;
-              const ny = y / 1024 * 8;
-              let noiseValue = noise1.turbulence2d(nx, ny, 8, 0.6);
-              noiseValue += noise2.turbulence2d(nx * 2, ny * 2, 4, 0.3) * 0.5;
-              noiseValue += noise3.noise(nx * 4, ny * 4, 0) * 0.3;
-              noiseValue = Math.pow(Math.max(0, Math.min(1, noiseValue)), 2);
-              const color = gradient.get(noiseValue);
-              const index = (y * 1024 + x) * 4;
-              data[index] = color[0];
-              data[index + 1] = color[1];
-              data[index + 2] = color[2];
-              data[index + 3] = 255
-            }
-          }
-          ctx.putImageData(imageData, 0, 0);
-          const texture = new THREE.CanvasTexture(canvas);
-          texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-          texture.repeat.set(1, 1);
-          texture.needsUpdate = !0;
-          const geometry = new THREE.PlaneGeometry(3000, 3000);
-          const material = new THREE.MeshBasicMaterial({
-            map: texture,
-            transparent: !1,
-              depthWrite: false,  // ADD THIS LINE
-        depthTest: true,     // ADD THIS LINE
-            opacity: 1
-          });
-          this.mesh = new THREE.Mesh(geometry, material);
-          this.mesh.position.z = -800;
-          this.mesh.renderOrder = -1000; 
-          this.texture = texture
-        }
-        update(playerX, playerZ) {
-          this.mesh.position.x = playerX * 0.2;
-          this.mesh.position.y = playerZ * 0.2;
-          this.texture.offset.x += 0.000005;
-          this.texture.offset.y += 0.000005;
-          this.texture.offset.x += playerX * 0.0000009;
-          this.texture.offset.y += playerZ * 0.0000009
-        }
-      }
-      class NebulaGenerator {
-        constructor() {
-          this.group = new THREE.Group();
-          this.createNebulas()
-        }
-        createNebulas() {
-          const nebulaColors = [
-  [[0,0,0],[30,60,120],[60,150,255],[120,200,255]],     // Brighter blue
-  [[0,0,0],[120,30,60],[255,80,150],[255,150,200]],     // Brighter pink
-  [[0,0,0],[30,80,60],[100,255,150],[150,255,200]],     // Brighter green
-  [[0,0,0],[80,30,120],[180,100,255],[220,150,255]],    // Brighter purple
-  [[0,0,0],[120,60,30],[255,150,100],[255,200,150]]     // Brighter orange
-];
 
-          for (let layer = 0; layer < 1; layer++) {
-            const nebulaTexture = this.createNebulaTexture(layer, nebulaColors[layer]);
-            const size = 800 + layer * 200;
-            const geometry = new THREE.PlaneGeometry(size, size);
-            const material = new THREE.MeshBasicMaterial({
-              map: nebulaTexture,
-              transparent: !0,
-              opacity: 0.33 - layer * 0.03,
-              blending: THREE.AdditiveBlending,    depthWrite: false,  // ADD THIS LINE
-            depthTest: true     // ADD THIS LINE
-            });
-            const nebula = new THREE.Mesh(geometry, material);
-  //          nebula.position.set((Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 1000, -300 - layer * 150);
-            // Change Z position:
-nebula.position.set(
-  (Math.random() - 0.5) * 1000,
-  (Math.random() - 0.5) * 1000,
-  -100 - layer * 50    // Closer to camera
-);
-            nebula.rotation.z = Math.random() * Math.PI * 2;
-             nebula.renderOrder = -900 + layer; 
-            this.group.add(nebula)
-          }
-        }
-        createNebulaTexture(layer, colorScheme) {
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-          const imageData = ctx.getImageData(0, 0, 512, 512);
-          const noise = new PerlinNoise(Math.random());
-          const gradient = new Gradient();
-          gradient.add([0, colorScheme[0][0], colorScheme[0][1], colorScheme[0][2]]);
-          gradient.add([0.2, colorScheme[1][0], colorScheme[1][1], colorScheme[1][2]]);
-          gradient.add([0.6, colorScheme[2][0], colorScheme[2][1], colorScheme[2][2]]);
-          gradient.add([1, colorScheme[3][0], colorScheme[3][1], colorScheme[3][2]]);
-          const data = imageData.data;
-          for (let y = 0; y < 512; y++) {
-            for (let x = 0; x < 512; x++) {
-              const nx = (x - 256) / 512 * 8;
-              const ny = (y - 256) / 512 * 8;
-              const distance = Math.sqrt(nx * nx + ny * ny);
-              const angle = Math.atan2(ny, nx);
-              const spiral = Math.sin(angle * 3 + distance * 2) * 0.3;
-              const radialFalloff = Math.max(0, (1 - distance / 4) + spiral * 0.2);
-              let noiseValue = noise.turbulence2d(x / 80, y / 80, 6, 0.6);
-              noiseValue += noise.turbulence2d(x / 40, y / 40, 4, 0.4) * 0.7;
-              noiseValue += noise.noise(x / 20, y / 20, layer * 5) * 0.5;
-              const flow = Math.sin(x / 30 + y / 20) * Math.cos(y / 25) * 0.3;
-              noiseValue += flow;
-              let intensity = noiseValue * radialFalloff;
-              intensity = Math.pow(Math.max(0, Math.min(1, intensity)), 1.8);
-              const color = gradient.get(intensity);
-              const index = (y * 512 + x) * 4;
-              data[index] = color[0];
-              data[index + 1] = color[1];
-              data[index + 2] = color[2];
-              data[index + 3] = Math.floor(intensity * 200 * radialFalloff)
-            }
-          }
-          ctx.putImageData(imageData, 0, 0);
-          const texture = new THREE.CanvasTexture(canvas);
-          texture.needsUpdate = !0;
-          return texture
-        }
-        update(playerX, playerZ) {
-          this.group.children.forEach((nebula, index) => {
-            const parallax = 0.005 + index * 0.02;
-            const targetX = playerX * parallax + (index - 2) * 200;
-            const targetY = playerZ * parallax + (index - 2) * 150;
-            nebula.position.x += (targetX - nebula.position.x) * 0.01;
-            nebula.position.y += (targetY - nebula.position.y) * 0.01;
-            nebula.rotation.z += 0.0001 * (index + 1)
-          })
-        }
-      }
-      class BackgroundManager {
-        constructor(scene) {
-          this.scene = scene;
-          this.createStarField();
-          this.createDeepSpace();
-          this.createNebulas()
-        }
-        createStarField() {
-          const starGeom = new THREE.BufferGeometry();
-          const starCount = CONFIG.space.starCount;
-          const positions = new Float32Array(starCount * 3);
-          const colors = new Float32Array(starCount * 3);
-          const sizes = new Float32Array(starCount);
-          for (let i = 0; i < starCount; i++) {
-            const i3 = i * 3;
-            positions[i3] = (Math.random() - 0.5) * CONFIG.space.size;
-            positions[i3 + 1] = (Math.random() - 0.5) * CONFIG.space.size;
-            positions[i3 + 2] = (Math.random() - 0.5) * CONFIG.space.size;
-            const starType = Math.random();
-            if (starType < 0.7) {
-              colors[i3] = colors[i3 + 1] = colors[i3 + 2] = 1.0
-            } else if (starType < 0.85) {
-              colors[i3] = 0.7;
-              colors[i3 + 1] = 0.8;
-              colors[i3 + 2] = 1.0
-            } else if (starType < 0.95) {
-              colors[i3] = 1.0;
-              colors[i3 + 1] = 1.0;
-              colors[i3 + 2] = 0.7
-            } else {
-              colors[i3] = 1.0;
-              colors[i3 + 1] = 0.7;
-              colors[i3 + 2] = 0.7
-            }
-            sizes[i] = Math.random() * 2 + 0.5
-          }
-          starGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-          starGeom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-          starGeom.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
-          const starMat = new THREE.PointsMaterial({
-            size: 1.0,
-            vertexColors: !0,
-            transparent: !0,
-            opacity: 0.8,
-            sizeAttenuation: !0
-          });
-          this.stars = new THREE.Points(starGeom, starMat);
-          this.scene.add(this.stars)
-        }
-        createDeepSpace() {
-          this.deepSpaceGenerator = new DeepSpaceGenerator();
-          this.scene.add(this.deepSpaceGenerator.mesh)
-        }
-        createNebulas() {
-          this.nebulaGenerator = new NebulaGenerator();
-          this.scene.add(this.nebulaGenerator.group)
-        }
-        update(playerX, playerZ) {
-          this.stars.rotation.y += CONFIG.space.rotSpeed;
-          if (this.deepSpaceGenerator) {
-            this.deepSpaceGenerator.update(playerX, playerZ)
-          }
-          if (this.nebulaGenerator) {
-            this.nebulaGenerator.update(playerX, playerZ)
-          }
-        }
-      }
-      class MultiplayerManager {
-          constructor(game) {
-              this.game = game;
-              this.peer = null;
-              this.connections = new Map(); // peerId -> connection
-              this.players = new Map(); // peerId -> player data
-              this.roomId = this.getRoomId();
-              this.myId = null;
-              this.syncInterval = null;
-              this.lastSyncTime = 0;
-              this.syncRate = 1000 / 20; // 20 FPS sync rate
-              
-              // WebSocket fallback
-              this.websocketFallback = null;
-              this.websocketMode = false;
-              
-              // Log multiplayer initialization
-              this.game.eventLogger?.logSystem(`🌐 Inicializando multijugador...`);
-              this.game.eventLogger?.logSystem(`🏠 Sala: ${this.roomId}`);
-              
-              this.setupPeer();
-          }
+    geometry.attributes.position.needsUpdate = true;
 
-          getRoomId() {
-              // Check URL parameter first
-              const urlParams = new URLSearchParams(window.location.search);
-              const roomParam = urlParams.get('room');
-              if (roomParam) return roomParam;
-              
-              // Check hash
-              const hash = window.location.hash.substring(1);
-              if (hash) return hash;
-              
-              // Generate a simple shared room based on current hour to help players find each other
-              const now = new Date();
-              const hourlyRoom = `lobby-${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}`;
-              
-              return hourlyRoom;
-          }
-
-          // Force refresh peer discovery
-          refreshPeerDiscovery() {
-              this.game.eventLogger?.logSystem(`🔄 Actualizando búsqueda de jugadores...`);
-              this.announcePresence();
-              
-              // Try to connect to any peers we might have missed
-              const presenceKey = `mp_presence_${this.roomId}`;
-              const presence = JSON.parse(localStorage.getItem(presenceKey) || '{}');
-              
-              Object.keys(presence).forEach(async (peerId) => {
-                  if (peerId !== this.myId && !this.connections.has(peerId)) {
-                      await this.connectToPeerWithRetry(peerId, 2);
-                  }
-              });
-          }
-
-          // Manual connection method for troubleshooting
-          manualConnect() {
-              const myId = this.myId;
-              if (!myId) {
-                  alert('Not connected to signaling server yet. Wait a moment and try again.');
-                  return;
-              }
-              
-              const peerId = prompt(`Your ID: ${myId}\n\nShare this ID with other player and get their ID.\n\nEnter other player's ID to connect:`);
-              if (peerId && peerId !== myId && peerId.length > 5) {
-                  this.game.eventLogger?.logSystem(`🔧 Conexión manual con ${peerId.substring(0, 8)}...`);
-                  this.connectToPeerWithRetry(peerId, 5);
-              }
-          }
-
-          // WebSocket fallback when WebRTC fails
-          setupWebSocketFallback() {
-              if (this.websocketFallback) return; // Already set up
-              
-              try {
-                  // Using a free WebSocket relay service
-                  this.websocketFallback = new WebSocket('wss://echo.websocket.org');
-                  
-                  this.websocketFallback.onopen = () => {
-                      this.game.eventLogger?.logSystem(`📡 Conectado vía WebSocket (modo respaldo)`);
-                      this.websocketMode = true;
-                      
-                      // Announce presence in room
-                      this.sendWebSocketMessage({
-                          type: 'join_room',
-                          room: this.roomId,
-                          player: this.getMyPlayerData()
-                      });
-                  };
-                  
-                  this.websocketFallback.onmessage = (event) => {
-                      try {
-                          const data = JSON.parse(event.data);
-                          if (data.room === this.roomId && data.sender !== this.myId) {
-                              this.handleWebSocketMessage(data);
-                          }
-                      } catch (e) {
-                          console.warn('Invalid WebSocket message:', e);
-                      }
-                  };
-                  
-                  this.websocketFallback.onerror = () => {
-                      this.game.eventLogger?.logSystem(`❌ WebSocket falló - modo offline`);
-                  };
-                  
-              } catch (err) {
-                  console.warn('WebSocket fallback failed:', err);
-                  this.game.eventLogger?.logSystem(`❌ Todos los métodos de conexión fallaron`);
-              }
-          }
-
-          sendWebSocketMessage(data) {
-              if (this.websocketFallback && this.websocketFallback.readyState === WebSocket.OPEN) {
-                  this.websocketFallback.send(JSON.stringify({
-                      ...data,
-                      room: this.roomId,
-                      sender: this.myId,
-                      timestamp: Date.now()
-                  }));
-              }
-          }
-
-          handleWebSocketMessage(data) {
-              switch (data.type) {
-                  case 'join_room':
-                      this.handleWebSocketPlayerJoin(data.sender, data.player);
-                      break;
-                  case 'player_update':
-                      this.handlePlayerUpdate(data.sender, data.player);
-                      break;
-                  case 'player_leave':
-                      this.handlePlayerLeave(data.sender);
-                      break;
-                  case 'event':
-                      this.handleRemoteEvent(data.event);
-                      break;
-              }
-          }
-
-          handleWebSocketPlayerJoin(peerId, playerData) {
-              // Similar to WebRTC join but through WebSocket
-              if (!this.players.has(peerId)) {
-                  const remotePlayer = {
-                      id: peerId,
-                      ship: this.createRemotePlayerShip(playerData),
-                      lastUpdate: Date.now(),
-                      ...playerData
-                  };
-                  
-                  this.players.set(peerId, remotePlayer);
-                  this.scene.add(remotePlayer.ship);
-                  
-                  const shipType = playerData.shipType || 'desconocida';
-                  this.game.eventLogger?.logSystem(`🌐 ${peerId.substring(0, 8)} se unió vía WebSocket (${shipType})`);
-                  
-                  // Send our data back
-                  this.sendWebSocketMessage({
-                      type: 'join_room',
-                      player: this.getMyPlayerData()
-                  });
-              }
-          }
-
-          async setupPeer() {
-              // Import PeerJS from CDN
-              if (!window.Peer) {
-                  await this.loadPeerJS();
-              }
-
-              // Create peer with comprehensive STUN/TURN servers
-              this.peer = new Peer(null, {
-                  debug: 1,
-                  config: {
-                      'iceServers': [
-                          // Google's free STUN servers (always free, no signup)
-                          { urls: 'stun:stun.l.google.com:19302' },
-                          { urls: 'stun:stun1.l.google.com:19302' },
-                          
-                          // Cloudflare STUN (free, no signup)
-                          { urls: 'stun:stun.cloudflare.com:3478' },
-                          
-                          // Option 1: Metered.ca FREE TURN (signup required)
-                          // Go to https://www.metered.ca/tools/openrelay/ and get free credentials
-                          // Replace with your actual credentials:
-                          /*
-                          {
-                              urls: 'turn:a.relay.metered.ca:80',
-                              username: 'YOUR_USERNAME_HERE',
-                              credential: 'YOUR_PASSWORD_HERE'
-                          },
-                          {
-                              urls: 'turn:a.relay.metered.ca:80?transport=tcp',
-                              username: 'YOUR_USERNAME_HERE', 
-                              credential: 'YOUR_PASSWORD_HERE'
-                          },
-                          {
-                              urls: 'turn:a.relay.metered.ca:443',
-                              username: 'YOUR_USERNAME_HERE',
-                              credential: 'YOUR_PASSWORD_HERE'
-                          },
-                          */
-                          
-                          // Option 2: Open Relay Project (truly free, no signup)
-                          {
-                              urls: 'turn:openrelay.metered.ca:80',
-                              username: 'openrelayproject',
-                              credential: 'openrelayproject'
-                          },
-                          {
-                              urls: 'turn:openrelay.metered.ca:80?transport=tcp',
-                              username: 'openrelayproject',
-                              credential: 'openrelayproject'
-                          },
-                          
-                          // Option 3: Backup STUN servers
-                          { urls: 'stun:stun.relay.metered.ca:80' },
-                          { urls: 'stun:global.stun.twilio.com:3478' }
-                      ],
-                      'iceCandidatePoolSize': 10,
-                      'iceTransportPolicy': 'all',
-                      'bundlePolicy': 'max-bundle',
-                      'rtcpMuxPolicy': 'require'
-                  }
-              });
-
-              this.peer.on('open', (id) => {
-                  this.myId = id;
-                  console.log('Connected with ID:', id);
-                  this.game.eventLogger?.logSystem(`🔗 Conectado al servidor multijugador`);
-                  this.game.eventLogger?.logSystem(`🆔 Tu ID: ${id.substring(0, 8)}...`);
-                  this.discoverPeers();
-                  this.startSyncLoop();
-                  
-                  // Auto-refresh peer discovery every 30 seconds to find new players
-                  setInterval(() => {
-                      if (this.connections.size === 0) {
-                          this.refreshPeerDiscovery();
-                      }
-                  }, 30000);
-              });
-
-              this.peer.on('connection', (conn) => {
-                  this.handleIncomingConnection(conn);
-              });
-
-              this.peer.on('error', (err) => {
-                  console.warn('Peer error:', err);
-                  this.game.eventLogger?.logSystem(`❌ Error de conexión: ${err.type || 'Desconocido'}`);
-                  
-                  // If WebRTC completely fails, try WebSocket fallback
-                  if (err.type === 'network' || err.type === 'server-error') {
-                      this.game.eventLogger?.logSystem(`🔄 Intentando conexión WebSocket como respaldo...`);
-                      this.setupWebSocketFallback();
-                  }
-              });
-          }
-
-          async loadPeerJS() {
-              return new Promise((resolve, reject) => {
-                  const script = document.createElement('script');
-                  script.src = 'https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js';
-                  script.onload = resolve;
-                  script.onerror = reject;
-                  document.head.appendChild(script);
-              });
-          }
-
-          async discoverPeers() {
-              // Enhanced peer discovery using multiple methods
-              this.game.eventLogger?.logSystem(`🏠 Buscando jugadores en sala: ${this.roomId}`);
-              
-              // Method 1: Try localStorage first (same device/browser)
-              const storageKey = `mp_room_${this.roomId}`;
-              const localPeers = JSON.parse(localStorage.getItem(storageKey) || '[]');
-              
-              // Method 2: Use PeerJS room discovery with periodic announcements
-              this.announcePresence();
-              this.startRoomBroadcast();
-              
-              // Add our ID to local storage
-              const updatedPeers = [...localPeers.filter(id => id !== this.myId), this.myId];
-              localStorage.setItem(storageKey, JSON.stringify(updatedPeers));
-              
-              if (localPeers.length > 0) {
-                  this.game.eventLogger?.logSystem(`👥 Encontrados ${localPeers.length} jugadores locales`);
-                  
-                  // Connect to local peers
-                  for (const peerId of localPeers) {
-                      if (peerId !== this.myId && !this.connections.has(peerId)) {
-                          this.game.eventLogger?.logSystem(`📡 Conectando con ${peerId.substring(0, 8)}...`);
-                          await this.connectToPeerWithRetry(peerId);
-                      }
-                  }
-              } else {
-                  this.game.eventLogger?.logSystem(`🔍 Esperando otros jugadores...`);
-              }
-
-              // Clean up disconnected peers periodically
-              setInterval(() => this.cleanupPeers(), 10000);
-          }
-
-          // Announce presence in the room using a known pattern
-          announcePresence() {
-              // Create a room announcement peer ID that others can discover
-              const roomAnnouncement = `room_${this.roomId}_${Date.now()}`;
-              
-              // Try to connect to predictable room IDs that other players might be using
-              const roomPatterns = [
-                  `${this.roomId}_host`,
-                  `${this.roomId}_player1`,
-                  `${this.roomId}_player2`,
-                  `${this.roomId}_player3`
-              ];
-              
-              roomPatterns.forEach(async (pattern) => {
-                  if (pattern !== this.myId) {
-                      setTimeout(() => {
-                          this.tryConnectToRoomPeer(pattern);
-                      }, Math.random() * 2000); // Random delay to avoid collision
-                  }
-              });
-          }
-
-          async tryConnectToRoomPeer(peerId) {
-              try {
-                  const conn = this.peer.connect(peerId, { 
-                      reliable: true,
-                      serialization: 'json'
-                  });
-                  
-                  conn.on('open', () => {
-                      this.game.eventLogger?.logSystem(`🎯 Encontrado jugador en sala: ${peerId.substring(0, 8)}`);
-                  });
-                  
-                  this.handleConnection(conn);
-              } catch (err) {
-                  // Silently fail for room discovery attempts
-                  console.log('Room discovery attempt failed:', peerId);
-              }
-          }
-
-          startRoomBroadcast() {
-              // Periodically announce our presence for new players to find us
-              this.roomBroadcastInterval = setInterval(() => {
-                  // Update our presence in localStorage with timestamp
-                  const storageKey = `mp_presence_${this.roomId}`;
-                  const presence = JSON.parse(localStorage.getItem(storageKey) || '{}');
-                  presence[this.myId] = Date.now();
-                  
-                  // Remove old presence records (older than 30 seconds)
-                  const now = Date.now();
-                  Object.keys(presence).forEach(id => {
-                      if (now - presence[id] > 30000) {
-                          delete presence[id];
-                      }
-                  });
-                  
-                  localStorage.setItem(storageKey, JSON.stringify(presence));
-                  
-                  // Try to connect to any new peers we discover
-                  Object.keys(presence).forEach(async (peerId) => {
-                      if (peerId !== this.myId && !this.connections.has(peerId)) {
-                          await this.connectToPeerWithRetry(peerId);
-                      }
-                  });
-              }, 5000); // Every 5 seconds
-          }
-
-          async connectToPeerWithRetry(peerId, maxRetries = 3) {
-              for (let attempt = 1; attempt <= maxRetries; attempt++) {
-                  try {
-                      this.game.eventLogger?.logSystem(`📡 Intento ${attempt}/${maxRetries} conectando con ${peerId.substring(0, 8)}`);
-                      
-                      const conn = this.peer.connect(peerId, { 
-                          reliable: true,
-                          serialization: 'json'
-                      });
-                      
-                      // Set up connection timeout
-                      const timeout = new Promise((_, reject) => 
-                          setTimeout(() => reject(new Error('Connection timeout')), 10000)
-                      );
-                      
-                      const connection = new Promise((resolve) => {
-                          conn.on('open', () => resolve(conn));
-                          conn.on('error', (err) => {
-                              throw new Error(`Connection error: ${err.type || err.message}`);
-                          });
-                      });
-                      
-                      // Race between connection and timeout
-                      await Promise.race([connection, timeout]);
-                      
-                      this.handleConnection(conn);
-                      this.game.eventLogger?.logSystem(`✅ Conectado con ${peerId.substring(0, 8)} (intento ${attempt})`);
-                      return true;
-                      
-                  } catch (err) {
-                      console.warn(`Connection attempt ${attempt} failed:`, err);
-                      
-                      if (attempt === maxRetries) {
-                          this.game.eventLogger?.logSystem(`❌ Falló conexión con ${peerId.substring(0, 8)} (${maxRetries} intentos)`);
-                          return false;
-                      } else {
-                          // Wait before retry with exponential backoff
-                          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
-                      }
-                  }
-              }
-              return false;
-          }
-
-          async connectToPeer(peerId) {
-              return this.connectToPeerWithRetry(peerId, 1);
-          }
-
-          handleIncomingConnection(conn) {
-              this.game.eventLogger?.logSystem(`📞 Conexión entrante de ${conn.peer.substring(0, 8)}`);
-              this.handleConnection(conn);
-          }
-
-          handleConnection(conn) {
-              // Add connection state logging
-              conn.on('open', () => {
-                  console.log('Connected to peer:', conn.peer);
-                  this.connections.set(conn.peer, conn);
-                  
-                  // Log successful connection locally
-                  this.game.eventLogger?.logSystem(`✅ Conectado con ${conn.peer.substring(0, 8)}`);
-                  
-                  // Send initial player data
-                  this.sendToPlayer(conn.peer, {
-                      type: 'player_join',
-                      player: this.getMyPlayerData()
-                  });
-
-                  // Broadcast connection to all other players
-                  this.broadcastEvent(`🔗 ${conn.peer.substring(0, 8)} se conectó`, 'system');
-              });
-
-              conn.on('data', (data) => {
-                  this.handleMessage(conn.peer, data);
-              });
-
-              conn.on('close', () => {
-                  console.log('Connection closed with:', conn.peer);
-                  this.game.eventLogger?.logSystem(`🔌 ${conn.peer.substring(0, 8)} se desconectó`);
-                  this.broadcastEvent(`📴 ${conn.peer.substring(0, 8)} se desconectó`, 'system');
-                  this.handlePlayerLeave(conn.peer);
-              });
-
-              conn.on('error', (err) => {
-                  console.warn('Connection error:', err);
-                  this.game.eventLogger?.logSystem(`⚠️ Error con ${conn.peer.substring(0, 8)}: ${err.type || 'Desconocido'}`);
-                  this.handlePlayerLeave(conn.peer);
-              });
-
-              // Add ICE connection state monitoring
-              if (conn.peerConnection) {
-                  conn.peerConnection.oniceconnectionstatechange = () => {
-                      const state = conn.peerConnection.iceConnectionState;
-                      console.log(`ICE connection state with ${conn.peer}:`, state);
-                      
-                      if (state === 'failed' || state === 'disconnected') {
-                          this.game.eventLogger?.logSystem(`🧊 ICE falló con ${conn.peer.substring(0, 8)} (${state})`);
-                          setTimeout(() => {
-                              if (conn.peerConnection.iceConnectionState === 'failed') {
-                                  this.handlePlayerLeave(conn.peer);
-                              }
-                          }, 5000); // Give it 5 seconds to recover
-                      } else if (state === 'connected') {
-                          this.game.eventLogger?.logSystem(`🧊 ICE conectado con ${conn.peer.substring(0, 8)}`);
-                      }
-                  };
-              }
-          }
-
-          handleMessage(fromPeer, data) {
-              switch (data.type) {
-                  case 'player_join':
-                      this.handlePlayerJoin(fromPeer, data.player);
-                      break;
-                  case 'player_update':
-                      this.handlePlayerUpdate(fromPeer, data.player);
-                      break;
-                  case 'player_leave':
-                      this.handlePlayerLeave(fromPeer);
-                      break;
-                  case 'event':
-                      this.handleRemoteEvent(data.event);
-                      break;
-              }
-          }
-
-          handlePlayerJoin(peerId, playerData) {
-              // Create visual representation of the remote player
-              const remotePlayer = {
-                  id: peerId,
-                  ship: this.createRemotePlayerShip(playerData),
-                  lastUpdate: Date.now(),
-                  ...playerData
-              };
-              
-              this.players.set(peerId, remotePlayer);
-              this.game.scene.add(remotePlayer.ship);
-              
-              // Log player join locally and broadcast to others
-              const shipType = playerData.shipType || 'desconocida';
-              this.game.eventLogger?.logSystem(`🚀 ${peerId.substring(0, 8)} se unió (${shipType})`);
-              this.broadcastEvent(`👋 ${peerId.substring(0, 8)} entró al juego`, 'player-join');
-              
-              // Send our data back if we haven't already
-              if (!this.connections.has(peerId)) return;
-              
-              this.sendToPlayer(peerId, {
-                  type: 'player_join',
-                  player: this.getMyPlayerData()
-              });
-          }
-
-          handlePlayerUpdate(peerId, playerData) {
-              const player = this.players.get(peerId);
-              if (!player) return;
-
-              // Smooth interpolation for position updates
-              const target = {
-                  x: playerData.x,
-                  y: playerData.y || 5,
-                  z: playerData.z
-              };
-
-              // Lerp to new position for smooth movement
-              if (player.ship) {
-                  const lerpFactor = 0.3;
-                  player.ship.position.lerp(target, lerpFactor);
-                  player.ship.rotation.y = playerData.rotation || 0;
-              }
-
-              // Update other data
-              Object.assign(player, playerData);
-              player.lastUpdate = Date.now();
-          }
-
-          handlePlayerLeave(peerId) {
-              const player = this.players.get(peerId);
-              if (player) {
-                  if (player.ship) {
-                      this.game.scene.remove(player.ship);
-                  }
-                  this.players.delete(peerId);
-                  
-                  // Log player leave locally only (don't broadcast as they might not receive it)
-                  this.game.eventLogger?.logSystem(`👋 ${peerId.substring(0, 8)} salió del juego`);
-              }
-              
-              this.connections.delete(peerId);
-              
-              // Update localStorage
-              const storageKey = `mp_room_${this.roomId}`;
-              const peers = JSON.parse(localStorage.getItem(storageKey) || '[]');
-              const updatedPeers = peers.filter(id => id !== peerId);
-              localStorage.setItem(storageKey, JSON.stringify(updatedPeers));
-          }
-
-          handleRemoteEvent(event) {
-              // Handle events from other players
-              if (this.game.eventLogger) {
-                  this.game.eventLogger.logEvent(event.message, event.type);
-              }
-          }
-
-          createRemotePlayerShip(playerData) {
-              // Create a ship using the same factory but with different colors
-              const ship = ShipFactory.create(playerData.shipType || 'fighter');
-              
-              // Make it visually distinct (different color/transparency)
-              ship.traverse((child) => {
-                  if (child.isMesh) {
-                      child.material = child.material.clone();
-                      child.material.transparent = true;
-                      child.material.opacity = 0.8;
-                      
-                      // Tint with a different color
-                      const hue = this.hashStringToHue(playerData.id || 'default');
-                      child.material.color.multiplyScalar(0.7);
-                      child.material.emissive = new THREE.Color().setHSL(hue, 0.5, 0.3);
-                  }
-              });
-
-              return ship;
-          }
-
-          hashStringToHue(str) {
-              let hash = 0;
-              for (let i = 0; i < str.length; i++) {
-                  hash = str.charCodeAt(i) + ((hash << 5) - hash);
-              }
-              return (hash % 360) / 360;
-          }
-
-          getMyPlayerData() {
-              if (!this.game.playerShip) return {};
-              
-              return {
-                  id: this.myId,
-                  x: this.game.playerShip.position.x,
-                  y: this.game.playerShip.position.y,
-                  z: this.game.playerShip.position.z,
-                  rotation: this.game.playerShip.rotation.y,
-                  health: this.game.player.health,
-                  shipType: this.game.selectedShipType,
-                  score: this.game.player.score
-              };
-          }
-
-          startSyncLoop() {
-              this.syncInterval = setInterval(() => {
-                  if (this.connections.size > 0 && this.game.gameStarted && this.game.playerShip) {
-                      this.broadcastPlayerUpdate();
-                  }
-                  this.cleanupStaleePlayers();
-                  this.logConnectionStatus();
-              }, this.syncRate);
-          }
-
-          // Log connection status every 30 seconds
-          logConnectionStatus() {
-              if (Date.now() % 30000 < this.syncRate) { // Every ~30 seconds
-                  if (this.connections.size > 0) {
-                      this.game.eventLogger?.logSystem(`📊 ${this.connections.size + 1} jugadores conectados`);
-                  }
-              }
-          }
-
-          broadcastPlayerUpdate() {
-              const playerData = this.getMyPlayerData();
-              
-              if (this.websocketMode) {
-                  this.sendWebSocketMessage({
-                      type: 'player_update',
-                      player: playerData
-                  });
-              } else {
-                  this.broadcast({
-                      type: 'player_update',
-                      player: playerData
-                  });
-              }
-          }
-
-          broadcast(message) {
-              if (this.websocketMode) {
-                  this.sendWebSocketMessage(message);
-              } else {
-                  this.connections.forEach((conn) => {
-                      if (conn.open) {
-                          try {
-                              conn.send(message);
-                          } catch (err) {
-                              console.warn('Failed to send to peer:', conn.peer, err);
-                          }
-                      }
-                  });
-              }
-          }
-
-          broadcastEvent(message, type = 'system') {
-              if (this.websocketMode) {
-                  this.sendWebSocketMessage({
-                      type: 'event',
-                      event: { message, type }
-                  });
-              } else {
-                  this.broadcast({
-                      type: 'event',
-                      event: { message, type }
-                  });
-              }
-          }
-
-          // Get connection diagnostics
-          getDiagnostics() {
-              return {
-                  myId: this.myId,
-                  roomId: this.roomId,
-                  connections: this.connections.size,
-                  players: this.players.size,
-                  peerState: this.peer ? this.peer._open : 'closed',
-                  websocketMode: this.websocketMode,
-                  websocketState: this.websocketFallback ? this.websocketFallback.readyState : 'none'
-              };
-          }
-
-          sendToPlayer(peerId, message) {
-              const conn = this.connections.get(peerId);
-              if (conn && conn.open) {
-                  try {
-                      conn.send(message);
-                  } catch (err) {
-                      console.warn('Failed to send to player:', peerId, err);
-                  }
-              }
-          }
-
-          broadcastEvent(message, type = 'system') {
-              this.broadcast({
-                  type: 'event',
-                  event: { message, type }
-              });
-          }
-
-          cleanupStaleePlayers() {
-              const now = Date.now();
-              const timeout = 10000; // 10 seconds
-
-              this.players.forEach((player, peerId) => {
-                  if (now - player.lastUpdate > timeout) {
-                      this.game.eventLogger?.logSystem(`⏰ ${peerId.substring(0, 8)} desconectado (timeout)`);
-                      this.handlePlayerLeave(peerId);
-                  }
-              });
-          }
-
-          cleanupPeers() {
-              const storageKey = `mp_room_${this.roomId}`;
-              const peers = JSON.parse(localStorage.getItem(storageKey) || '[]');
-              
-              // Keep only connected peers and ourselves
-              const activePeers = [this.myId, ...Array.from(this.connections.keys())];
-              const cleanedPeers = peers.filter(id => activePeers.includes(id));
-              
-              localStorage.setItem(storageKey, JSON.stringify(cleanedPeers));
-          }
-
-          // Public methods for game integration
-          getConnectedPlayers() {
-              return Array.from(this.players.values());
-          }
-
-          getPlayerPositions() {
-              const positions = [];
-              this.players.forEach((player) => {
-                  if (player.ship) {
-                      positions.push({
-                          id: player.id,
-                          position: player.ship.position,
-                          health: player.health || 100
-                      });
-                  }
-              });
-              return positions;
-          }
-
-          shutdown() {
-              if (this.syncInterval) {
-                  clearInterval(this.syncInterval);
-              }
-              
-              if (this.roomBroadcastInterval) {
-                  clearInterval(this.roomBroadcastInterval);
-              }
-
-              // Notify others we're leaving
-              this.broadcast({
-                  type: 'player_leave'
-              });
-
-              // Close WebSocket fallback
-              if (this.websocketFallback) {
-                  this.sendWebSocketMessage({
-                      type: 'player_leave'
-                  });
-                  this.websocketFallback.close();
-                  this.websocketFallback = null;
-              }
-
-              // Close all WebRTC connections
-              this.connections.forEach((conn) => {
-                  conn.close();
-              });
-
-              // Clean up our peer
-              if (this.peer) {
-                  this.peer.destroy();
-              }
-
-              // Remove from localStorage
-              const storageKey = `mp_room_${this.roomId}`;
-              const peers = JSON.parse(localStorage.getItem(storageKey) || '[]');
-              const updatedPeers = peers.filter(id => id !== this.myId);
-              localStorage.setItem(storageKey, JSON.stringify(updatedPeers));
-              
-              // Clean up presence
-              const presenceKey = `mp_presence_${this.roomId}`;
-              const presence = JSON.parse(localStorage.getItem(presenceKey) || '{}');
-              delete presence[this.myId];
-              localStorage.setItem(presenceKey, JSON.stringify(presence));
-              
-              this.game.eventLogger?.logSystem(`👋 Desconectado del multijugador`);
-          }
-      }
-      class MinimapManager {
-        constructor() {
-          this.canvas = document.getElementById('minimapCanvas');
-          this.ctx = this.canvas.getContext('2d');
-          this.expanded = !1;
-            this.waypoint = null;
-          this.setupEvents()
-        }
-        hashStringToHue(str) {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return ((hash % 360) + 360) % 360 / 360;
-}
-setupEvents(){
-    document.getElementById('minimapToggle').addEventListener('click',()=>{
-        this.toggleExpanded();
-    });
-    
-    // Desktop click events - only when expanded, with delay to prevent accidental clicks
-    this.canvas.addEventListener('click',(e)=>{
-        if(this.expanded){
-            e.preventDefault();
-            e.stopPropagation();
-            // Agregar pequeño delay para evitar clicks accidentales durante disparos
-            setTimeout(() => {
-                this.setWaypoint(e);
-            }, 50);
-        }
-    });
-    
-    // Mobile touch events - only when expanded
-    this.canvas.addEventListener('touchstart',(e)=>{
-        if(this.expanded){
-            e.preventDefault();
-            e.stopPropagation();
-        }
-    });
-    
-    this.canvas.addEventListener('touchend',(e)=>{
-        if(this.expanded){
-            e.preventDefault();
-            e.stopPropagation();
-            const touch=e.changedTouches[0];
-            if(touch){
-                const touchEvent={clientX:touch.clientX,clientY:touch.clientY};
-                // Agregar pequeño delay para evitar touches accidentales durante disparos
-                setTimeout(() => {
-                    this.setWaypoint(touchEvent);
-                }, 50);
-            }
-        }
-    });
-    
-    this.canvas.addEventListener('touchmove',(e)=>{
-        if(this.expanded){
-            e.preventDefault();
-        }
-    });
-}
-
-        updateWaypoint() {
-    if (this.waypoint && this.waypoint.type === 'planet' && this.waypoint.planet) {
-        // Update waypoint position to follow the planet
-        this.waypoint.x = this.waypoint.planet.center.x;
-        this.waypoint.z = this.waypoint.planet.center.z;
-    }
-}
-setWaypoint(event){
-    const rect=this.canvas.getBoundingClientRect();
-    
-    // Get actual canvas size (not just CSS size)
-    const canvasWidth = this.canvas.width;
-    const canvasHeight = this.canvas.height;
-    
-    // Calculate click position relative to canvas, accounting for any scaling
-    const scaleX = canvasWidth / rect.width;
-    const scaleY = canvasHeight / rect.height;
-    
-    const clickX = (event.clientX - rect.left) * scaleX;
-    const clickY = (event.clientY - rect.top) * scaleY;
-    
-    const size = this.expanded ? 300 : 120;
-    const scale = this.expanded ? 0.8 : 0.3;
-    const centerX = size / 2;
-    const centerY = size / 2;
-    
-    // Convert canvas coordinates to world coordinates
-    const worldX = (clickX - centerX) / scale + game.playerShip.position.x;
-    const worldZ = (clickY - centerY) / scale + game.playerShip.position.z;
-    
-    let targetPlanet = null;
-    let minDistance = Infinity;
-    
-    // Check for planet clicks with better precision
-    game.planets.forEach(planet => {
-        if(planet.destroyed) return;
-        
-        const distance = Math.sqrt(Math.pow(worldX - planet.center.x, 2) + Math.pow(worldZ - planet.center.z, 2));
-        const clickRadius = Math.max(planet.config.radius + 10, 20); // Increased minimum click radius for mobile
-        
-        if(distance < clickRadius && distance < minDistance){
-            minDistance = distance;
-            targetPlanet = planet;
-        }
-    });
-    
-    if(targetPlanet){
-        this.waypoint = {
-            x: targetPlanet.center.x,
-            z: targetPlanet.center.z,
-            planet: targetPlanet,
-            type: 'planet'
-        };
+    // 🔧 CONTROL DE SUAVIZADO
+    if (style === 'lowpoly' || style === 'sharp' || style === 'terraced') {
+      // Una normal por cara: bordes marcados
+      geometry = geometry.toNonIndexed();
+      geometry.computeVertexNormals();
     } else {
-        this.waypoint = {
-            x: worldX,
-            z: worldZ,
-            type: 'static'
-        };
+      // Computar normales suaves para apariencia "blobby"
+      geometry.computeVertexNormals();
     }
-    
-    this.showWaypointSetFeedback(event.clientX, event.clientY);
+
+    return geometry;
+  }
+  static create(index, body, config = this.configs.find((c) => c.dialogue.name === body.config.name)) {
+    const radius = body ? body.config.radius : config.radius;
+    const { irregularity = 0.3, style = 'medium' } = config;
+    const geometry =
+      irregularity === 0
+        ? new THREE.SphereGeometry(radius, 32, 24)
+        : this.createIrregularPlanet(radius, irregularity, style);
+    let material;
+    if (body) {
+      const types = ['rocky', 'rocky', 'ice', 'rocky', 'rocky', 'gas'];
+      const map = this.createPlanetTexture(config.color, radius, types[index]);
+      material = new THREE.MeshLambertMaterial({ color: config.color, map });
+    } else {
+      material = new THREE.MeshBasicMaterial({ color: config.color }); // el sol no recibe luz: siempre a pleno color
+    }
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    return {
+      mesh,
+      body,
+      center: new THREE.Vector3(body ? body.x : 0, 0, body ? body.z : 0),
+      config: { ...config, radius }
+    };
+  }
 }
-        toggleExpanded() {
-          this.expanded = !this.expanded;
-          const minimap = document.getElementById('minimap');
-          const toggle = document.getElementById('minimapToggle');
-          if (this.expanded) {
-            minimap.classList.add('expanded');
-            toggle.textContent = '⊟';
-            this.canvas.width = this.canvas.height = 300
-          } else {
-            minimap.classList.remove('expanded');
-            toggle.textContent = '⊞';
-            this.canvas.width = this.canvas.height = 120
-          }
-        }
-update(playerPos, planets, enemies, otherPlayers = []) {
-    const ctx=this.ctx;
-    const size=this.expanded?300:120;
-    const scale=this.expanded?0.8:0.3;
-    const centerX=size/2;
-    const centerY=size/2;
-    
-    ctx.clearRect(0,0,size,size);
-    ctx.fillStyle='rgba(0, 0, 20, 0.9)';
-    ctx.fillRect(0,0,size,size);
-    ctx.strokeStyle='rgba(79, 172, 254, 0.3)';
-    ctx.lineWidth=1;
-    ctx.strokeRect(1,1,size-2,size-2);
-    
-    // Draw orbits when expanded - show all planet orbits
-    if(this.expanded){
-        planets.forEach(planet=>{
-            if(planet.destroyed) return;
-            
-            // Use the correct orbit properties from the planet object
-            const orbitCenterX = (planet.orbitCenter.x - playerPos.x) * scale + centerX;
-            const orbitCenterY = (planet.orbitCenter.z - playerPos.z) * scale + centerY;
-            const orbitRadius = planet.orbitDistance * scale;
-            
-            // Show orbit if it has a meaningful radius (skip the sun at center)
-            if(orbitRadius > 1) {
-                ctx.strokeStyle = 'rgba(150, 150, 150, 0.4)';
-                ctx.lineWidth = 1;
-                ctx.setLineDash([4, 4]);
-                ctx.beginPath();
-                ctx.arc(orbitCenterX, orbitCenterY, orbitRadius, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.setLineDash([]);
-            }
-        });
+class PerlinNoise {
+  constructor(seed = Math.random()) {
+    this.seed = seed;
+    this.p = [];
+    for (let i = 0; i < 512; i++) {
+      this.p[i] = Math.floor(Math.random() * 256);
     }
-    
-    // Draw planets - show all planets when expanded, with broader view when collapsed
-    planets.forEach(planet=>{
-        if(planet.destroyed) return;
-        
-        const relX = (planet.center.x - playerPos.x) * scale + centerX;
-        const relY = (planet.center.z - playerPos.z) * scale + centerY;
-        
-        // Expanded minimap shows all planets, collapsed shows nearby ones
-        const boundary = this.expanded ? size * 2 : 10; // Much larger boundary for expanded view
-        
-        if(relX >= -boundary && relX <= size + boundary && relY >= -boundary && relY <= size + boundary){
-            const radius = Math.max(2, planet.config.radius * scale * 0.3);
-            ctx.fillStyle = `#${planet.config.color.toString(16).padStart(6, '0')}`;
-            ctx.beginPath();
-            ctx.arc(relX, relY, radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-            
-            if(this.expanded && planet.config.dialogue){
-                ctx.fillStyle = '#ffffff';
-                ctx.font = '10px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText(planet.config.dialogue.name, relX, relY - radius - 5);
-            }
-        }
-    });
-    
-    // Draw enemies
-    enemies.forEach(enemy=>{
-        if(enemy.health<=0)return;
-        const relX=(enemy.mesh.position.x-playerPos.x)*scale+centerX;
-        const relY=(enemy.mesh.position.z-playerPos.z)*scale+centerY;
-        
-        if(relX>=-5&&relX<=size+5&&relY>=-5&&relY<=size+5){
-            ctx.fillStyle=enemy.attacking?'#ff4757':'#ff9f43';
-            ctx.beginPath();
-            ctx.arc(relX,relY,2,0,Math.PI*2);
-            ctx.fill();
-        }
-    });
-    otherPlayers.forEach(player => {
-        if (!player.position) return;
-        const relX = (player.position.x - playerPos.x) * scale + centerX;
-        const relY = (player.position.z - playerPos.z) * scale + centerY;
-        
-        if (relX >= -5 && relX <= size + 5 && relY >= -5 && relY <= size + 5) {
-            // Draw player with unique color
-            const hue = this.hashStringToHue(player.id || 'default');
-            ctx.fillStyle = `hsl(${hue * 360}, 70%, 60%)`;
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.arc(relX, relY, 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            
-            // Health indicator
-            if (player.health && player.health < 100) {
-                const healthBarWidth = 12;
-                const healthBarHeight = 2;
-                const healthPercent = player.health / 100;
-                
-                ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
-                ctx.fillRect(relX - healthBarWidth/2, relY - 8, healthBarWidth, healthBarHeight);
-                
-                ctx.fillStyle = 'rgba(0, 255, 0, 0.8)';
-                ctx.fillRect(relX - healthBarWidth/2, relY - 8, healthBarWidth * healthPercent, healthBarHeight);
-            }
-        }
-    });
-    // Draw waypoint
-    if(this.waypoint){
-        const waypointX=(this.waypoint.x-playerPos.x)*scale+centerX;
-        const waypointY=(this.waypoint.z-playerPos.z)*scale+centerY;
-        
-        if(waypointX>=-10&&waypointX<=size+10&&waypointY>=-10&&waypointY<=size+10){
-            ctx.fillStyle='#feca57';
-            ctx.strokeStyle='#ffffff';
-            ctx.lineWidth=2;
-            ctx.beginPath();
-            ctx.arc(waypointX,waypointY,4,0,Math.PI*2);
-            ctx.fill();
-            ctx.stroke();
-            
-            ctx.strokeStyle='#000000';
-            ctx.lineWidth=1;
-            ctx.beginPath();
-            ctx.moveTo(waypointX-2,waypointY-2);
-            ctx.lineTo(waypointX+2,waypointY+2);
-            ctx.moveTo(waypointX+2,waypointY-2);
-            ctx.lineTo(waypointX-2,waypointY+2);
-            ctx.stroke();
-        }
-        
-        // Draw waypoint compass arrow
-        const dx=this.waypoint.x-playerPos.x;
-        const dz=this.waypoint.z-playerPos.z;
-        const distance=Math.sqrt(dx*dx+dz*dz);
-        
-        if(distance>5){
-            const angle=Math.atan2(dx,dz);
-            const compassRadius=size*0.35;
-            const arrowX=centerX+Math.sin(angle)*compassRadius;
-            const arrowY=centerY+Math.cos(angle)*compassRadius;
-            
-            ctx.strokeStyle='#feca57';
-            ctx.fillStyle='#feca57';
-            ctx.lineWidth=2;
-            const arrowSize=6;
-            ctx.beginPath();
-            ctx.moveTo(arrowX,arrowY);
-            ctx.lineTo(arrowX-arrowSize*Math.sin(angle+0.5),arrowY-arrowSize*Math.cos(angle+0.5));
-            ctx.lineTo(arrowX-arrowSize*Math.sin(angle-0.5),arrowY-arrowSize*Math.cos(angle-0.5));
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-        }
+    for (let i = 0; i < 256; i++) {
+      this.p[256 + i] = this.p[i];
     }
-    
-    // Draw player
-    ctx.fillStyle='#00f2fe';
-    ctx.strokeStyle='#ffffff';
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.arc(centerX,centerY,4,0,Math.PI*2);
-    ctx.fill();
-    ctx.stroke();
-    
-    // Draw player direction indicator
-    const angle=Math.atan2(0,1);
-    const arrowLength=8;
-    const arrowX=centerX+Math.cos(angle)*arrowLength;
-    const arrowY=centerY+Math.sin(angle)*arrowLength;
-    ctx.strokeStyle='#00f2fe';
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.moveTo(centerX,centerY);
-    ctx.lineTo(arrowX,arrowY);
-    ctx.stroke();
+  }
+  fade(t) {
+    return t * t * t * (t * (t * 6 - 15) + 10);
+  }
+  lerp(t, a, b) {
+    return a + t * (b - a);
+  }
+  grad(hash, x, y, z) {
+    const h = hash & 15;
+    const u = h < 8 ? x : y;
+    const v = h < 4 ? y : h === 12 || h === 14 ? x : z;
+    return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+  }
+  noise(x, y, z) {
+    const X = Math.floor(x) & 255;
+    const Y = Math.floor(y) & 255;
+    const Z = Math.floor(z) & 255;
+    x -= Math.floor(x);
+    y -= Math.floor(y);
+    z -= Math.floor(z);
+    const u = this.fade(x);
+    const v = this.fade(y);
+    const w = this.fade(z);
+    const A = this.p[X] + Y;
+    const AA = this.p[A] + Z;
+    const AB = this.p[A + 1] + Z;
+    const B = this.p[X + 1] + Y;
+    const BA = this.p[B] + Z;
+    const BB = this.p[B + 1] + Z;
+    return this.lerp(
+      w,
+      this.lerp(
+        v,
+        this.lerp(u, this.grad(this.p[AA], x, y, z), this.grad(this.p[BA], x - 1, y, z)),
+        this.lerp(u, this.grad(this.p[AB], x, y - 1, z), this.grad(this.p[BB], x - 1, y - 1, z))
+      ),
+      this.lerp(
+        v,
+        this.lerp(u, this.grad(this.p[AA + 1], x, y, z - 1), this.grad(this.p[BA + 1], x - 1, y, z - 1)),
+        this.lerp(u, this.grad(this.p[AB + 1], x, y - 1, z - 1), this.grad(this.p[BB + 1], x - 1, y - 1, z - 1))
+      )
+    );
+  }
+  turbulence2d(x, y, octaves, persistence) {
+    let value = 0;
+    let amplitude = 1;
+    let frequency = 1;
+    let maxValue = 0;
+    for (let i = 0; i < octaves; i++) {
+      value += Math.abs(this.noise(x * frequency, y * frequency, 0)) * amplitude;
+      maxValue += amplitude;
+      amplitude *= persistence;
+      frequency *= 2;
+    }
+    return value / maxValue;
+  }
 }
-clearWaypoint() {
+class Gradient {
+  constructor() {
+    this.points = [];
+  }
+  add(point) {
+    this.points.push(point);
+    this.points.sort((a, b) => a[0] - b[0]);
+  }
+  get(t) {
+    if (this.points.length === 0) return [0, 0, 0];
+    if (t <= this.points[0][0]) return [this.points[0][1], this.points[0][2], this.points[0][3]];
+    if (t >= this.points[this.points.length - 1][0]) {
+      const last = this.points[this.points.length - 1];
+      return [last[1], last[2], last[3]];
+    }
+    for (let i = 0; i < this.points.length - 1; i++) {
+      const p1 = this.points[i];
+      const p2 = this.points[i + 1];
+      if (t >= p1[0] && t <= p2[0]) {
+        const factor = (t - p1[0]) / (p2[0] - p1[0]);
+        return [
+          Math.floor(p1[1] + (p2[1] - p1[1]) * factor),
+          Math.floor(p1[2] + (p2[2] - p1[2]) * factor),
+          Math.floor(p1[3] + (p2[3] - p1[3]) * factor)
+        ];
+      }
+    }
+    return [0, 0, 0];
+  }
+}
+class DeepSpaceGenerator {
+  constructor() {
+    this.createTexture();
+  }
+  createTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const imageData = ctx.getImageData(0, 0, 512, 512);
+    const noise1 = new PerlinNoise(Math.random());
+    const noise2 = new PerlinNoise(Math.random());
+    const noise3 = new PerlinNoise(Math.random());
+    const gradient = new Gradient();
+    const colorThemes = [
+      [
+        [5, 5, 15],
+        [15, 25, 45],
+        [25, 15, 60],
+        [10, 5, 25]
+      ],
+      [
+        [15, 5, 5],
+        [45, 15, 25],
+        [60, 25, 15],
+        [25, 10, 5]
+      ],
+      [
+        [5, 15, 10],
+        [15, 45, 35],
+        [25, 60, 45],
+        [10, 25, 15]
+      ],
+      [
+        [15, 5, 15],
+        [35, 15, 45],
+        [50, 25, 60],
+        [20, 10, 25]
+      ]
+    ];
+    const theme = colorThemes[Math.floor(Math.random() * colorThemes.length)];
+    gradient.add([0, theme[0][0], theme[0][1], theme[0][2]]);
+    gradient.add([0.3, theme[1][0], theme[1][1], theme[1][2]]);
+    gradient.add([0.6, theme[2][0], theme[2][1], theme[2][2]]);
+    gradient.add([1, theme[3][0], theme[3][1], theme[3][2]]);
+    const data = imageData.data;
+    for (let y = 0; y < 512; y++) {
+      for (let x = 0; x < 512; x++) {
+        const nx = (x / 512) * 4;
+        const ny = (y / 512) * 4;
+        let noiseValue = noise1.turbulence2d(nx, ny, 8, 0.6);
+        noiseValue += noise2.turbulence2d(nx * 2, ny * 2, 4, 0.3) * 0.5;
+        noiseValue += noise3.noise(nx * 4, ny * 4, 0) * 0.3;
+        noiseValue = Math.pow(Math.max(0, Math.min(1, noiseValue)), 2);
+        const color = gradient.get(noiseValue);
+        const index = (y * 512 + x) * 4;
+        data[index] = color[0];
+        data[index + 1] = color[1];
+        data[index + 2] = color[2];
+        data[index + 3] = 255;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(1, 1);
+    texture.needsUpdate = !0;
+    const geometry = new THREE.PlaneGeometry(1500, 1500);
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: !1,
+      depthWrite: false, // ADD THIS LINE
+      depthTest: true, // ADD THIS LINE
+      opacity: 1
+    });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.drift = 0;
+    this.mesh.renderOrder = -1000;
+    this.texture = texture;
+  }
+  update(playerX, playerZ) {
+    this.mesh.position.set(playerX, -795, playerZ - 800);
+    this.drift += 0.000001;
+    this.texture.offset.set(this.drift + playerX * 0.0002, this.drift - playerZ * 0.0002);
+    // Hacia el borde del mapa el fondo vira al rojo
+    const danger = Math.min(1, Math.hypot(playerX, playerZ) / QFWorld.MAP_RADIUS);
+    this.mesh.material.color.setRGB(1, 1 - danger * 0.45, 1 - danger * 0.5);
+  }
+}
+class NebulaGenerator {
+  constructor() {
+    this.group = new THREE.Group();
+    this.createNebulas();
+  }
+  createNebulas() {
+    const nebulaColors = [
+      [
+        [0, 0, 0],
+        [30, 60, 120],
+        [60, 150, 255],
+        [120, 200, 255]
+      ], // Brighter blue
+      [
+        [0, 0, 0],
+        [120, 30, 60],
+        [255, 80, 150],
+        [255, 150, 200]
+      ], // Brighter pink
+      [
+        [0, 0, 0],
+        [30, 80, 60],
+        [100, 255, 150],
+        [150, 255, 200]
+      ], // Brighter green
+      [
+        [0, 0, 0],
+        [80, 30, 120],
+        [180, 100, 255],
+        [220, 150, 255]
+      ], // Brighter purple
+      [
+        [0, 0, 0],
+        [120, 60, 30],
+        [255, 150, 100],
+        [255, 200, 150]
+      ] // Brighter orange
+    ];
+
+    for (let layer = 0; layer < 1; layer++) {
+      const nebulaTexture = this.createNebulaTexture(layer, nebulaColors[layer]);
+      const size = 800 + layer * 200;
+      const geometry = new THREE.PlaneGeometry(size, size);
+      const material = new THREE.MeshBasicMaterial({
+        map: nebulaTexture,
+        transparent: !0,
+        opacity: 0.33 - layer * 0.03,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false, // ADD THIS LINE
+        depthTest: true // ADD THIS LINE
+      });
+      const nebula = new THREE.Mesh(geometry, material);
+      nebula.position.set((Math.random() - 0.5) * 300, (Math.random() - 0.5) * 300, -100 - layer * 50);
+      nebula.rotation.z = Math.random() * Math.PI * 2;
+      nebula.renderOrder = -900 + layer;
+      this.group.add(nebula);
+    }
+  }
+  createNebulaTexture(layer, colorScheme) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const imageData = ctx.getImageData(0, 0, 512, 512);
+    const noise = new PerlinNoise(Math.random());
+    const gradient = new Gradient();
+    gradient.add([0, colorScheme[0][0], colorScheme[0][1], colorScheme[0][2]]);
+    gradient.add([0.2, colorScheme[1][0], colorScheme[1][1], colorScheme[1][2]]);
+    gradient.add([0.6, colorScheme[2][0], colorScheme[2][1], colorScheme[2][2]]);
+    gradient.add([1, colorScheme[3][0], colorScheme[3][1], colorScheme[3][2]]);
+    const data = imageData.data;
+    for (let y = 0; y < 512; y++) {
+      for (let x = 0; x < 512; x++) {
+        const nx = ((x - 256) / 512) * 8;
+        const ny = ((y - 256) / 512) * 8;
+        const distance = Math.sqrt(nx * nx + ny * ny);
+        const angle = Math.atan2(ny, nx);
+        const spiral = Math.sin(angle * 3 + distance * 2) * 0.3;
+        const radialFalloff = Math.max(0, 1 - distance / 4 + spiral * 0.2);
+        let noiseValue = noise.turbulence2d(x / 80, y / 80, 6, 0.6);
+        noiseValue += noise.turbulence2d(x / 40, y / 40, 4, 0.4) * 0.7;
+        noiseValue += noise.noise(x / 20, y / 20, layer * 5) * 0.5;
+        const flow = Math.sin(x / 30 + y / 20) * Math.cos(y / 25) * 0.3;
+        noiseValue += flow;
+        let intensity = noiseValue * radialFalloff;
+        intensity = Math.pow(Math.max(0, Math.min(1, intensity)), 1.8);
+        const color = gradient.get(intensity);
+        const index = (y * 512 + x) * 4;
+        data[index] = color[0];
+        data[index + 1] = color[1];
+        data[index + 2] = color[2];
+        data[index + 3] = Math.floor(intensity * 200 * radialFalloff);
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = !0;
+    return texture;
+  }
+  update(playerX, playerZ) {
+    this.group.position.set(playerX * 0.8, -95 + playerZ * 0.2, playerZ);
+    this.group.children.forEach((nebula, index) => (nebula.rotation.z += 0.0001 * (index + 1)));
+  }
+}
+class BackgroundManager {
+  constructor(scene) {
+    this.scene = scene;
+    this.createStarField();
+    this.createDeepSpace();
+    this.createNebulas();
+  }
+  createStarField() {
+    const starGeom = new THREE.BufferGeometry();
+    const starCount = CONFIG.space.starCount;
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
+    const sizes = new Float32Array(starCount);
+    for (let i = 0; i < starCount; i++) {
+      const i3 = i * 3;
+      positions[i3] = (Math.random() - 0.5) * CONFIG.space.size;
+      positions[i3 + 1] = (Math.random() - 0.5) * CONFIG.space.size;
+      positions[i3 + 2] = (Math.random() - 0.5) * CONFIG.space.size;
+      const starType = Math.random();
+      if (starType < 0.7) {
+        colors[i3] = colors[i3 + 1] = colors[i3 + 2] = 1.0;
+      } else if (starType < 0.85) {
+        colors[i3] = 0.7;
+        colors[i3 + 1] = 0.8;
+        colors[i3 + 2] = 1.0;
+      } else if (starType < 0.95) {
+        colors[i3] = 1.0;
+        colors[i3 + 1] = 1.0;
+        colors[i3 + 2] = 0.7;
+      } else {
+        colors[i3] = 1.0;
+        colors[i3 + 1] = 0.7;
+        colors[i3 + 2] = 0.7;
+      }
+      sizes[i] = Math.random() * 2 + 0.5;
+    }
+    starGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    starGeom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    starGeom.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+    const starMat = new THREE.PointsMaterial({
+      size: 1.0,
+      vertexColors: !0,
+      transparent: !0,
+      opacity: 0.8,
+      sizeAttenuation: !0
+    });
+    this.stars = new THREE.Points(starGeom, starMat);
+    this.scene.add(this.stars);
+  }
+  createDeepSpace() {
+    this.deepSpaceGenerator = new DeepSpaceGenerator();
+    this.scene.add(this.deepSpaceGenerator.mesh);
+  }
+  createNebulas() {
+    this.nebulaGenerator = new NebulaGenerator();
+    this.scene.add(this.nebulaGenerator.group);
+  }
+  update(playerX, playerZ) {
+    this.stars.rotation.y += CONFIG.space.rotSpeed;
+    this.stars.position.set(playerX * 0.5, 0, playerZ * 0.5);
+    this.deepSpaceGenerator.update(playerX, playerZ);
+    this.nebulaGenerator.update(playerX, playerZ);
+  }
+}
+// Multijugador por WebSocket. El servidor está en quantumfrontier/worker/worker.js
+// Con CONFIG.net.url vacío no hace nada y el juego funciona en modo solo.
+class NetClient {
+  constructor(game) {
+    this.game = game;
+    this.url = this.getUrl();
+    this.room = this.getRoom();
+    this.roomTry = 1;
+    this.ws = null;
+    this.id = null;
+    this.clockOffset = 0;
+    this.players = new Map(); // id -> { ship, snaps, health }
+    this.retryDelay = 2000;
+    this.retryTimer = null;
+    this.idle = false;
+    this.lastSent = '';
+    this.clearActions();
+  }
+  getUrl() {
+    // ?ws=ws://localhost:8787 sirve para probar, solo si el juego también corre en localhost
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    return (local && new URLSearchParams(location.search).get('ws')) || CONFIG.net.url;
+  }
+  getRoom() {
+    const room = new URLSearchParams(location.search).get('room') || '';
+    return /^[\w-]{1,32}$/.test(room) ? room : CONFIG.net.room;
+  }
+  get connected() {
+    return this.id !== null;
+  }
+  get statusText() {
+    if (!this.url) return 'Modo solo';
+    return this.connected ? `Jugadores: ${this.players.size + 1}` : 'Sin conexión';
+  }
+  connect() {
+    if (!this.url || this.ws) return;
+    clearTimeout(this.retryTimer);
+    this.idle = false;
+    const room = this.roomTry > 1 ? `${this.room}-${this.roomTry}` : this.room;
+    let ws;
+    try {
+      ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}`);
+    } catch (err) {
+      console.warn('Dirección de multijugador inválida:', err);
+      return;
+    }
+    this.ws = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', ship: this.game.selectedShipType, ...this.getState() }));
+    ws.onmessage = (e) => {
+      let msg;
+      try {
+        msg = JSON.parse(e.data);
+      } catch {
+        return;
+      }
+      this.handle(msg);
+    };
+    ws.onclose = (e) => this.handleClose(e.code);
+  }
+  handleClose(code) {
+    const wasConnected = this.connected;
+    this.reset();
+    if (wasConnected) this.game.eventLogger.logSystem('Conexión multijugador perdida');
+    if (code === 4000) {
+      this.idle = true; // desconectado por inactividad: vuelve al moverse
+      return;
+    }
+    if (code === 4001 && this.roomTry < 5) {
+      this.roomTry++; // sala llena: prueba la siguiente
+      this.connect();
+      return;
+    }
+    this.retryTimer = setTimeout(() => this.connect(), this.retryDelay);
+    this.retryDelay = Math.min(this.retryDelay * 2, 60000);
+  }
+  handle(msg) {
+    if (msg.t === 'w') {
+      this.game.world.unpack(msg.e);
+      msg.v.forEach((event) => this.game.handleWorldEvent(event));
+    } else if (msg.t === 'hi') {
+      this.id = msg.id;
+      this.clockOffset = msg.now - Date.now();
+      this.retryDelay = 2000;
+      this.clearActions();
+      this.game.world.unpack(msg.w);
+      msg.players.forEach((p) => this.addPlayer(p));
+      this.game.eventLogger.logSystem(`Conectado a la sala (${this.players.size + 1} en línea)`);
+    } else if (msg.t === 'join') {
+      this.addPlayer(msg.p);
+      this.game.eventLogger.logSystem('Entró otro piloto');
+    } else if (msg.t === 's') {
+      this.addSnapshot(msg);
+    } else if (msg.t === 'bye') {
+      this.removePlayer(msg.id);
+      this.game.eventLogger.logSystem('Un piloto salió');
+    }
+  }
+  addPlayer(p) {
+    if (this.players.has(p.id)) return;
+    const ship = this.createShip(p.ship, p.id);
+    ship.position.set(p.x, 5, p.z);
+    ship.rotation.y = p.r;
+    this.game.scene.add(ship);
+    this.players.set(p.id, { ship, health: p.h, snaps: [{ time: performance.now(), x: p.x, z: p.z, r: p.r }] });
+  }
+  removePlayer(id) {
+    const player = this.players.get(id);
+    if (!player) return;
+    this.game.removeMesh(player.ship);
+    this.players.delete(id);
+  }
+  createShip(shipType, id) {
+    const ship = ShipFactory.create(shipType);
+    const hue = hashStringToHue(id);
+    ship.traverse((child) => {
+      if (!child.isMesh) return;
+      child.material.color.multiplyScalar(0.7);
+      child.material.emissive?.setHSL(hue, 0.5, 0.3);
+    });
+    return ship;
+  }
+  addSnapshot(msg) {
+    const player = this.players.get(msg.id);
+    if (!player) return;
+    player.health = msg.h;
+    const now = performance.now();
+    const last = player.snaps[player.snaps.length - 1];
+    // Quien está quieto no envía nada: se repite la última posición para no interpolar toda la pausa
+    if (now - last.time > 250) player.snaps.push({ ...last, shot: 0, time: now - 100 });
+    player.snaps.push({ time: now, x: msg.x, z: msg.z, r: msg.r, shot: msg.f });
+    if (player.snaps.length > 30) player.snaps.shift();
+  }
+  // Un solo mensaje con posición, vida y disparo, como máximo cada CONFIG.net.sendEvery pasos
+  getState() {
+    const { position, rotation } = this.game.playerShip;
+    return {
+      x: +position.x.toFixed(1),
+      z: +position.z.toFixed(1),
+      r: +rotation.y.toFixed(2),
+      h: Math.ceil((this.game.player.health / this.game.stats.health) * 1000), // milésimas de la vida máxima
+      l: this.game.landingState === 'none' ? 0 : 1
+    };
+  }
+
+  update(tick) {
+    if (this.idle && this.game.playerVelocity.length() > 0.1) this.connect();
+    if (!this.connected) return;
+    if (tick % CONFIG.net.sendEvery === 0) this.flush();
+    this.interpolate();
+  }
+  interpolate() {
+    const time = performance.now() - CONFIG.net.delay;
+    this.players.forEach(({ ship, snaps }) => {
+      while (snaps.length > 1 && snaps[1].time <= time) {
+        snaps.shift();
+        const { shot, x, z, r } = snaps[0];
+        if (shot) this.game.showRemoteShot(shot, x, z, r);
+      }
+      const [a, b] = snaps;
+      if (!b) {
+        ship.position.set(a.x, 5, a.z);
+        ship.rotation.y = a.r;
+        return;
+      }
+      const k = Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time || 1)));
+      ship.position.set(a.x + (b.x - a.x) * k, 5, a.z + (b.z - a.z) * k);
+      const turn = Math.atan2(Math.sin(b.r - a.r), Math.cos(b.r - a.r));
+      ship.rotation.y = a.r + turn * k;
+    });
+  }
+  // Las órbitas salen del reloj del servidor: todos ven los planetas en el mismo lugar sin enviar mensajes
+  worldTicks() {
+    return (Date.now() + this.clockOffset - Date.UTC(2026, 11, 1)) / STEP;
+  }
+  getPlayerPositions() {
+    return [...this.players].map(([id, p]) => ({ id, position: p.ship.position, health: p.health }));
+  }
+  disconnect() {
+    clearTimeout(this.retryTimer);
+    if (!this.ws) return;
+    this.ws.onclose = null;
+    this.ws.close();
+    this.reset();
+  }
+  reset() {
+    this.ws = null;
+    this.id = null;
+    this.lastSent = '';
+    [...this.players.keys()].forEach((id) => this.removePlayer(id));
+  }
+
+  clearActions() {
+    this.pendingShot = 0;
+    this.hits = new Map();
+    this.pulls = new Map();
+    this.disabled = new Set();
+  }
+
+  hit(id, damage) {
+    this.hits.set(id, (this.hits.get(id) || 0) + damage);
+  }
+
+  pull(id, amount) {
+    this.pulls.set(id, (this.pulls.get(id) || 0) + amount);
+  }
+
+  flush() {
+    if (!this.connected) return;
+    const actions = {};
+    if (this.pendingShot) actions.f = this.pendingShot;
+    if (this.hits.size) actions.k = [...this.hits].map(([id, damage]) => [id, Math.round(damage)]);
+    if (this.pulls.size) actions.p = [...this.pulls].map(([id, amount]) => [id, +amount.toFixed(1)]);
+    if (this.disabled.size) actions.m = [...this.disabled];
+    const state = JSON.stringify({ t: 's', ...this.getState(), ...actions });
+    if (state !== this.lastSent || Object.keys(actions).length) {
+      this.ws.send(state);
+      this.lastSent = state;
+    }
+    this.clearActions();
+  }
+}
+class MinimapManager {
+  constructor() {
+    this.canvas = document.getElementById('minimapCanvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.expanded = !1;
     this.waypoint = null;
-}
-      }
-      class AudioManager {
-          constructor() {
-              this.initialized = false;
-              this.audioContext = null;
-              this.audioBuffer = null;
-              this.masterGain = null;
-              this.lastDamageTime=0;
-              // Sprite definitions (start time in seconds, duration in seconds)
-              this.spriteMap = {
-                  blaster: [0, 0.132],
-                  enemyShot: [0.392, 0.628],
-                  scatter: [0.630, 1.372],
-                  shotgun: [0.242, 0.553],
-                  laser: [4.252, 4.425],
-                  explosion: [1.996, 2.527],
-                  damage: [3.092, 3.542],
-                  collision: [6.144, 6.530],
-                  enemyHit: [2.538, 3.034],
-                  weaponSwitch: [5.278, 5.573],
-                  powerUp: [5.278, 5.573],
-                  mine: [5.278, 5.573],
-                  landing: [5.607, 7.007],
-                  takeoff: [7.112, 8.414]
-              };
-              
-              // Sound management
-              this.activeSounds = new Map();
-              this.maxConcurrentSounds = {
-                  blaster: 3,
-                  enemyShot: 4,
-                  explosion: 2,
-                  collision: 1
-              };
-              
-              // Timing constraints
-              this.lastCollisionTime = 0;
-              this.lastBlasterTime = 0;
-              this.lastEnemyShotTime = 0;
-              
-              // Laser state
-              this.laserActive = false;
-              this.laserSource = null;
-              this.laserGain = null;
-              
-              // Volume settings
-              this.masterVolume = 0.7;
-              this.sfxVolume = 0.7;
-              
-              this.setup();
-          }
-          
-          async setup() {
-              try {
-                  // Initialize Web Audio Context
-                  this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                  
-                  // Create master gain node
-                  this.masterGain = this.audioContext.createGain();
-                  this.masterGain.gain.value = this.masterVolume;
-                  this.masterGain.connect(this.audioContext.destination);
-                  
-                  // Load audio file
-                  await this.loadAudioFile('sfx-sprite.mp3');
-                  
-              } catch (error) {
-                  console.warn('Audio setup failed:', error);
-              }
-          }
-          
-          async loadAudioFile(url) {
-              try {
-                  const response = await fetch(url);
-                  const arrayBuffer = await response.arrayBuffer();
-                  this.audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
-              } catch (error) {
-                  console.warn('Failed to load audio file:', error);
-                  throw error;
-              }
-          }
-          
-          async start() {
-              if (!this.initialized) {
-                  try {
-                      // Resume context if suspended (required for mobile)
-                      if (this.audioContext.state === 'suspended') {
-                          await this.audioContext.resume();
-                      }
-                      this.initialized = true;
-                  } catch (error) {
-                      console.warn('Audio start failed:', error);
-                  }
-              }
-          }
-          
-          createSpatialAudioSource(spriteName, sourcePos = null, listenerPos = null, baseVolume = 1.0) {
-              if (!this.audioBuffer || !this.initialized) return null;
-              
-              const sprite = this.spriteMap[spriteName];
-              if (!sprite) {
-                  console.warn(`Sprite '${spriteName}' not found`);
-                  return null;
-              }
-              
-              // Create audio nodes
-              const source = this.audioContext.createBufferSource();
-              const gainNode = this.audioContext.createGain();
-              const pannerNode = this.audioContext.createPanner();
-              
-              // Configure source
-              source.buffer = this.audioBuffer;
-              
-              // Configure panner for 3D spatial audio
-              pannerNode.panningModel = 'HRTF';
-              pannerNode.distanceModel = 'inverse';
-              pannerNode.refDistance = 10;
-              pannerNode.maxDistance = 200;
-              pannerNode.rolloffFactor = 2;
-              pannerNode.coneInnerAngle = 360;
-              pannerNode.coneOuterAngle = 0;
-              pannerNode.coneOuterGain = 0;
-              
-              // Calculate spatial positioning and volume
-              let finalVolume = baseVolume * this.sfxVolume;
-              
-              if (sourcePos && listenerPos) {
-                  // Set 3D position
-                  pannerNode.positionX.value = sourcePos.x;
-                  pannerNode.positionY.value = sourcePos.y;
-                  pannerNode.positionZ.value = sourcePos.z;
-                  
-                  // Calculate distance-based volume
-                  const distance = sourcePos.distanceTo(listenerPos);
-                  const maxDistance = 100;
-                  if (distance >= maxDistance) {
-                      finalVolume = 0;
-                  } else {
-                      const spatialVolume = Math.max(0, 1 - (distance / maxDistance));
-                      finalVolume *= spatialVolume;
-                  }
-                  
-                  // Set listener position (assuming listener is always at origin in local space)
-                  if (this.audioContext.listener.positionX) {
-                      this.audioContext.listener.positionX.value = listenerPos.x;
-                      this.audioContext.listener.positionY.value = listenerPos.y;
-                      this.audioContext.listener.positionZ.value = listenerPos.z;
-                  } else {
-                      // Fallback for older browsers
-                      this.audioContext.listener.setPosition(listenerPos.x, listenerPos.y, listenerPos.z);
-                  }
-              }
-              
-              // Set volume
-              gainNode.gain.value = finalVolume;
-              
-              // Connect nodes
-              if (sourcePos && listenerPos) {
-                  source.connect(pannerNode);
-                  pannerNode.connect(gainNode);
-              } else {
-                  source.connect(gainNode);
-              }
-              gainNode.connect(this.masterGain);
-              
-              return { source, gainNode, pannerNode };
-          }
-          
-          playSprite(spriteName, sourcePos = null, listenerPos = null, baseVolume = 1.0, loop = false) {
-              if (!this.initialized || !this.audioBuffer) return null;
-              
-              const sprite = this.spriteMap[spriteName];
-              if (!sprite) return null;
-              
-              // Check concurrent sound limits
-              if (!this.canPlaySound(spriteName)) return null;
-              
-              const audioNodes = this.createSpatialAudioSource(spriteName, sourcePos, listenerPos, baseVolume);
-              if (!audioNodes) return null;
-              
-              const { source, gainNode } = audioNodes;
-              const [startTime, endTime] = sprite;
-      const duration = endTime - startTime;
-              
-              // Configure playback
-              source.loop = loop;
-              if (loop) {
-                  source.loopStart = startTime;
-                  source.loopEnd = startTime + duration;
-              }
-              
-              // Start playback
-              source.start(0, startTime, loop ? undefined : duration);
-              
-              // Track the sound
-              const soundId = this.generateSoundId();
-              this.trackSound(spriteName, soundId);
-              
-              // Clean up when sound ends
-              if (!loop) {
-                  source.onended = () => {
-                      this.removeSoundFromTracking(spriteName, soundId);
-                  };
-              }
-              
-              return { source, gainNode, soundId };
-          }
-          
-          generateSoundId() {
-              return Date.now() + Math.random();
-          }
-          
-          canPlaySound(soundType) {
-              const maxConcurrent = this.maxConcurrentSounds[soundType] || 1;
-              const activeSoundsOfType = this.activeSounds.get(soundType) || [];
-              return activeSoundsOfType.length < maxConcurrent;
-          }
-          
-          trackSound(soundType, soundId) {
-              if (!this.activeSounds.has(soundType)) {
-                  this.activeSounds.set(soundType, []);
-              }
-              this.activeSounds.get(soundType).push(soundId);
-          }
-          
-          removeSoundFromTracking(soundType, soundId) {
-              const sounds = this.activeSounds.get(soundType);
-              if (sounds) {
-                  const index = sounds.indexOf(soundId);
-                  if (index > -1) {
-                      sounds.splice(index, 1);
-                  }
-              }
-          }
-          
-          // Public API methods (maintaining compatibility with existing code)
-          playBlaster(sourcePos = null, listenerPos = null) {
-              if (!this.initialized) return;
-              
-              const currentTime = Date.now();
-              if (currentTime - this.lastBlasterTime < 50) return;
-              this.lastBlasterTime = currentTime;
-              
-              this.playSprite('blaster', sourcePos, listenerPos, 0.7);
-          }
-          
-          playEnemyShot(sourcePos = null, listenerPos = null) {
-              if (!this.initialized) return;
-              
-              const currentTime = Date.now();
-              if (currentTime - this.lastEnemyShotTime < 30) return;
-              this.lastEnemyShotTime = currentTime;
-              
-              this.playSprite('enemyShot', sourcePos, listenerPos, 0.6);
-          }
-          
-          playExplosion(size = 1, sourcePos = null, listenerPos = null) {
-              if (!this.initialized) return;
-              
-              const volume = Math.min(size * 0.7, 1.0);
-              this.playSprite('explosion', sourcePos, listenerPos, volume);
-          }
-          
-          playCollision(sourcePos=null,listenerPos=null){
-          if(!this.initialized)return;
-          const currentTime=Date.now();
-          if(currentTime-this.lastCollisionTime<300)return;
-          this.lastCollisionTime=currentTime;
-          this.playSprite('collision',sourcePos,listenerPos,0.8)
-      }
-      playDamage(sourcePos=null,listenerPos=null){
-          if(!this.initialized)return;
-          const currentTime=Date.now();
-          if(currentTime-this.lastDamageTime<200)return;  // Changed from lastCollisionTime
-          this.lastDamageTime=currentTime;                // Changed from lastCollisionTime
-          this.playSprite('damage',sourcePos,listenerPos,0.7)
-      }
-          
-          playLaser() {
-              if (!this.initialized || this.laserActive) return;
-              
-              try {
-                  const audioNodes = this.playSprite('laser', null, null, 0.5, true);
-                  if (audioNodes) {
-                      this.laserActive = true;
-                      this.laserSource = audioNodes.source;
-                      this.laserGain = audioNodes.gainNode;
-                  }
-              } catch (e) {
-                  this.laserActive = false;
-              }
-          }
-          
-          stopLaser() {
-              if (!this.initialized || !this.laserActive || !this.laserSource) return;
-              
-              try {
-                  this.laserSource.stop();
-                  this.laserActive = false;
-                  this.laserSource = null;
-                  this.laserGain = null;
-              } catch (e) {
-                  this.laserActive = false;
-              }
-          }
-          
-          playScatter() {
-              if (this.initialized) {
-                  this.playSprite('scatter', null, null, 0.6);
-              }
-          }
-          
-          playShotgun() {
-              if (this.initialized) {
-                  this.playSprite('shotgun', null, null, 0.7);
-              }
-          }
-          
-          playEnemyHit() {
-              if (this.initialized) {
-                  this.playSprite('enemyHit', null, null, 0.5);
-              }
-          }
-          
-          playWeaponSwitch() {
-              if (this.initialized) {
-                  this.playSprite('weaponSwitch', null, null, 0.6);
-              }
-          }
-          
-          playPowerUp() {
-              if (this.initialized) {
-                  this.playSprite('powerUp', null, null, 0.6);
-              }
-          }
-          
-          playMine() {
-              if (this.initialized) {
-                  this.playSprite('mine', null, null, 0.5);
-              }
-          }
-          
-          playLanding() {
-              if (this.initialized) {
-                  this.playSprite('landing', null, null, 0.7);
-              }
-          }
-          
-          playTakeoff() {
-              if (this.initialized) {
-                  this.playSprite('takeoff', null, null, 0.7);
-              }
-          }
-          
-          // Volume controls
-          setMasterVolume(volume) {
-              this.masterVolume = Math.max(0, Math.min(1, volume));
-              if (this.masterGain) {
-                  this.masterGain.gain.value = this.masterVolume;
-              }
-          }
-          
-          setSFXVolume(volume) {
-              this.sfxVolume = Math.max(0, Math.min(1, volume));
-          }
-          
-          mute() {
-              if (this.masterGain) {
-                  this.masterGain.gain.value = 0;
-              }
-          }
-          
-          unmute() {
-              if (this.masterGain) {
-                  this.masterGain.gain.value = this.masterVolume;
-              }
-          }
-          
-          // Legacy compatibility methods (empty implementations to maintain interface)
-          startBackgroundMusic() {}
-          stopBackgroundMusic() {}
-          pauseBackgroundMusic() {}
-          resumeBackgroundMusic() {}
-          startEngine() {}
-          stopEngine() {}
-          setMusicVolume(volume) {}
-          setEngineVolume(volume) {}
-          
-          dispose() {
-              try {
-                  this.stopLaser();
-                  
-                  // Stop all active sounds
-                  this.activeSounds.clear();
-                  
-                  if (this.audioContext && this.audioContext.state !== 'closed') {
-                      this.audioContext.close();
-                  }
-                  
-                  this.audioContext = null;
-                  this.audioBuffer = null;
-                  this.masterGain = null;
-                  this.initialized = false;
-              } catch (error) {
-                  console.warn('Audio disposal error:', error);
-              }
-          }
-      }
-      class EventLogger {
-          constructor() {
-              this.events = [];
-              this.maxEvents = 50; // Keep last 50 events
-              this.visible = false;
-              this.createEventPanel();
-          }
+    this.setupEvents();
+  }
 
-          createEventPanel() {
-              // Create the events panel HTML
-              const eventsPanel = document.createElement('div');
-              eventsPanel.id = 'eventsPanel';
-              eventsPanel.innerHTML = `
+  setupEvents() {
+    document.getElementById('minimapToggle').addEventListener('click', () => this.toggleExpanded());
+    this.canvas.addEventListener('click', (e) => {
+      if (this.expanded) this.setWaypoint(e);
+      else this.toggleExpanded();
+    });
+  }
+
+  updateWaypoint() {
+    if (!this.waypoint?.planet) return;
+    this.waypoint.x = this.waypoint.planet.center.x;
+    this.waypoint.z = this.waypoint.planet.center.z;
+  }
+  setWaypoint(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    const view = this.getView(game.playerShip.position);
+    const x = (((event.clientX - rect.left) / rect.width - 0.5) * view.size) / view.scale + view.x;
+    const z = (((event.clientY - rect.top) / rect.height - 0.5) * view.size) / view.scale + view.z;
+    let planet = null;
+    let nearest = Infinity;
+    game.planets.forEach((candidate) => {
+      const distance = Math.hypot(x - candidate.center.x, z - candidate.center.z);
+      if (!candidate.body || distance > candidate.config.radius + 25 || distance > nearest) return;
+      nearest = distance;
+      planet = candidate;
+    });
+    this.waypoint = planet
+      ? { x: planet.center.x, z: planet.center.z, planet, type: 'planet' }
+      : { x, z, type: 'static' };
+    game.showWaypointSetFeedback(event.clientX, event.clientY);
+  }
+  toggleExpanded() {
+    this.expanded = !this.expanded;
+    const minimap = document.getElementById('minimap');
+    const toggle = document.getElementById('minimapToggle');
+    if (this.expanded) {
+      minimap.classList.add('expanded');
+      toggle.textContent = '⊟';
+      this.canvas.width = this.canvas.height = 300;
+    } else {
+      minimap.classList.remove('expanded');
+      toggle.textContent = '⊞';
+      this.canvas.width = this.canvas.height = 120;
+    }
+  }
+  update(playerPos, playerAngle, planets, enemies, otherPlayers, conquered) {
+    const { ctx, expanded } = this;
+    const view = this.getView(playerPos);
+    const { size, scale } = view;
+    const toMap = (x, z) => [(x - view.x) * scale + size / 2, (z - view.z) * scale + size / 2];
+    const circle = (x, z, radius) => {
+      const [mapX, mapY] = toMap(x, z);
+      ctx.beginPath();
+      ctx.arc(mapX, mapY, radius, 0, Math.PI * 2);
+    };
+
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = 'rgba(0, 0, 20, 0.9)';
+    ctx.fillRect(0, 0, size, size);
+
+    // Zona segura y límite del mapa
+    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(0, 255, 136, 0.12)';
+    circle(0, 0, QFWorld.SAFE_RADIUS * scale);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 71, 87, 0.7)';
+    circle(0, 0, QFWorld.MAP_RADIUS * scale);
+    ctx.stroke();
+
+    planets.forEach((planet) => {
+      const { center, body, config } = planet;
+      if (expanded && body) {
+        ctx.strokeStyle = 'rgba(150, 150, 150, 0.35)';
+        ctx.setLineDash([4, 4]);
+        circle(0, 0, body.config.distance * scale);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const radius = Math.max(3, config.radius * scale * (expanded ? 1 : 0.3));
+      ctx.fillStyle = `#${config.color.toString(16).padStart(6, '0')}`;
+      circle(center.x, center.z, radius);
+      ctx.fill();
+      if (body && conquered.includes(body.config.name)) {
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+      if (expanded && body) {
+        const [x, y] = toMap(center.x, center.z);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${body.config.name} (${body.index + 1})`, Math.max(50, Math.min(size - 50, x)), y - radius - 5);
+      }
+    });
+
+    enemies.forEach((enemy) => {
+      if (enemy.health <= 0) return;
+      const { x, z } = enemy.mesh.position;
+      ctx.fillStyle = enemy.data.boss ? '#ff00ff' : enemy.attacking ? '#ff4757' : '#ff9f43';
+      circle(x, z, enemy.data.boss ? 4 : expanded ? 1 : 2);
+      ctx.fill();
+    });
+
+    otherPlayers.forEach((player) => {
+      ctx.fillStyle = `hsl(${hashStringToHue(player.id) * 360}, 70%, 60%)`;
+      ctx.strokeStyle = '#ffffff';
+      circle(player.position.x, player.position.z, 3);
+      ctx.fill();
+      ctx.stroke();
+      const [x, y] = toMap(player.position.x, player.position.z);
+      ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
+      ctx.fillRect(x - 6, y - 8, 12, 2);
+      ctx.fillStyle = 'rgba(0, 255, 0, 0.8)';
+      ctx.fillRect(x - 6, y - 8, 12 * (player.health / 1000), 2);
+    });
+
+    const [playerX, playerY] = toMap(playerPos.x, playerPos.z);
+    if (this.waypoint) {
+      ctx.fillStyle = '#feca57';
+      ctx.strokeStyle = '#ffffff';
+      circle(this.waypoint.x, this.waypoint.z, 3);
+      ctx.fill();
+      ctx.stroke();
+      const dx = this.waypoint.x - playerPos.x;
+      const dz = this.waypoint.z - playerPos.z;
+      if (!expanded && Math.hypot(dx, dz) > 5) {
+        // Flecha en el borde, apuntando al destino
+        const angle = Math.atan2(dx, dz);
+        const x = playerX + Math.sin(angle) * size * 0.4;
+        const y = playerY + Math.cos(angle) * size * 0.4;
+        ctx.fillStyle = '#feca57';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 8 * Math.sin(angle + 0.5), y - 8 * Math.cos(angle + 0.5));
+        ctx.lineTo(x - 8 * Math.sin(angle - 0.5), y - 8 * Math.cos(angle - 0.5));
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = ctx.strokeStyle = '#00f2fe';
+    circle(playerPos.x, playerPos.z, expanded ? 3 : 4);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(playerX, playerY);
+    ctx.lineTo(playerX + Math.sin(playerAngle) * 8, playerY + Math.cos(playerAngle) * 8);
+    ctx.stroke();
+  }
+  clearWaypoint() {
+    this.waypoint = null;
+  }
+
+  getView(playerPos) {
+    if (this.expanded) return { size: 300, scale: 140 / QFWorld.MAP_RADIUS, x: 0, z: 0 };
+    return { size: 120, scale: 0.3, x: playerPos.x, z: playerPos.z };
+  }
+}
+class AudioManager {
+  constructor() {
+    this.initialized = false;
+    this.audioContext = null;
+    this.audioBuffer = null;
+    this.masterGain = null;
+    this.lastDamageTime = 0;
+    // Sprite definitions (start time in seconds, duration in seconds)
+    this.spriteMap = {
+      blaster: [0, 0.132],
+      enemyShot: [0.392, 0.628],
+      scatter: [0.63, 1.372],
+      shotgun: [0.242, 0.553],
+      laser: [4.252, 4.425],
+      explosion: [1.996, 2.527],
+      damage: [3.092, 3.542],
+      collision: [6.144, 6.53],
+      enemyHit: [2.538, 3.034],
+      weaponSwitch: [5.278, 5.573],
+      powerUp: [5.278, 5.573],
+      mine: [5.278, 5.573],
+      landing: [5.607, 7.007],
+      takeoff: [7.112, 8.414]
+    };
+
+    // Sound management
+    this.activeSounds = new Map();
+    this.maxConcurrentSounds = {
+      blaster: 3,
+      enemyShot: 4,
+      explosion: 2,
+      collision: 1
+    };
+
+    // Timing constraints
+    this.lastCollisionTime = 0;
+    this.lastBlasterTime = 0;
+    this.lastEnemyShotTime = 0;
+
+    // Laser state
+    this.laserActive = false;
+    this.laserSource = null;
+    this.laserGain = null;
+
+    // Volume settings
+    this.masterVolume = 0.7;
+    this.sfxVolume = 0.7;
+
+    this.setup();
+  }
+
+  async setup() {
+    try {
+      // Initialize Web Audio Context
+      this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Create master gain node
+      this.masterGain = this.audioContext.createGain();
+      this.masterGain.gain.value = this.masterVolume;
+      this.masterGain.connect(this.audioContext.destination);
+
+      // Load audio file
+      await this.loadAudioFile('sfx-sprite.mp3');
+    } catch (error) {
+      console.warn('Audio setup failed:', error);
+    }
+  }
+
+  async loadAudioFile(url) {
+    try {
+      const response = await fetch(url);
+      const arrayBuffer = await response.arrayBuffer();
+      this.audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+    } catch (error) {
+      console.warn('Failed to load audio file:', error);
+      throw error;
+    }
+  }
+
+  async start() {
+    if (!this.initialized) {
+      try {
+        // Resume context if suspended (required for mobile)
+        if (this.audioContext.state === 'suspended') {
+          await this.audioContext.resume();
+        }
+        this.initialized = true;
+      } catch (error) {
+        console.warn('Audio start failed:', error);
+      }
+    }
+  }
+
+  createSpatialAudioSource(spriteName, sourcePos = null, listenerPos = null, baseVolume = 1.0) {
+    if (!this.audioBuffer || !this.initialized) return null;
+
+    const sprite = this.spriteMap[spriteName];
+    if (!sprite) {
+      console.warn(`Sprite '${spriteName}' not found`);
+      return null;
+    }
+
+    // Create audio nodes
+    const source = this.audioContext.createBufferSource();
+    const gainNode = this.audioContext.createGain();
+    const pannerNode = this.audioContext.createPanner();
+
+    // Configure source
+    source.buffer = this.audioBuffer;
+
+    // Configure panner for 3D spatial audio
+    pannerNode.panningModel = 'HRTF';
+    pannerNode.distanceModel = 'inverse';
+    pannerNode.refDistance = 10;
+    pannerNode.maxDistance = 200;
+    pannerNode.rolloffFactor = 2;
+    pannerNode.coneInnerAngle = 360;
+    pannerNode.coneOuterAngle = 0;
+    pannerNode.coneOuterGain = 0;
+
+    // Calculate spatial positioning and volume
+    let finalVolume = baseVolume * this.sfxVolume;
+
+    if (sourcePos && listenerPos) {
+      // Set 3D position
+      pannerNode.positionX.value = sourcePos.x;
+      pannerNode.positionY.value = sourcePos.y;
+      pannerNode.positionZ.value = sourcePos.z;
+
+      // Calculate distance-based volume
+      const distance = sourcePos.distanceTo(listenerPos);
+      const maxDistance = 100;
+      if (distance >= maxDistance) {
+        finalVolume = 0;
+      } else {
+        const spatialVolume = Math.max(0, 1 - distance / maxDistance);
+        finalVolume *= spatialVolume;
+      }
+
+      // Set listener position (assuming listener is always at origin in local space)
+      if (this.audioContext.listener.positionX) {
+        this.audioContext.listener.positionX.value = listenerPos.x;
+        this.audioContext.listener.positionY.value = listenerPos.y;
+        this.audioContext.listener.positionZ.value = listenerPos.z;
+      } else {
+        // Fallback for older browsers
+        this.audioContext.listener.setPosition(listenerPos.x, listenerPos.y, listenerPos.z);
+      }
+    }
+
+    // Set volume
+    gainNode.gain.value = finalVolume;
+
+    // Connect nodes
+    if (sourcePos && listenerPos) {
+      source.connect(pannerNode);
+      pannerNode.connect(gainNode);
+    } else {
+      source.connect(gainNode);
+    }
+    gainNode.connect(this.masterGain);
+
+    return { source, gainNode, pannerNode };
+  }
+
+  playSprite(spriteName, sourcePos = null, listenerPos = null, baseVolume = 1.0, loop = false) {
+    if (!this.initialized || !this.audioBuffer) return null;
+
+    const sprite = this.spriteMap[spriteName];
+    if (!sprite) return null;
+
+    // Check concurrent sound limits
+    if (!this.canPlaySound(spriteName)) return null;
+
+    const audioNodes = this.createSpatialAudioSource(spriteName, sourcePos, listenerPos, baseVolume);
+    if (!audioNodes) return null;
+
+    const { source, gainNode } = audioNodes;
+    const [startTime, endTime] = sprite;
+    const duration = endTime - startTime;
+
+    // Configure playback
+    source.loop = loop;
+    if (loop) {
+      source.loopStart = startTime;
+      source.loopEnd = startTime + duration;
+    }
+
+    // Start playback
+    source.start(0, startTime, loop ? undefined : duration);
+
+    // Track the sound
+    const soundId = this.generateSoundId();
+    this.trackSound(spriteName, soundId);
+
+    // También en los sonidos en bucle: onended se dispara al llamar a stop()
+    source.onended = () => {
+      this.removeSoundFromTracking(spriteName, soundId);
+    };
+
+    return { source, gainNode, soundId };
+  }
+
+  generateSoundId() {
+    return Date.now() + Math.random();
+  }
+
+  canPlaySound(soundType) {
+    const maxConcurrent = this.maxConcurrentSounds[soundType] || 1;
+    const activeSoundsOfType = this.activeSounds.get(soundType) || [];
+    return activeSoundsOfType.length < maxConcurrent;
+  }
+
+  trackSound(soundType, soundId) {
+    if (!this.activeSounds.has(soundType)) {
+      this.activeSounds.set(soundType, []);
+    }
+    this.activeSounds.get(soundType).push(soundId);
+  }
+
+  removeSoundFromTracking(soundType, soundId) {
+    const sounds = this.activeSounds.get(soundType);
+    if (sounds) {
+      const index = sounds.indexOf(soundId);
+      if (index > -1) {
+        sounds.splice(index, 1);
+      }
+    }
+  }
+
+  // Public API methods (maintaining compatibility with existing code)
+  playBlaster(sourcePos = null, listenerPos = null) {
+    if (!this.initialized) return;
+
+    const currentTime = Date.now();
+    if (currentTime - this.lastBlasterTime < 50) return;
+    this.lastBlasterTime = currentTime;
+
+    this.playSprite('blaster', sourcePos, listenerPos, 0.7);
+  }
+
+  playEnemyShot(sourcePos = null, listenerPos = null) {
+    if (!this.initialized) return;
+
+    const currentTime = Date.now();
+    if (currentTime - this.lastEnemyShotTime < 30) return;
+    this.lastEnemyShotTime = currentTime;
+
+    this.playSprite('enemyShot', sourcePos, listenerPos, 0.6);
+  }
+
+  playExplosion(size = 1, sourcePos = null, listenerPos = null) {
+    if (!this.initialized) return;
+
+    const volume = Math.min(size * 0.7, 1.0);
+    this.playSprite('explosion', sourcePos, listenerPos, volume);
+  }
+
+  playCollision(sourcePos = null, listenerPos = null) {
+    if (!this.initialized) return;
+    const currentTime = Date.now();
+    if (currentTime - this.lastCollisionTime < 300) return;
+    this.lastCollisionTime = currentTime;
+    this.playSprite('collision', sourcePos, listenerPos, 0.8);
+  }
+  playDamage(sourcePos = null, listenerPos = null) {
+    if (!this.initialized) return;
+    const currentTime = Date.now();
+    if (currentTime - this.lastDamageTime < 200) return; // Changed from lastCollisionTime
+    this.lastDamageTime = currentTime; // Changed from lastCollisionTime
+    this.playSprite('damage', sourcePos, listenerPos, 0.7);
+  }
+
+  playLaser() {
+    if (!this.initialized || this.laserActive) return;
+
+    try {
+      const audioNodes = this.playSprite('laser', null, null, 0.5, true);
+      if (audioNodes) {
+        this.laserActive = true;
+        this.laserSource = audioNodes.source;
+        this.laserGain = audioNodes.gainNode;
+      }
+    } catch (e) {
+      this.laserActive = false;
+    }
+  }
+
+  stopLaser() {
+    if (!this.initialized || !this.laserActive || !this.laserSource) return;
+
+    try {
+      this.laserSource.stop();
+      this.laserActive = false;
+      this.laserSource = null;
+      this.laserGain = null;
+    } catch (e) {
+      this.laserActive = false;
+    }
+  }
+
+  playScatter() {
+    if (this.initialized) {
+      this.playSprite('scatter', null, null, 0.6);
+    }
+  }
+
+  playShotgun() {
+    if (this.initialized) {
+      this.playSprite('shotgun', null, null, 0.7);
+    }
+  }
+
+  playEnemyHit() {
+    if (this.initialized) {
+      this.playSprite('enemyHit', null, null, 0.5);
+    }
+  }
+
+  playWeaponSwitch() {
+    if (this.initialized) {
+      this.playSprite('weaponSwitch', null, null, 0.6);
+    }
+  }
+
+  playPowerUp() {
+    if (this.initialized) {
+      this.playSprite('powerUp', null, null, 0.6);
+    }
+  }
+
+  playMine() {
+    if (this.initialized) {
+      this.playSprite('mine', null, null, 0.5);
+    }
+  }
+
+  playLanding() {
+    if (this.initialized) {
+      this.playSprite('landing', null, null, 0.7);
+    }
+  }
+
+  playTakeoff() {
+    if (this.initialized) {
+      this.playSprite('takeoff', null, null, 0.7);
+    }
+  }
+
+  // Volume controls
+  setMasterVolume(volume) {
+    this.masterVolume = Math.max(0, Math.min(1, volume));
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.masterVolume;
+    }
+  }
+
+  setSFXVolume(volume) {
+    this.sfxVolume = Math.max(0, Math.min(1, volume));
+  }
+
+  mute() {
+    if (this.masterGain) {
+      this.masterGain.gain.value = 0;
+    }
+  }
+
+  unmute() {
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.masterVolume;
+    }
+  }
+
+  // Legacy compatibility methods (empty implementations to maintain interface)
+
+  dispose() {
+    try {
+      this.stopLaser();
+
+      // Stop all active sounds
+      this.activeSounds.clear();
+
+      if (this.audioContext && this.audioContext.state !== 'closed') {
+        this.audioContext.close();
+      }
+
+      this.audioContext = null;
+      this.audioBuffer = null;
+      this.masterGain = null;
+      this.initialized = false;
+    } catch (error) {
+      console.warn('Audio disposal error:', error);
+    }
+  }
+}
+class EventLogger {
+  constructor() {
+    this.events = [];
+    this.maxEvents = 50; // Keep last 50 events
+    this.visible = false;
+    this.createEventPanel();
+  }
+
+  createEventPanel() {
+    // Create the events panel HTML
+    const eventsPanel = document.createElement('div');
+    eventsPanel.id = 'eventsPanel';
+    eventsPanel.innerHTML = `
                   <div id="eventsHeader">
                       <span>EVENTOS</span>
                       <button id="eventsToggle">×</button>
                   </div>
                   <div id="eventsContent"></div>
               `;
-              
-              // Add CSS styles
-              const style = document.createElement('style');
-              style.textContent = `
+
+    // Add CSS styles
+    const style = document.createElement('style');
+    style.textContent = `
                   #eventsPanel {
                       position: fixed;
                       top: 20px;
-                      right: -320px;
+                      right: 20px;
+                      visibility: hidden;
+                      max-width: calc(100vw - 40px);
+                      max-height: calc(100vh - 40px);
+                      opacity: 0;
                       width: 300px;
                       height: 400px;
                       background: rgba(0, 0, 0, 0.9);
                       border: 2px solid rgba(0, 242, 254, 0.6);
                       border-radius: 10px;
                       z-index: 1000;
-                      transition: right 0.3s ease;
+                      transition: opacity 0.3s, visibility 0.3s;
                       font-family: 'Courier New', monospace;
                       overflow: hidden;
                       backdrop-filter: blur(5px);
                   }
 
                   #eventsPanel.visible {
-                      right: 20px;
+                      visibility: visible;
+                      opacity: 1;
                   }
 
                   #eventsHeader {
@@ -2844,11 +2062,6 @@ clearWaypoint() {
                       color: #fff;
                   }
 
-                  .event-planet-destroyed {
-                      border-left-color: #ff4757;
-                      background: rgba(255, 71, 87, 0.1);
-                  }
-
                   .event-enemy-defeated {
                       border-left-color: #feca57;
                       background: rgba(254, 202, 87, 0.1);
@@ -2867,7 +2080,7 @@ clearWaypoint() {
                   /* Toggle button when panel is closed */
                   #eventsOpenBtn {
                       position: fixed;
-                      top: 20px;
+                      top: 152px;
                       right: 20px;
                       background: rgba(0, 242, 254, 0.2);
                       border: 2px solid rgba(0, 242, 254, 0.6);
@@ -2891,369 +2104,566 @@ clearWaypoint() {
                   }
               `;
 
-              document.head.appendChild(style);
-              document.body.appendChild(eventsPanel);
+    document.head.appendChild(style);
+    document.body.appendChild(eventsPanel);
 
-              // Create open button
-              const openBtn = document.createElement('button');
-              openBtn.id = 'eventsOpenBtn';
-              openBtn.textContent = 'EVENTOS';
-              document.body.appendChild(openBtn);
+    // Create open button
+    const openBtn = document.createElement('button');
+    openBtn.id = 'eventsOpenBtn';
+    openBtn.textContent = 'EVENTOS';
+    document.body.appendChild(openBtn);
 
-              // Setup event listeners
-              this.setupEventListeners();
-          }
+    // Setup event listeners
+    this.setupEventListeners();
+  }
 
-          setupEventListeners() {
-              const panel = document.getElementById('eventsPanel');
-              const toggleBtn = document.getElementById('eventsToggle');
-              const openBtn = document.getElementById('eventsOpenBtn');
+  setupEventListeners() {
+    ['eventsToggle', 'eventsOpenBtn'].forEach((id) => {
+      const btn = document.getElementById(id);
+      btn.addEventListener('click', () => {
+        this.togglePanel();
+        btn.blur(); // si queda con foco, la barra espaciadora lo activa al disparar
+      });
+    });
+  }
 
-              toggleBtn.addEventListener('click', () => this.togglePanel());
-              openBtn.addEventListener('click', () => this.togglePanel());
-          }
+  togglePanel() {
+    this.visible = !this.visible;
+    const panel = document.getElementById('eventsPanel');
+    const openBtn = document.getElementById('eventsOpenBtn');
 
-          togglePanel() {
-              this.visible = !this.visible;
-              const panel = document.getElementById('eventsPanel');
-              const openBtn = document.getElementById('eventsOpenBtn');
-              
-              panel.classList.toggle('visible', this.visible);
-              openBtn.classList.toggle('hidden', this.visible);
-          }
+    panel.classList.toggle('visible', this.visible);
+    openBtn.classList.toggle('hidden', this.visible);
+  }
 
-          logEvent(message, type = 'system') {
-              const timestamp = new Date().toLocaleTimeString();
-              const event = {
-                  id: Date.now() + Math.random(),
-                  message,
-                  type,
-                  timestamp
-              };
+  logEvent(message, type = 'system') {
+    const timestamp = new Date().toLocaleTimeString();
+    const event = {
+      id: Date.now() + Math.random(),
+      message,
+      type,
+      timestamp
+    };
 
-              this.events.unshift(event);
-              
-              // Limit events array size
-              if (this.events.length > this.maxEvents) {
-                  this.events = this.events.slice(0, this.maxEvents);
-              }
+    this.events.unshift(event);
 
-              this.updateDisplay();
-          }
+    // Limit events array size
+    if (this.events.length > this.maxEvents) {
+      this.events = this.events.slice(0, this.maxEvents);
+    }
 
-          updateDisplay() {
-              const content = document.getElementById('eventsContent');
-              if (!content) return;
+    this.updateDisplay();
+  }
 
-              content.innerHTML = this.events.map(event => `
-                  <div class="event-entry event-${event.type}">
-                      <span class="event-timestamp">${event.timestamp}</span>
-                      <div class="event-content">${event.message}</div>
-                  </div>
-              `).join('');
-
-              // Auto-scroll to top (newest events)
-              content.scrollTop = 0;
-          }
-
-          // Convenience methods for different event types
-          logPlanetDestroyed(planetName) {
-              this.logEvent(`🔥 Planeta destruido: ${planetName}`, 'planet-destroyed');
-          }
-
-          logEnemyDefeated(enemyType, count = 1) {
-              const shipNames = {
-                  'f': 'Caza',
-                  'i': 'Interceptor', 
-                  's': 'Explorador',
-                  'd': 'Doradito',
-                  'p': 'Diamante Púrpura',
-                  'h': 'Pesado'
-              };
-              const shipName = shipNames[enemyType] || 'Enemigo';
-              
-              if (count === 1) {
-                  this.logEvent(`⚡ ${shipName} eliminado`, 'enemy-defeated');
-              } else {
-                  this.logEvent(`⚡ ${count} ${shipName}s eliminados`, 'enemy-defeated');
-              }
-          }
-
-          logSystem(message) {
-              this.logEvent(`📡 ${message}`, 'system');
-          }
-      }
-      class SpaceShooter {
-        constructor() {
-          this.initializeRenderer();
-          this.initializeGameState();
-          this.initializeScene();
-          this.setupEventListeners();
-          this.animate()
-        }
-
-        
-// 2. Add helper method to find planet by name (add to SpaceShooter class)
-findPlanetByName(planetName){
-    return this.planets.find(planet => 
-        planet.config.dialogue && 
-        planet.config.dialogue.name === planetName
+  updateDisplay() {
+    const content = document.getElementById('eventsContent');
+    if (!content) return;
+    content.replaceChildren(
+      ...this.events.map((event) => {
+        const entry = document.createElement('div');
+        entry.className = `event-entry event-${event.type}`;
+        const time = document.createElement('span');
+        time.className = 'event-timestamp';
+        time.textContent = event.timestamp;
+        const text = document.createElement('div');
+        text.className = 'event-content';
+        text.textContent = event.message;
+        entry.append(time, text);
+        return entry;
+      })
     );
+    content.scrollTop = 0;
+  }
+
+  // Convenience methods for different event types
+
+  logEnemyDefeated(enemy) {
+    this.logEvent(`⚡ ${enemy.name} eliminado`, 'enemy-defeated');
+  }
+
+  logSystem(message) {
+    this.logEvent(`📡 ${message}`, 'system');
+  }
+}
+// Naves del jugador. weapon: arma con la que empieza, además del Blaster
+const SHIPS = {
+  player: { name: 'Pionera', health: 1000, shield: 300, energy: 100, speed: 1, weapon: 8 },
+  fighter: { name: 'Caza', health: 900, shield: 250, energy: 110, speed: 1.1, weapon: 2 },
+  interceptor: { name: 'Interceptor', health: 700, shield: 350, energy: 100, speed: 1.25, weapon: 7 },
+  heavy: { name: 'Pesado', health: 1600, shield: 400, energy: 90, speed: 0.75, weapon: 3 },
+  scout: { name: 'Explorador', health: 600, shield: 250, energy: 130, speed: 1.4, weapon: 6 },
+  purplediamond: { name: 'Diamante', health: 900, shield: 500, energy: 110, speed: 0.95, weapon: 5 },
+  doradito: { name: 'Doradito', health: 800, shield: 300, energy: 140, speed: 1.1, weapon: 4 }
+};
+// Mejoras del taller: cada nivel suma step a la base
+const UPGRADES = {
+  damage: { name: 'Daño', step: 0.15, detail: '+15% de daño' },
+  rate: { name: 'Cadencia', step: 0.08, detail: '8% menos entre disparos' },
+  shield: { name: 'Escudo', step: 0.2, detail: '+20% de escudo' },
+  engine: { name: 'Motor', step: 0.06, detail: '+6% de velocidad' }
+};
+const UPGRADE_COSTS = [40, 80, 150, 260, 420];
+const WEAPON_PRICE = 350;
+
+// Qué ofrece cada planeta al aterrizar. Misiones: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)
+const PLANET_SERVICES = {
+  'Asteria Prime': {
+    workshop: true,
+    missions: [
+      { id: 'asteria-1', text: 'Derriba 8 naves enemigas.', type: 'kill', count: 8, reward: 80 },
+      {
+        id: 'asteria-2',
+        text: 'Sigue el rastro del contrabando: aterriza en Helion IV.',
+        type: 'visit',
+        target: 'Helion IV',
+        reward: 120
+      }
+    ]
+  },
+  'Helion IV': {
+    shop: true,
+    missions: [
+      { id: 'helion-1', text: 'Derriba 12 naves enemigas.', type: 'kill', count: 12, reward: 150 },
+      {
+        id: 'helion-2',
+        text: 'Vence al Centinela de Hielo, en Glacialis.',
+        type: 'boss',
+        target: 'Glacialis',
+        reward: 260
+      }
+    ]
+  },
+  Glacialis: {
+    workshop: true,
+    missions: [
+      {
+        id: 'glacialis-1',
+        text: 'Lleva las muestras criogénicas a Pyrrhos.',
+        type: 'visit',
+        target: 'Pyrrhos',
+        reward: 240
+      },
+      { id: 'glacialis-2', text: 'Derriba 15 naves enemigas.', type: 'kill', count: 15, reward: 240 }
+    ]
+  },
+  Pyrrhos: {
+    workshop: true,
+    missions: [
+      {
+        id: 'pyrrhos-1',
+        text: 'Vence al Cazador de las Dunas, en Aridus.',
+        type: 'boss',
+        target: 'Aridus',
+        reward: 480
+      },
+      { id: 'pyrrhos-2', text: 'Derriba 18 naves enemigas.', type: 'kill', count: 18, reward: 340 }
+    ]
+  },
+  Aridus: {
+    shop: true,
+    missions: [
+      {
+        id: 'aridus-1',
+        text: 'Explora la tormenta: aterriza en Tempest Major.',
+        type: 'visit',
+        target: 'Tempest Major',
+        reward: 420
+      },
+      { id: 'aridus-2', text: 'Derriba 20 naves enemigas.', type: 'kill', count: 20, reward: 450 }
+    ]
+  },
+  'Tempest Major': {
+    workshop: true,
+    shop: true,
+    missions: [
+      { id: 'tempest-1', text: 'Derriba 25 naves enemigas.', type: 'kill', count: 25, reward: 650 },
+      {
+        id: 'tempest-2',
+        text: 'Lleva los registros de gas a Asteria Prime.',
+        type: 'visit',
+        target: 'Asteria Prime',
+        reward: 400
+      }
+    ]
+  }
+};
+
+// Progreso del jugador, guardado en este navegador
+class Progress {
+  static KEY = 'quantumfrontier-v1';
+  constructor(ship = 'player') {
+    this.ship = ship;
+    this.score = 0;
+    this.scrap = 0;
+    this.weapons = [1, SHIPS[ship].weapon].sort();
+    this.upgrades = { damage: 0, rate: 0, shield: 0, engine: 0 };
+    this.visited = []; // planetas visitados, para los textos de la historia
+    this.conquered = []; // planetas con el jefe vencido: se puede aterrizar aunque vuelva la guardia
+    this.mission = null; // { id, planet, done }
+  }
+  static load() {
+    let data;
+    try {
+      data = JSON.parse(localStorage.getItem(this.KEY));
+    } catch {
+      return null;
+    }
+    if (!data || !Object.hasOwn(SHIPS, data.ship)) return null;
+    const progress = new Progress(data.ship);
+    const number = (value, max) => (Number.isFinite(value) ? Math.max(0, Math.min(max, Math.floor(value))) : 0);
+    const names = (list) => (Array.isArray(list) ? list.filter((name) => typeof name === 'string') : []);
+    progress.score = number(data.score, 1e9);
+    progress.scrap = number(data.scrap, 1e9);
+    if (Array.isArray(data.weapons)) {
+      progress.weapons = [...new Set([...progress.weapons, ...data.weapons.filter((id) => WEAPONS[id])])].sort();
+    }
+    Object.keys(UPGRADES).forEach((key) => {
+      progress.upgrades[key] = number(data.upgrades?.[key], UPGRADE_COSTS.length);
+    });
+    progress.visited = names(data.visited);
+    progress.conquered = names(data.conquered);
+    if (data.mission && Progress.findMission(data.mission)) {
+      progress.mission = { id: data.mission.id, planet: data.mission.planet, done: number(data.mission.done, 1000) };
+    }
+    return progress;
+  }
+  save() {
+    try {
+      localStorage.setItem(Progress.KEY, JSON.stringify(this));
+    } catch {
+      // sin almacenamiento (modo privado): se juega igual, sin guardar
+    }
+  }
+  static findMission({ id, planet }) {
+    return PLANET_SERVICES[planet]?.missions.find((mission) => mission.id === id);
+  }
+  // Valores finales de la nave con sus mejoras
+  getStats() {
+    const ship = SHIPS[this.ship];
+    const { damage, rate, shield, engine } = this.upgrades;
+    return {
+      health: ship.health,
+      shield: Math.round(ship.shield * (1 + shield * UPGRADES.shield.step)),
+      energy: ship.energy,
+      speed: ship.speed * (1 + engine * UPGRADES.engine.step),
+      damage: 1 + damage * UPGRADES.damage.step,
+      cooldown: 1 - rate * UPGRADES.rate.step
+    };
+  }
 }
 
-// 3. Add method to show navigation notification (add to SpaceShooter class)
-showNavigationNotification(targetName){
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-        position: fixed;
-        top: 30px;
-        left: 50%;
-        transform: translateX(-50%);
-        color: #00ff88;
-        font-family: 'Courier New', monospace;
-        font-size: 14px;
-        font-weight: bold;
-        text-shadow: 0 0 15px rgba(0, 255, 136, 0.9);
-        background: rgba(0, 0, 0, 0.8);
-        padding: 15px 25px;
-        border-radius: 10px;
-        border: 2px solid rgba(0, 255, 136, 0.6);
-        z-index: 1000;
-        animation: waypointFadeTop 3s ease-out forwards;
-        pointer-events: none;
-        backdrop-filter: blur(5px);
-    `;
-    notification.textContent = `Ve a: ${targetName}`;
-    document.body.appendChild(notification);
+// Pestañas que aparecen al aterrizar: Historia, Taller, Tienda y Misiones
+class PlanetMenu {
+  constructor(game) {
+    this.game = game;
+    this.tabs = document.getElementById('planetTabs');
+    this.story = document.getElementById('dialogueText');
+    this.panel = document.getElementById('planetPanel');
+    this.scrap = document.getElementById('planetScrap');
+  }
+  open(planetName) {
+    this.planetName = planetName;
+    this.services = PLANET_SERVICES[planetName];
+    const tabs = [['story', 'Historia']];
+    if (this.services.workshop) tabs.push(['workshop', 'Taller']);
+    if (this.services.shop) tabs.push(['shop', 'Tienda']);
+    tabs.push(['missions', 'Misiones']);
+    this.tabs.replaceChildren(
+      ...tabs.map(([id, label]) => {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.dataset.tab = id;
+        button.addEventListener('click', () => this.show(id));
+        return button;
+      })
+    );
+    this.show('story');
+  }
+  show(tab) {
+    this.tab = tab;
+    [...this.tabs.children].forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+    this.story.hidden = tab !== 'story';
+    this.panel.hidden = tab === 'story';
+    this.render();
+  }
+  render() {
+    this.scrap.textContent = `Chatarra: ${this.game.progress.scrap}`;
+    if (this.tab === 'workshop') this.panel.replaceChildren(...this.workshopRows());
+    if (this.tab === 'shop') this.panel.replaceChildren(...this.shopRows());
+    if (this.tab === 'missions') this.panel.replaceChildren(...this.missionRows());
+  }
+  row(title, detail, label, onClick, enabled = true) {
+    const row = document.createElement('div');
+    row.className = 'planet-row';
+    const info = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = title;
+    const text = document.createElement('span');
+    text.textContent = detail;
+    info.append(name, text);
+    row.append(info);
+    if (label) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.disabled = !enabled;
+      button.addEventListener('click', () => {
+        onClick();
+        this.render();
+      });
+      row.append(button);
+    }
+    return row;
+  }
+  workshopRows() {
+    const { upgrades, scrap } = this.game.progress;
+    return Object.entries(UPGRADES).map(([key, { name, detail }]) => {
+      const level = upgrades[key];
+      const cost = UPGRADE_COSTS[level];
+      const title = `${name} ${level}/${UPGRADE_COSTS.length}`;
+      if (cost === undefined) return this.row(title, 'Nivel máximo');
+      return this.row(title, detail, `${cost}`, () => this.game.buyUpgrade(key, cost), scrap >= cost);
+    });
+  }
+  shopRows() {
+    const { game } = this;
+    const { scrap, weapons } = game.progress;
+    const missing = game.stats.health - game.player.health;
+    const repair = Math.ceil(missing / 20);
+    const rows = [
+      missing > 0
+        ? this.row(
+            'Reparar casco',
+            `Recupera ${missing} de vida`,
+            `${repair}`,
+            () => game.buyRepair(repair),
+            scrap >= repair
+          )
+        : this.row('Reparar casco', 'El casco está intacto')
+    ];
+    Object.entries(WEAPONS).forEach(([id, { name, detail }]) => {
+      if (weapons.includes(Number(id))) return;
+      const buy = () => game.buyWeapon(Number(id), WEAPON_PRICE);
+      rows.push(this.row(name, detail, `${WEAPON_PRICE}`, buy, scrap >= WEAPON_PRICE));
+    });
+    return rows;
+  }
+  missionRows() {
+    const { game } = this;
+    const { mission } = game.progress;
+    const rows = [];
+    if (mission) {
+      const active = Progress.findMission(mission);
+      const count = active.type === 'kill' ? ` (${mission.done}/${active.count})` : '';
+      rows.push(this.row('Misión en curso', active.text + count, 'Dejar', () => game.dropMission()));
+    }
+    this.services.missions.forEach((item) => {
+      if (mission?.id === item.id) return;
+      const accept = () => game.acceptMission(item.id, this.planetName);
+      rows.push(this.row(`Paga ${item.reward} de chatarra`, item.text, 'Aceptar', accept, !mission));
+    });
+    return rows;
+  }
+}
+
+// Lo que se ve de un enemigo. La vida, la posición y la conducta están en world.js (data)
+class Enemy {
+  constructor(data) {
+    this.data = data;
+    this.id = data.id;
+    this.name = data.name;
+    this.hitRadius = data.boss ? 8 : 3;
+    this.disabled = false;
+    this.mesh = ShipFactory.create(data.ship);
+    this.mesh.position.set(data.x, 5, data.z);
+    if (data.boss) {
+      this.mesh.scale.setScalar(2.8);
+      this.mesh.traverse((child) => child.material?.emissive?.setHex(0x330808));
+    }
+  }
+  get health() {
+    return this.data.hp;
+  }
+  get attacking() {
+    return this.data.state === 1;
+  }
+  // smooth: en cooperativo las posiciones llegan 10 veces por segundo y hay que suavizarlas
+  update(smooth) {
+    const { data, mesh } = this;
+    const appeared = !mesh.visible && data.hp > 0;
+    mesh.visible = data.hp > 0;
+    if (!mesh.visible) return;
+    const distance = Math.hypot(data.x - mesh.position.x, data.z - mesh.position.z);
+    const factor = smooth && !appeared && distance < 30 ? 0.2 : 1;
+    mesh.position.x += (data.x - mesh.position.x) * factor;
+    mesh.position.z += (data.z - mesh.position.z) * factor;
+    const turn = data.r - mesh.rotation.y;
+    mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.25;
+    const disabled = data.emp > 0;
+    if (disabled === this.disabled) return;
+    this.disabled = disabled;
+    mesh.traverse((child) => child.material?.emissive?.setHex(disabled ? 0x142257 : data.boss ? 0x330808 : 0));
+  }
+}
+
+class SpaceShooter {
+  constructor() {
+    this.initializeRenderer();
+    this.initializeGameState();
+    this.initializeScene();
+    this.setupEventListeners();
+    this.lastFrame = performance.now();
+    this.pendingTime = 0;
+    this.animate(this.lastFrame);
+  }
+
+  // 2. Add helper method to find planet by name (add to SpaceShooter class)
+  findPlanetByName(planetName) {
+    return this.planets.find((planet) => planet.body?.config.name === planetName);
+  }
+
+  // 3. Add method to show navigation notification (add to SpaceShooter class)
+  showNavigationNotification(targetName) {
+    this.showNotification(`Ve a: ${targetName}`);
     this.eventLogger.logSystem(`Nuevo objetivo: ${targetName}`);
-    setTimeout(() => {
-        if (document.body.contains(notification)) {
-            document.body.removeChild(notification);
-        }
-    }, 3000);
-}
+  }
 
-        updatePlanets() {
-          this.planets.forEach(planet => {
-            if (planet.destroyed) return;
-            planet.currentAngle += planet.orbitSpeed;
-            const newX = planet.orbitCenter.x + Math.cos(planet.currentAngle) * planet.orbitDistance;
-            const newZ = planet.orbitCenter.z + Math.sin(planet.currentAngle) * planet.orbitDistance;
-            planet.mesh.position.set(newX, 0, newZ);
-            planet.center.set(newX, 0, newZ);
-            planet.mesh.rotation.y += 0.01
-          })
-        }
-        initializeRenderer() {
-          this.scene = new THREE.Scene();
-          const aspectRatio = window.innerWidth / window.innerHeight;
-          const distance = 44;
-          this.camera = new THREE.OrthographicCamera(-distance * aspectRatio, distance * aspectRatio, distance, -distance, 0.1, 2000);
-          this.renderer = new THREE.WebGLRenderer({
-            antialias: !0
-          });
-          this.renderer.setSize(window.innerWidth, window.innerHeight);
-          this.renderer.setClearColor(0x000011);
-          this.renderer.sortObjects = !0;
-          document.getElementById('gameContainer').appendChild(this.renderer.domElement)
-        }
-        spawnAlly(shipType = "f"){
-    const ally = EnemyFactory.create(shipType, null, 0, 1);
-    if(!ally) return;
-    
+  updatePlanets() {
+    this.planets.forEach((planet) => {
+      planet.mesh.rotation.y += 0.004;
+      if (!planet.body) return;
+      planet.center.set(planet.body.x, 0, planet.body.z);
+      planet.mesh.position.copy(planet.center);
+    });
+  }
+  initializeRenderer() {
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setClearColor(0x000011);
+    this.resize();
+    document.getElementById('gameContainer').appendChild(this.renderer.domElement);
+  }
+  spawnAlly(shipType = 'fighter') {
+    if (this.allies.length >= CONFIG.maxAllies) return;
+    const mesh = ShipFactory.create(shipType);
     const angle = Math.random() * Math.PI * 2;
     const distance = 15 + Math.random() * 10;
-    ally.mesh.position.set(
-        this.playerShip.position.x + Math.cos(angle) * distance,
-        5,
-        this.playerShip.position.z + Math.sin(angle) * distance
+    mesh.position.set(
+      this.playerShip.position.x + Math.cos(angle) * distance,
+      5,
+      this.playerShip.position.z + Math.sin(angle) * distance
     );
-    
-    // Set ally properties
-    ally.isAlly = true;
-    ally.followSide = Math.random() < 0.5 ? -1 : 1;
-    ally.healCooldown = 0;
-    ally.targetPosition = new THREE.Vector3();
-    ally.health = ally.maxHealth; // Ensure health is properly set
-    
-    this.allies.push(ally);
-    this.scene.add(ally.mesh);
-}
-calculateFormationPosition(allyIndex){
+    this.allies.push({
+      mesh,
+      health: 100,
+      shootCooldown: 0,
+      healCooldown: 0,
+      followSide: Math.random() < 0.5 ? -1 : 1,
+      targetPosition: new THREE.Vector3()
+    });
+    this.scene.add(mesh);
+  }
+  calculateFormationPosition(allyIndex) {
     const positions = [
-        {x: 0, z: 18},     // directly behind
-        {x: -15, z: 28},   // left back
-        {x: 15, z: 28},    // right back
-        {x: -25, z: 40},   // far left
-        {x: 25, z: 40},    // far right
-        {x: 0, z: 45}      // rear guard
+      { side: 0, back: 18 },
+      { side: -15, back: 28 },
+      { side: 15, back: 28 },
+      { side: -25, back: 40 },
+      { side: 25, back: 40 },
+      { side: 0, back: 45 }
     ];
-    const pos = positions[allyIndex % positions.length];
-    
-    // Transform relative to player's orientation
-    const playerAngle = this.playerShip.rotation.y;
-    const cos = Math.cos(playerAngle);
-    const sin = Math.sin(playerAngle);
-    
+    const { side, back } = positions[allyIndex % positions.length];
+    // El frente de la nave es (sin, cos) de su rotación
+    const sin = Math.sin(this.playerShip.rotation.y);
+    const cos = Math.cos(this.playerShip.rotation.y);
     return new THREE.Vector3(
-        this.playerShip.position.x + (pos.x * cos - pos.z * sin),
-        5,
-        this.playerShip.position.z + (pos.x * sin + pos.z * cos)
+      this.playerShip.position.x + side * cos - back * sin,
+      5,
+      this.playerShip.position.z - side * sin - back * cos
     );
-}
-createWaypointIndicator() {
+  }
+  createWaypointIndicator() {
     this.removeWaypointIndicator();
-    
+
     // Create a bigger arrow indicator
     const arrowGeometry = new THREE.ConeGeometry(1.2, 4, 8); // CHANGED: bigger size (was 0.5, 2)
-    const arrowMaterial = new THREE.MeshBasicMaterial({ 
-        color: 0x6EFFEE, 
-        transparent: true, 
-        opacity: 0.8 
+    const arrowMaterial = new THREE.MeshBasicMaterial({
+      color: 0x6effee,
+      transparent: true,
+      opacity: 0.8
     });
     this.waypointIndicator = new THREE.Mesh(arrowGeometry, arrowMaterial);
     // REMOVED: this.waypointIndicator.rotation.x = -Math.PI / 2; // Let lookAt handle direction
     this.scene.add(this.waypointIndicator);
-}
+  }
 
-removeWaypointIndicator() {
+  removeWaypointIndicator() {
     if (this.waypointIndicator) {
-        this.scene.remove(this.waypointIndicator);
-        this.waypointIndicator = null;
+      this.removeMesh(this.waypointIndicator);
+      this.waypointIndicator = null;
     }
-}
+  }
 
-updateWaypointIndicator() {
+  updateWaypointIndicator() {
     const waypoint = this.minimapManager.waypoint;
-    
+
     if (!waypoint) {
-        this.removeWaypointIndicator();
-        return;
+      this.removeWaypointIndicator();
+      return;
     }
-    
+
     // Check if we've reached the waypoint
     const distance = Math.sqrt(
-        Math.pow(this.playerShip.position.x - waypoint.x, 2) + 
-        Math.pow(this.playerShip.position.z - waypoint.z, 2)
+      Math.pow(this.playerShip.position.x - waypoint.x, 2) + Math.pow(this.playerShip.position.z - waypoint.z, 2)
     );
-    
-    const reachDistance = waypoint.type === 'planet' ? 
-        (waypoint.planet ? waypoint.planet.config.radius + 25 : 20) : 20;
-    
+
+    const reachDistance = waypoint.type === 'planet' ? (waypoint.planet ? waypoint.planet.config.radius + 25 : 20) : 20;
+
     if (distance < reachDistance) {
-        if (this.waypointReachedCooldown <= 0) {
-            this.showWaypointReachedNotification(waypoint);
-            this.minimapManager.waypoint = null; // Clear waypoint
-            this.removeWaypointIndicator();
-            this.waypointReachedCooldown = 180; // 3 second cooldown
-        }
-        return;
+      if (this.waypointReachedCooldown <= 0) {
+        this.showWaypointReachedNotification(waypoint);
+        this.minimapManager.waypoint = null; // Clear waypoint
+        this.removeWaypointIndicator();
+        this.waypointReachedCooldown = 180; // 3 second cooldown
+      }
+      return;
     }
-    
+
     // Create indicator if it doesn't exist
     if (!this.waypointIndicator) {
-        this.createWaypointIndicator();
+      this.createWaypointIndicator();
     }
-    
+
     // Position the indicator
     const direction = new THREE.Vector3(
-        waypoint.x - this.playerShip.position.x,
-        0,
-        waypoint.z - this.playerShip.position.z
+      waypoint.x - this.playerShip.position.x,
+      0,
+      waypoint.z - this.playerShip.position.z
     ).normalize();
-    
+
     // Place indicator in front of player
     const indicatorDistance = 8;
     this.waypointIndicator.position.copy(this.playerShip.position);
     this.waypointIndicator.position.add(direction.multiplyScalar(indicatorDistance));
     this.waypointIndicator.position.y = 6;
-    
+
     // Point toward waypoint
     // Point toward waypoint - UPDATED FOR PROPER DIRECTION
-const waypointTarget = new THREE.Vector3(waypoint.x, this.waypointIndicator.position.y, waypoint.z);
-this.waypointIndicator.lookAt(waypointTarget);
-this.waypointIndicator.rotateX(Math.PI / 2); // ADDED: Adjust for cone orientation
-    
+    const waypointTarget = new THREE.Vector3(waypoint.x, this.waypointIndicator.position.y, waypoint.z);
+    this.waypointIndicator.lookAt(waypointTarget);
+    this.waypointIndicator.rotateX(Math.PI / 2); // ADDED: Adjust for cone orientation
+
     // Add subtle pulsing animation
     const pulse = 0.8 + 0.2 * Math.sin(Date.now() * 0.005);
     this.waypointIndicator.scale.setScalar(pulse);
-    // Animate rings
-this.waypointIndicator.children.forEach(child => {
-    if (child.userData.ringIndex !== undefined) {
-        child.rotation.z += 0.02 * (child.userData.ringIndex + 1);
-        child.material.opacity = (0.4 - child.userData.ringIndex * 0.1) * pulse;
-    }
-});
-}
+  }
 
-showWaypointReachedNotification(waypoint) {
-    // Create subtle notification - POSITIONED NEAR TOP
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-        position: fixed;
-        top: 30px;
-        left: 50%;
-        transform: translateX(-50%);
-        color: #feca57;
-        font-family: 'Courier New', monospace;
-        font-size: 14px;
-        font-weight: bold;
-        text-shadow: 0 0 15px rgba(254, 202, 87, 0.9);
-        background: rgba(0, 0, 0, 0.8);
-        padding: 15px 25px;
-        border-radius: 10px;
-        border: 2px solid rgba(254, 202, 87, 0.6);
-        z-index: 1000;
-        animation: waypointFadeTop 2s ease-out forwards;
-        pointer-events: none;
-        backdrop-filter: blur(5px);
-    `;
-    
-    const message = waypoint.type === 'planet' && waypoint.planet?.config.dialogue ?
-        `Llegaste a: ${waypoint.planet.config.dialogue.name}` :
-        'Haz llegado';
-    
-    notification.textContent = message;
-    document.body.appendChild(notification);
-    
-    // Add CSS animation if not exists - UPDATED ANIMATION NAME
-    if (!document.querySelector('#waypointStyles')) {
-        const style = document.createElement('style');
-        style.id = 'waypointStyles';
-        style.textContent = `
-            @keyframes waypointFadeTop {
-                0% { 
-                    opacity: 0; 
-                    transform: translateX(-50%) translateY(-20px) scale(0.8); 
-                }
-                20% { 
-                    opacity: 1; 
-                    transform: translateX(-50%) translateY(0px) scale(1); 
-                }
-                80% { 
-                    opacity: 1; 
-                    transform: translateX(-50%) translateY(0px) scale(1); 
-                }
-                100% { 
-                    opacity: 0; 
-                    transform: translateX(-50%) translateY(-10px) scale(1.05); 
-                }
-            }
-        `;
-        document.head.appendChild(style);
-    }
-    
-    // Remove notification after animation
-    setTimeout(() => {
-        if (document.body.contains(notification)) {
-            document.body.removeChild(notification);
-        }
-    }, 3000);
-    
-    // Play subtle sound
+  showWaypointReachedNotification(waypoint) {
+    const name = waypoint.planet?.config.dialogue?.name;
+    this.showNotification(name ? `Llegaste a: ${name}` : 'Llegaste al destino', true);
     this.audioManager.playWeaponSwitch();
-}
-showWaypointSetFeedback(x, y) {
+  }
+  showWaypointSetFeedback(x, y) {
     // Create brief visual feedback for mobile users
     const feedback = document.createElement('div');
     feedback.style.cssText = `
@@ -3270,2651 +2680,1736 @@ showWaypointSetFeedback(x, y) {
         pointer-events: none;
         animation: waypointSetPulse 0.6s ease-out forwards;
     `;
-    
+
     document.body.appendChild(feedback);
-    
+
     // Add CSS if not exists
     if (!document.querySelector('#waypointSetStyles')) {
-        const style = document.createElement('style');
-        style.id = 'waypointSetStyles';
-        style.textContent = `
+      const style = document.createElement('style');
+      style.id = 'waypointSetStyles';
+      style.textContent = `
             @keyframes waypointSetPulse {
                 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
                 50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.8; }
                 100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
             }
         `;
-        document.head.appendChild(style);
+      document.head.appendChild(style);
     }
-    
+
     setTimeout(() => {
-        if (document.body.contains(feedback)) {
-            document.body.removeChild(feedback);
-        }
+      if (document.body.contains(feedback)) {
+        document.body.removeChild(feedback);
+      }
     }, 600);
-}
-        initializeGameState(){
-    this.gameStarted=!1;
-    this.trails=[];
-    this.allies=[];
-    this.waypointIndicator=null;
-    this.waypointReachedCooldown=0;
-    this.initialWaypointSet=!1; // Bandera para evitar setear waypoint inicial múltiples veces
-    this.collisionEnabled=!0;
-    this.trailStyle='nebula';
-    this.player={health:CONFIG.player.health,score:0,currentWeapon:1,effects:{speed:{active:!1,endTime:0},damage:{active:!1,endTime:0}}};
-    this.keys={};
-    this.bullets=[];
-    this.enemyBullets=[];
-    this.artifacts=[];
-    this.multiplayerManager = new MultiplayerManager(this);
-    this.mines=[];
-    this.enemies=[];
-    this.planets=[];
-    this.previewRenderer = null;
-this.previewScenes = new Map();
-this.previewAnimationId = null;
-    this.stars=[];
-    this.collisionCooldown=0;
-    this.shootPressed=!1;
-    this.playerShip=null;
-    this.playerVelocity=new THREE.Vector3();
-    this.laserBeam=null;
+  }
+  initializeGameState() {
+    this.gameStarted = false;
+    this.isGameOver = false;
+    this.tick = 0;
+    this.world = new QFWorld.World();
+    this.progress = new Progress();
+    this.stats = this.progress.getStats();
+    this.player = {
+      health: this.stats.health,
+      shield: this.stats.shield,
+      energy: this.stats.energy,
+      currentWeapon: 1,
+      effects: { speed: { active: false, endTime: 0 }, damage: { active: false, endTime: 0 } }
+    };
+    this.playerShip = null;
+    this.playerVelocity = new THREE.Vector3();
+    this.selectedShipType = 'player';
+    this.keys = {};
+    this.touchControls = { moveX: 0, moveY: 0, firing: false };
+    this.fireQueued = false;
+    this.nextShot = {};
+    this.collisionCooldown = 0;
+    this.planetHitCooldown = 0;
+    this.limitCooldown = 0;
+    this.shieldDelay = 0;
+
+    this.planets = [];
+    this.enemies = [];
+    this.allies = [];
+    this.bullets = [];
+    this.enemyBullets = [];
+    this.zones = [];
+    this.artifacts = [];
+    this.mines = [];
     this.empBursts = [];
-this.homingMissiles = [];
-this.tractorBeam = null;
-    this.landingGlow=null;
-    this.originalPlayerMaterials=null;
-    this.touchControls={moveX:0,moveY:0,firing:!1};
-    this.audioManager=new AudioManager();
-    this.minimapManager=new MinimapManager();
+    this.homingMissiles = [];
+    this.explosions = [];
+    this.trails = [];
+    this.laserBeam = null;
+    this.tractorBeam = null;
+
+    this.landingState = 'none'; // none, landing, landed, taking_off
+    this.landingTarget = null;
+    this.landingStartPos = null;
+    this.landingStartTime = 0;
+    this.landingProgress = 0;
+    this.landingDuration = 5000;
+    this.takeoffDirection = null;
+    this.landingGlow = null;
+    this.originalPlayerMaterials = null;
+    this.landingPrompts = new Map();
+    this.typewriterSpeed = 7;
+    this.typewriterTimer = null;
+
+    this.waypointIndicator = null;
+    this.waypointReachedCooldown = 0;
+    this.previewRenderer = null;
+
+    this.audioManager = new AudioManager();
+    this.minimapManager = new MinimapManager();
     this.eventLogger = new EventLogger();
-    this.explosions=[];
-    this.landingState='none';
-    this.landingTarget=null;
-    this.landingStartPos=null;
-    this.landingProgress=0;
-    this.landingDuration=5000;
-    this.landingStartTime=0;
-    this.wasPlayerVisible=!0;
-    this.visitedPlanets=new Set();
-    this.typewriterSpeed=7
-    this.selectedShipType = 'player'; ;
-}
-        initializeScene() {
-          this.camera.position.set(0, 60, 60);
-          this.camera.lookAt(0, 0, 0);
-          const ambientLight = new THREE.AmbientLight(0x404040, 0.3);
-          this.scene.add(ambientLight);
-          const directionalLight = new THREE.DirectionalLight(0xffeedd, 0.8);
-          directionalLight.position.set(1, 10, 5);
-          this.scene.add(directionalLight);
-          this.backgroundManager = new BackgroundManager(this.scene);
-          //this.createPlayer();
-          this.createPlanets();
-          this.createEnemies();
-          //this.spawnAlly();
-          //this.spawnAlly('i');
-          //this.spawnAlly('s');
-          //this.spawnAlly('d');
-          //this.spawnAlly('p');
-          //this.spawnAlly('h');
-        }
-        createPlayer(){
+    this.planetMenu = new PlanetMenu(this);
+    this.net = new NetClient(this);
+  }
+  initializeScene() {
+    this.camera.position.set(0, 60, 60);
+    this.camera.lookAt(0, 0, 0);
+    const ambientLight = new THREE.AmbientLight(0x404040, 0.3);
+    this.scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffeedd, 0.8);
+    directionalLight.position.set(1, 10, 5);
+    this.scene.add(directionalLight);
+    this.backgroundManager = new BackgroundManager(this.scene);
+    //this.createPlayer();
+    this.createPlanets();
+    this.createEnemies();
+    //this.spawnAlly();
+    //this.spawnAlly('i');
+    //this.spawnAlly('s');
+    //this.spawnAlly('d');
+    //this.spawnAlly('p');
+    //this.spawnAlly('h');
+  }
+  createPlayer() {
+    if (this.playerShip) this.removeMesh(this.playerShip);
     this.playerShip = ShipFactory.create(this.selectedShipType);
-    this.playerShip.userData.shipType = this.selectedShipType; // Add this line
-    this.playerShip.position.set(-142, 5, -177);
+    this.playerShip.userData.shipType = this.selectedShipType;
+    this.playerShip.position.copy(this.findSpawnPoint());
     this.scene.add(this.playerShip);
-}
-        createPlanets() {
-          const sunConfig = {
-            radius: 10,
-            color: 0xffdf22,
-            distance: 0,
-            enemyCount: 0,
-            irregularity:0,
-               emissive: 0xffffff,        // 🔧 Orange-yellow glow
-    emissiveIntensity: 1,    // 🔧 Triggers MeshBasicMaterial
-    
-    enemyType: 'f',
-            health: 1000,
-            orbitCenter: {
-              x: 0,
-              z: 0
-            },
-            orbitSpeed: 0,
-            startAngle: 0
-          };
-          const sun = PlanetFactory.create(0, sunConfig);
-          
-          this.planets.push(sun);
-          this.scene.add(sun.mesh);
-           // Add point light at sun position for realistic lighting
-  const sunLight = new THREE.PointLight(0xffaa00, 1, 1000);
-  sunLight.position.copy(sun.mesh.position);
-  this.scene.add(sunLight);
+  }
+  createPlanets() {
+    const sun = PlanetFactory.create(0, null, { radius: 10, color: 0xffdf22, irregularity: 0 });
+    const light = new THREE.PointLight(0xffaa00, 1, 1400);
+    this.scene.add(light);
+    this.planets = [sun, ...this.world.planets.map((body, index) => PlanetFactory.create(index, body))];
+    this.planets.forEach((planet) => this.scene.add(planet.mesh));
+  }
+  createEnemies() {
+    this.enemies = this.world.enemies.map((data) => new Enemy(data));
+    this.enemies.forEach((enemy) => this.scene.add(enemy.mesh));
+  }
 
-
-          for (let i = 0; i < PlanetFactory.configs.length; i++) {
-            const planet = PlanetFactory.create(i);
-            this.planets.push(planet);
-            this.scene.add(planet.mesh)
-          }
-        }
-        createEnemies() {
-          this.planets.forEach((planet, planetIndex) => {
-            const config = planet.config;
-            for (let i = 0; i < config.enemyCount; i++) {
-              const enemy = EnemyFactory.create(config.enemyType, planet, i, config.enemyCount);
-              if (enemy) {
-                this.updateEnemyPosition(enemy);
-                this.enemies.push(enemy);
-                this.scene.add(enemy.mesh)
-              }
-            }
-          })
-        }
-        updateEnemyPosition(enemy) {
-          const x = enemy.planet.center.x + Math.cos(enemy.angle) * enemy.planet.radius;
-          const z = enemy.planet.center.z + Math.sin(enemy.angle) * enemy.planet.radius;
-          enemy.mesh.position.set(x, 5, z)
-        }
-        switchWeapon(weaponNumber){
-    if(weaponNumber >= 1 && weaponNumber <= 8){
-        this.player.currentWeapon = weaponNumber;
-        const weaponNames = ['Blaster', 'Scatter', 'Shotgun', 'Mines', 'Laser', 'EMP', 'Homing', 'Tractor'];
-        document.getElementById('currentWeapon').textContent = `${weaponNames[weaponNumber-1]}`;
-        document.getElementById('weaponBtn').innerHTML = `W<br>${weaponNumber}`;
-        
-        if(this.laserBeam){
-            this.scene.remove(this.laserBeam);
-            this.laserBeam = null;
-            this.audioManager.stopLaser();
-        }
-        if(this.tractorBeam){
-            this.scene.remove(this.tractorBeam);
-            this.tractorBeam = null;
-            this.audioManager.stopLaser();
-        }
-        this.audioManager.playWeaponSwitch();
+  switchWeapon(weaponNumber) {
+    if (!this.progress.weapons.includes(weaponNumber)) return;
+    this.player.currentWeapon = weaponNumber;
+    document.getElementById('currentWeapon').textContent = `${weaponNumber}-${WEAPONS[weaponNumber].name}`;
+    document.getElementById('weaponBtn').innerHTML = `W<br>${weaponNumber}`;
+    this.stopBeams();
+    this.audioManager.playWeaponSwitch();
+  }
+  cycleWeapon() {
+    const { weapons } = this.progress;
+    this.switchWeapon(weapons[(weapons.indexOf(this.player.currentWeapon) + 1) % weapons.length]);
+  }
+  isPlanetLandable({ body }) {
+    if (!body) return false;
+    if (this.progress.conquered.includes(body.config.name)) return true;
+    return this.world.enemies.every((enemy) => enemy.planet !== body || enemy.hp <= 0);
+  }
+  renderLandingPrompts() {
+    this.planets.forEach((planet) => {
+      let prompt = this.landingPrompts.get(planet);
+      const isVisible =
+        this.landingState === 'none' &&
+        planet.center.distanceTo(this.playerShip.position) <= 80 &&
+        this.isPlanetLandable(planet);
+      if (!isVisible) {
+        if (prompt) prompt.style.display = 'none';
+        return;
+      }
+      if (!prompt) {
+        // Se crea una sola vez por planeta: recrearlo en cada cuadro impedía hacer clic
+        prompt = document.createElement('div');
+        prompt.className = 'landing-prompt';
+        const name = document.createElement('div');
+        name.className = 'landing-name';
+        name.textContent = this.getPlanetName(planet);
+        const button = document.createElement('button');
+        button.className = 'landing-button';
+        button.textContent = 'Aterrizar [E]';
+        // pointerdown y no click: el planeta se mueve y el botón se corre antes de soltar
+        button.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.startLanding(planet);
+        });
+        prompt.append(name, button);
+        document.getElementById('landingPrompts').appendChild(prompt);
+        this.landingPrompts.set(planet, prompt);
+      }
+      const point = planet.center.clone().project(this.camera);
+      prompt.style.display = '';
+      prompt.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth}px`;
+      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - 70}px`;
+    });
+  }
+  startLanding(planet = null) {
+    if (!this.gameStarted || this.landingState !== 'none') return;
+    if (!planet) {
+      let nearestDistance = 80;
+      this.planets.forEach((candidate) => {
+        const distance = candidate.center.distanceTo(this.playerShip.position);
+        if (distance >= nearestDistance || !this.isPlanetLandable(candidate)) return;
+        nearestDistance = distance;
+        planet = candidate;
+      });
     }
-}
-        cycleWeapon() {
-          const nextWeapon = this.player.currentWeapon % 8 + 1;
-          this.switchWeapon(nextWeapon)
-        }
-        isPlanetLandable(planet){
-    if(planet.destroyed) return false;
-    
-    // Don't allow landing on emissive planets (like the sun)
-    if(planet.config.emissiveIntensity && planet.config.emissiveIntensity > 0.5) return false;
-    
-    const livingEnemies = this.enemies.filter(enemy => 
-        enemy.planet === planet && enemy.health > 0
-    ).length;
-    
-    return livingEnemies === 0;
-}
-        renderLandingPrompts() {
-          const promptsContainer = document.getElementById('landingPrompts');
-          if (!promptsContainer) {
-            const container = document.createElement('div');
-            container.id = 'landingPrompts';
-            container.style.cssText = `position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 150;`;
-            document.getElementById('gameContainer').appendChild(container)
-          }
-          promptsContainer.innerHTML = '';
-          if (this.landingState !== 'none') return;
-          this.planets.forEach(planet => {
-            if (!this.isPlanetLandable(planet)) return;
-            const distanceToPlayer = planet.center.distanceTo(this.playerShip.position);
-            if (distanceToPlayer > 80) return;
-            const vector = planet.center.clone();
-            vector.project(this.camera);
-            const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
-            const y = (vector.y * -0.5 + 0.5) * window.innerHeight;
-            if (x >= -100 && x <= window.innerWidth + 100 && y >= -100 && y <= window.innerHeight + 100) {
-              const planetName = document.createElement('div');
-              planetName.style.cssText = `position: absolute;left: ${x}px;top: ${y - 70}px;transform: translateX(-50%);color: #4facfe;font-family: 'Courier New', monospace;font-size: 18px;font-weight: bold;text-shadow: 0 0 15px rgba(79, 172, 254, 0.9);text-align: center;`;
-              planetName.textContent = this.getPlanetName(planet);
-              promptsContainer.appendChild(planetName);
-              const prompt = document.createElement('div');
-              prompt.style.cssText = `position: absolute;left: ${x}px;top: ${y - 45}px;transform: translateX(-50%);color: #00ff88;font-family: 'Courier New', monospace;font-size: 14px;font-weight: bold;text-shadow: 0 0 10px rgba(0, 255, 136, 0.8);background: rgba(0, 0, 0, 0.8);padding: 6px 14px;border-radius: 15px;border: 2px solid rgba(0, 255, 136, 0.6);animation: landingPulse 2s infinite;backdrop-filter: blur(3px);pointer-events: auto;cursor: pointer;user-select: none;`;
-              prompt.textContent = 'Press [E] to Land';
-              prompt.addEventListener('touchstart', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.startLanding()
-              });
-              prompt.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.startLanding()
-              });
-              promptsContainer.appendChild(prompt)
-            }
-          })
-        }
-        startLanding() {
-          if (this.landingState !== 'none') return;
-          let nearestPlanet = null;
-          let nearestDistance = Infinity;
-          this.planets.forEach(planet => {
-            if (!this.isPlanetLandable(planet)) return;
-            const distance = planet.center.distanceTo(this.playerShip.position);
-            if (distance < 80 && distance < nearestDistance) {
-              nearestDistance = distance;
-              nearestPlanet = planet
-            }
-          });
-          if (!nearestPlanet) return;
-          this.landingState = 'landing';
-          this.landingTarget = nearestPlanet;
-          this.landingStartPos = this.playerShip.position.clone();
-          this.landingStartTime = Date.now();
-          this.landingProgress = 0;
-          this.wasPlayerVisible = this.playerShip.visible;
-          this.audioManager.playLanding()
-        }
-        updateLanding() {
-          if (this.landingState === 'none') return;
-          // Safety check - if landing target is null, reset landing state
-          if (!this.landingTarget || !this.landingTarget.center) {
-            console.warn('Landing target is null, resetting landing state');
-            this.landingState = 'none';
-            this.landingTarget = null;
-            this.removeLandingGlow();
-            this.restorePlayerDepth();  
-            this.collisionEnabled = true;
-            // Ensure player is visible and properly positioned
-            if (this.playerShip) {
-              this.playerShip.visible = true;
-              this.playerShip.scale.setScalar(1.0);
-            }
-            return;
-          }
-          const currentTime = Date.now();
-          const elapsedTime = currentTime - this.landingStartTime;
-          this.landingProgress = Math.min(elapsedTime / this.landingDuration, 1);
-          if (this.landingState === 'landing') {
-            this.collisionEnabled = false;
-            if (this.landingProgress >= 1) {
-              this.removeLandingGlow();
-              this.restorePlayerDepth();
-              this.landingState = 'landed';
-              this.showDialogue();
-              return;
-            }
-            this.playerShip.visible = true;
-            const planetCenter = this.landingTarget.center.clone();
-            const targetPos = planetCenter.clone();
-            const currentPos = this.landingStartPos.clone().lerp(targetPos, this.easeInOutCubic(this.landingProgress));
-            this.playerShip.position.copy(currentPos);
-            this.makePlayerAlwaysVisible();
-            this.createLandingGlow();
-            const scale = 1.0 - (this.landingProgress * 0.95);
-            this.playerShip.scale.setScalar(Math.max(0.05, scale));
-            const planetRadius = this.landingTarget.config.radius;
-            const cameraDistance = planetRadius * 2.2;
-            const cameraHeight = planetRadius * 1.2;
-            const cameraAngle = this.landingProgress * 0.3;
-            const cameraPos = new THREE.Vector3(planetCenter.x + Math.cos(cameraAngle) * cameraDistance, planetCenter.y + cameraHeight, planetCenter.z + Math.sin(cameraAngle) * cameraDistance);
-            this.camera.position.copy(cameraPos);
-            this.camera.lookAt(currentPos);
-            this.playerVelocity.set(0, 0, 0);
-          } else if (this.landingState === 'taking_off') {
-            this.collisionEnabled = false;
-            if (this.landingProgress >= 1) {
-              this.landingState = 'none';
-              this.removeLandingGlow();
-              this.restorePlayerDepth();
-              this.playerShip.visible = this.wasPlayerVisible;
-              this.scheduleCollisionReactivation();
-              return;
-            }
-            const planetCenter = this.landingTarget.center.clone();
-            const safeDistance = this.landingTarget.config.radius + 20;
-            let bestDirection = this.findSafeTakeoffDirection(planetCenter);
-            const endPos = planetCenter.clone().add(bestDirection.multiplyScalar(safeDistance));
-            endPos.y = 5;
-            this.makePlayerAlwaysVisible();
-            this.createLandingGlow();
-            const startCameraPos = new THREE.Vector3(planetCenter.x, planetCenter.y + 20, planetCenter.z + 30);
-            const endCameraPos = new THREE.Vector3(endPos.x, 60, endPos.z + 60);
-            const progress = this.easeInOutCubic(this.landingProgress);
-            const currentCameraPos = startCameraPos.clone().lerp(endCameraPos, progress);
-            this.camera.position.copy(currentCameraPos);
-            const currentPlayerPos = planetCenter.clone().lerp(endPos, progress);
-            this.playerShip.position.copy(currentPlayerPos);
-            const scale = 0.05 + (this.landingProgress * 0.95);
-            this.playerShip.scale.setScalar(scale);
-            if (this.landingProgress > 0.98) {
-              this.playerShip.scale.setScalar(1.0);
-            }
-            this.audioManager.playTakeoff();
-            this.playerShip.visible = this.wasPlayerVisible;
-            this.camera.lookAt(this.playerShip.position);
-          }
-        }
-        findSafeTakeoffDirection(planetCenter) {
-          const testDirections = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0.707, 0, 0.707), new THREE.Vector3(-0.707, 0, 0.707), new THREE.Vector3(0.707, 0, -0.707), new THREE.Vector3(-0.707, 0, -0.707)];
-          let bestDirection = testDirections[0];
-          let maxMinDistance = 0;
-          for (let direction of testDirections) {
-            const testPoint = planetCenter.clone().add(direction.clone().multiplyScalar(this.landingTarget.config.radius + 25));
-            let minDistance = Infinity;
-            for (let planet of this.planets) {
-              if (planet === this.landingTarget || planet.destroyed) continue;
-              const distance = testPoint.distanceTo(planet.center) - planet.config.radius;
-              minDistance = Math.min(minDistance, distance)
-            }
-            if (minDistance > maxMinDistance) {
-              maxMinDistance = minDistance;
-              bestDirection = direction
-            }
-          }
-          return bestDirection.normalize()
-        }
-        scheduleCollisionReactivation() {
-          let consecutiveFramesAtSafeDistance = 0;
-          const requiredFrames = 10;
-          const checkDistance = () => {
-            // Safety check
-            if (!this.landingTarget || !this.landingTarget.center) {
-              this.collisionEnabled = true;
-              this.landingTarget = null;
-              return;
-            }
-            const distanceFromPlanet = this.playerShip.position.distanceTo(this.landingTarget.center);
-            const safeDistance = this.landingTarget.config.radius + 15;
-            const playerToPlanet = new THREE.Vector3().subVectors(this.landingTarget.center, this.playerShip.position);
-            const isMovingAway = this.playerVelocity.dot(playerToPlanet) < 0;
-            if (distanceFromPlanet > safeDistance && (isMovingAway || this.playerVelocity.length() < 0.1)) {
-              consecutiveFramesAtSafeDistance++;
-              if (consecutiveFramesAtSafeDistance >= requiredFrames) {
-                this.collisionEnabled = true;
-                this.landingTarget = null;
-                return;
-              }
-            } else {
-              consecutiveFramesAtSafeDistance = 0;
-            }
-            requestAnimationFrame(checkDistance);
-          };
-          requestAnimationFrame(checkDistance);
-        }
-        easeInOutCubic(t) {
-          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-        }
-        easeInOutQuad(t) {
-          return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
-        }
-        showDialogue() {
-          const dialogueSystem = document.getElementById('dialogueSystem');
-          if (!dialogueSystem) {
-            const dialogue = document.createElement('div');
-            dialogue.id = 'dialogueSystem';
-            dialogue.className = 'hidden';
-            dialogue.innerHTML = `
-                                                                                
-              <div id="dialogueBox">
-                <div id="dialogueContent">
-                  <div id="planetImage"></div>
-                  <h3 id="dialogueTitle">Planet</h3>
-                  <p id="dialogueText"></p>
-                  <div id="dialogueOptions">
-                    <button class="dialogue-btn" onclick="game.closeDialogue()">Take Off</button>
-                  </div>
-                </div>
-              </div>`;
-            document.getElementById('gameContainer').appendChild(dialogue)
-          }
-          document.getElementById('dialogueSystem').classList.remove('hidden');
-          const planetConfig = this.landingTarget.config;
-          const dialogue = planetConfig.dialogue;
-          //document.getElementById('planetImage').textContent = dialogue.image || '🪐';
-          function setPlanetImage(dialogue) {
-  const planetImageElement = document.getElementById('planetImage');
-  
-  if (!planetImageElement) {
-    console.error('Element with id "planetImage" not found');
-    return;
+    if (!planet) return;
+    this.stopBeams();
+    this.landingState = 'landing';
+    this.landingTarget = planet;
+    this.landingStartPos = this.playerShip.position.clone();
+    this.landingStartTime = Date.now();
+    this.playerVelocity.set(0, 0, 0);
+    this.makePlayerAlwaysVisible();
+    this.createLandingGlow();
+    this.audioManager.playLanding();
   }
-  
-  const imageContent = dialogue.image || '🪐';
-  
-  // Limpiar el contenido actual
-  planetImageElement.innerHTML = '';
-  
-  // Verificar si es una ruta de imagen (más flexible)
-  const isImagePath = imageContent.includes('/') || /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(imageContent);
-  
-  if (isImagePath) {
-    // Crear elemento img para rutas de imagen
-    const imgElement = document.createElement('img');
-    imgElement.src = imageContent;
-    imgElement.alt = dialogue.name || 'Planet';
-    imgElement.style.cssText = `
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      display: block;
-    `;
-    
-    // Manejar error de carga - fallback al emoji por defecto
-    imgElement.onerror = () => {
-      console.warn(`Failed to load image: ${imageContent}`);
-      planetImageElement.innerHTML = '';
-      planetImageElement.textContent = '🪐';
-    };
-    
-    // Confirmar que la imagen se está cargando
-    imgElement.onload = () => {
-      console.log(`Image loaded successfully: ${imageContent}`);
-    };
-    
-    planetImageElement.appendChild(imgElement);
-  } else {
-    // Si no es una ruta de imagen, usar como emoji/texto
-    planetImageElement.textContent = imageContent;
+  updateLanding() {
+    if (this.landingState === 'none') return;
+    const center = this.landingTarget.center;
+    const ship = this.playerShip;
+    if (this.landingState === 'landed') {
+      // La nave acompaña al planeta en su órbita mientras se lee el diálogo
+      ship.position.copy(center);
+      this.followPlayer();
+      return;
+    }
+    this.landingProgress = Math.min((Date.now() - this.landingStartTime) / this.landingDuration, 1);
+    const progress = this.easeInOutCubic(this.landingProgress);
+    if (this.landingState === 'landing') {
+      ship.position.lerpVectors(this.landingStartPos, center, progress);
+      ship.scale.setScalar(Math.max(0.05, 1 - this.landingProgress * 0.95));
+      const radius = this.landingTarget.config.radius;
+      const angle = this.landingProgress * 0.3;
+      this.camera.position.set(
+        center.x + Math.cos(angle) * radius * 2.2,
+        center.y + radius * 1.2,
+        center.z + Math.sin(angle) * radius * 2.2
+      );
+      this.camera.lookAt(ship.position);
+      if (this.landingProgress >= 1) {
+        this.removeLandingGlow();
+        this.restorePlayerDepth();
+        this.landingState = 'landed';
+        this.showDialogue();
+      }
+    } else {
+      const end = center.clone().addScaledVector(this.takeoffDirection, this.landingTarget.config.radius + 20);
+      end.y = 5;
+      ship.position.lerpVectors(center, end, progress);
+      ship.scale.setScalar(0.05 + this.landingProgress * 0.95);
+      const cameraStart = new THREE.Vector3(center.x, center.y + 20, center.z + 30);
+      this.camera.position.lerpVectors(cameraStart, new THREE.Vector3(end.x, 60, end.z + 60), progress);
+      this.camera.lookAt(ship.position);
+      if (this.landingProgress >= 1) {
+        this.landingState = 'none';
+        this.landingTarget = null;
+        this.removeLandingGlow();
+        this.restorePlayerDepth();
+        ship.rotation.y = Math.atan2(this.takeoffDirection.x, this.takeoffDirection.z);
+        this.playerVelocity.copy(this.takeoffDirection).multiplyScalar(0.5);
+        return;
+      }
+    }
+    this.updateLandingGlowEffect();
   }
-}
- setPlanetImage(dialogue);
-          document.getElementById('dialogueTitle').textContent = `${dialogue.name}`;
-          let dialogueText = dialogue.baseText;
-          if (dialogue.flagTexts) {
-            for (const [flag, text] of Object.entries(dialogue.flagTexts)) {
-              if (this.visitedPlanets.has(flag)) {
-                dialogueText += ' ' + text;
-                break
-              }
-            }
-          }
-          this.typeWriter(dialogueText, 'dialogueText');
-          const planetKey = `visited_${dialogue.name.toLowerCase().replace(/[^a-z]/g,'')}`;
-          this.visitedPlanets.add(planetKey)
-        }
-        typeWriter(text, elementId, index = 0) {
-  const element = document.getElementById(elementId);
-  if (index === 0) element.textContent = '';
-  
-  if (index < text.length) {
-    element.textContent += text.charAt(index);
-    
-    // Auto-scroll to bottom to show newly typed content
-    element.scrollTop = element.scrollHeight;
-    
-    setTimeout(() => this.typeWriter(text, elementId, index + 1), this.typewriterSpeed);
+  findSafeTakeoffDirection(planetCenter) {
+    // Hacia afuera del sol: los planetas no comparten órbita, así que ese lado está libre
+    return planetCenter.clone().setY(0).normalize();
   }
-}
-        closeDialogue(){
-    const currentPlanet = this.landingTarget;
-    const storyWaypoint = currentPlanet.config.dialogue?.setStoryWaypoint;
-    
+
+  easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  showDialogue() {
+    const name = this.getPlanetName(this.landingTarget);
+    const { dialogue } = this.landingTarget.config;
+    const image = document.getElementById('planetImage');
+    const img = document.createElement('img');
+    img.src = dialogue.image;
+    img.alt = name;
+    img.onerror = () => (image.textContent = '🪐');
+    image.replaceChildren(img);
+    document.getElementById('dialogueTitle').textContent = name;
+    // "Asteria Prime" marca visited_asteria, que es como lo nombran los flagTexts
+    const { visited } = this.progress;
+    let text = dialogue.baseText;
+    const extra = Object.entries(dialogue.flagTexts || {}).find(([flag]) => visited.includes(flag));
+    if (extra) text += ' ' + extra[1];
+    const flag = `visited_${name.toLowerCase().split(' ')[0]}`;
+    if (!visited.includes(flag)) visited.push(flag);
+    this.advanceMission('visit', name);
+    this.planetMenu.open(name);
+    this.typeWriter(text, 'dialogueText');
+    document.getElementById('dialogueSystem').classList.remove('hidden');
+    this.progress.save();
+  }
+  typeWriter(text, elementId) {
+    const element = document.getElementById(elementId);
+    clearInterval(this.typewriterTimer);
+    element.textContent = '';
+    const start = Date.now();
+    this.typewriterTimer = setInterval(() => {
+      const index = Math.ceil((Date.now() - start) / this.typewriterSpeed);
+      element.textContent = text.slice(0, index);
+      element.scrollTop = element.scrollHeight;
+      if (index >= text.length) clearInterval(this.typewriterTimer);
+    }, this.typewriterSpeed);
+  }
+  closeDialogue() {
+    if (this.landingState !== 'landed') return;
+    clearInterval(this.typewriterTimer);
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.landingState = 'taking_off';
     this.landingStartTime = Date.now();
-    this.landingProgress = 0;
-    this.playerShip.visible = false;
-    
-    // Set story waypoint based on type (coordinates or planet name)
-    if (storyWaypoint) {
-        let waypointData = null;
-        let displayName = '';
-        
-        // Check if it's coordinates (object with x, z properties)
-        if (typeof storyWaypoint === 'object' && storyWaypoint.x !== undefined && storyWaypoint.z !== undefined) {
-            waypointData = {
-                x: storyWaypoint.x,
-                z: storyWaypoint.z,
-                type: 'static'
-            };
-            displayName = `Coordinates (${storyWaypoint.x}, ${storyWaypoint.z})`;
-        }
-        // Otherwise treat as planet name
-        else if (typeof storyWaypoint === 'string') {
-            const targetPlanet = this.findPlanetByName(storyWaypoint);
-            if (targetPlanet) {
-                waypointData = {
-                    x: targetPlanet.center.x,
-                    z: targetPlanet.center.z,
-                    planet: targetPlanet,
-                    type: 'planet'
-                };
-                displayName = storyWaypoint;
-            }
-        }
-        
-        // Set the waypoint and show notification
-        if (waypointData) {
-            this.minimapManager.waypoint = waypointData;
-            
-            // Show navigation notification after a short delay
-            setTimeout(() => {
-                this.showNavigationNotification(displayName);
-                //this.audioManager.playWeaponSwitch(); // Reuse power-up sound
-            }, 100);
-        }
-    }
-}
-        getPlanetName(planet) {
-          return planet.config.dialogue?.name || `Planet ${this.planets.indexOf(planet) + 1}`
-        }
-       fireWeapon(){
-    switch(this.player.currentWeapon){
-        case 1: this.fireBlaster(); break;
-        case 2: this.fireScatter(3); break;
-        case 3: this.fireScatter(5); break;
-        case 4: this.fireMine(); break;
-        case 5: this.fireLaser(); break;
-        case 6: this.fireEMPBurst(); break;
-        case 7: this.fireHomingMissile(); break;
-        case 8: this.activateTractorBeam(); break;
-    }
-}
-fireEMPBurst(){
-    //const empGeom = new THREE.SphereGeometry(2, 8, 6); // Reduced segments for mobile
-    const empGeom = new THREE.SphereGeometry(2, 16, 16);
-    const empMat = new THREE.MeshBasicMaterial({
-        color: 0x4169E1,
-        emissive: 0x1E90FF,
-        emissiveIntensity: 0.8, // Reduced intensity
-        transparent: true,
-        opacity: 0.6,
-        wireframe: true,
-        depthTest: true,     // ADD THIS LINE
-        depthWrite: true  
-    });
-    const empSphere = new THREE.Mesh(empGeom, empMat);
-    empSphere.position.copy(this.playerShip.position);
-    empSphere.position.y = 5;
-    empSphere.renderOrder = 150; 
-    this.empBursts = this.empBursts || [];
-    this.empBursts.push({
-        mesh: empSphere,
-        life: 40, // Slightly shorter for performance
-        maxLife: 40,
-        expansion: 0.8, // Start bigger, expand faster
-        maxRadius: 25,
-        updateCounter: 0 // For throttled updates
-    });
-    this.scene.add(empSphere);
-    this.audioManager.playWeaponSwitch();
-}
-
-// 4. TRACTOR BEAM WEAPON
-activateTractorBeam(){
-    if(this.tractorBeam){
-        this.scene.remove(this.tractorBeam);
-    }
-    
-    // Create beam geometry extending forward
-    const direction = new THREE.Vector3(
-        Math.sin(this.playerShip.rotation.y), 0, 
-        Math.cos(this.playerShip.rotation.y)
+    this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget.center);
+    this.makePlayerAlwaysVisible();
+    this.createLandingGlow();
+    this.audioManager.playTakeoff();
+    // La misión en curso tiene prioridad sobre el destino de la historia
+    const { mission } = this.progress;
+    const target = mission && Progress.findMission(mission).target;
+    this.setStoryWaypoint(target || this.landingTarget.config.dialogue.setStoryWaypoint);
+  }
+  getPlanetName(planet) {
+    return planet.body.config.name;
+  }
+  fireWeapon() {
+    const id = this.player.currentWeapon;
+    if (id === 1) this.fireBlaster();
+    else if (id === 2) this.fireScatter(3);
+    else if (id === 3) this.fireScatter(5);
+    else if (id === 4) this.fireMine();
+    else if (id === 5) this.fireLaser();
+    else if (id === 6) this.fireEMPBurst();
+    else if (id === 7) return this.fireHomingMissile();
+    if (id <= 3) this.net.pendingShot = id;
+  }
+  fireEMPBurst() {
+    const mesh = new THREE.Mesh(
+      sharedSphere(2, 16),
+      new THREE.MeshBasicMaterial({ color: 0x4169e1, transparent: true, opacity: 0.6, wireframe: true })
     );
-    const beamEnd = this.playerShip.position.clone()
-        .add(direction.clone().multiplyScalar(40));
-    
-    // Create wider beam using cylinder
-    const beamGeom = new THREE.CylinderGeometry(0.5, 2, 40, 12);
-    const beamMat = new THREE.MeshBasicMaterial({
-        color: 0xFF69B4,
-        emissive: 0xFF1493,
-        emissiveIntensity: 0.6,
-        transparent: true,
-        opacity: 0.4
-    });
-    
-    this.tractorBeam = new THREE.Mesh(beamGeom, beamMat);
-    this.tractorBeam.position.copy(this.playerShip.position);
-    this.tractorBeam.position.add(direction.multiplyScalar(20));
-    this.tractorBeam.lookAt(beamEnd);
-    this.tractorBeam.rotateX(Math.PI / 2);
-    
+    mesh.position.copy(this.playerShip.position);
+    mesh.renderOrder = 150;
+    this.empBursts.push({ mesh, life: 40, maxLife: 40, expansion: 0.8, maxRadius: 25, reached: new Set() });
+    this.scene.add(mesh);
+    this.audioManager.playWeaponSwitch();
+  }
+
+  // 4. TRACTOR BEAM WEAPON
+  activateTractorBeam() {
+    this.tractorBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 2, 40, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff69b4, transparent: true, opacity: 0.4 })
+    );
     this.scene.add(this.tractorBeam);
     this.audioManager.playLaser();
-}
-// 6. UPDATE EMP BURSTS
-updateEMPBursts(){
-    if(!this.empBursts) return;
-    
-    this.empBursts = this.empBursts.filter(emp => {
-        emp.life--;
-        emp.expansion += 0.8;
-        
-        const currentRadius = Math.min(emp.expansion, emp.maxRadius);
-        emp.mesh.scale.setScalar(currentRadius / 2);
-        emp.mesh.material.opacity = (emp.life / emp.maxLife) * 0.6;
-        emp.mesh.rotation.y += 0.1;
-        emp.mesh.rotation.x += 0.05;
-        
-        // Apply EMP effect to enemies in range
-        this.enemies.forEach(enemy => {
-            if(enemy.health > 0 && !enemy.empDisabled){
-                const dist = enemy.mesh.position.distanceTo(emp.mesh.position);
-                if(dist < currentRadius){
-                    enemy.empDisabled = true;
-                    enemy.empDuration = 300; // 5 seconds
-                    enemy.originalSpeed = enemy.speed;
-                    enemy.originalChaseSpeed = enemy.chaseSpeed;
-                    enemy.speed = 0;
-                    enemy.chaseSpeed = 0;
-                    
-                    // Visual feedback - make enemy flash blue
-                    enemy.mesh.traverse(child => {
-                        if(child.isMesh){
-                            child.material.emissive = new THREE.Color(0x4169E1);
-                            child.material.emissiveIntensity = 0.3;
-                        }
-                    });
-                }
-            }
-        });
-        
-        if(emp.life <= 0){
-            this.scene.remove(emp.mesh);
-            return false;
-        }
-        return true;
+  }
+  // 6. UPDATE EMP BURSTS
+  updateEMPBursts() {
+    this.empBursts = this.empBursts.filter((emp) => {
+      emp.life--;
+      emp.expansion += 0.8;
+      const radius = Math.min(emp.expansion, emp.maxRadius);
+      emp.mesh.scale.setScalar(radius / 2);
+      emp.mesh.material.opacity = (emp.life / emp.maxLife) * 0.6;
+      emp.mesh.rotation.y += 0.1;
+      emp.mesh.rotation.x += 0.05;
+      this.enemies.forEach((enemy) => {
+        if (enemy.health <= 0 || emp.reached.has(enemy.id)) return;
+        if (enemy.mesh.position.distanceTo(emp.mesh.position) >= radius) return;
+        emp.reached.add(enemy.id);
+        if (this.net.connected) this.net.disabled.add(enemy.id);
+        else this.world.disable(enemy.id, 300);
+      });
+      if (emp.life > 0) return true;
+      this.removeMesh(emp.mesh);
+      return false;
     });
-}
+  }
 
-// 7. UPDATE TRACTOR BEAM
-updateTractorBeam(){
-    if(!this.tractorBeam) return;
-    
-    // Update beam position and rotation
-    const direction = new THREE.Vector3(
-        Math.sin(this.playerShip.rotation.y), 0,
-        Math.cos(this.playerShip.rotation.y)
-    );
-    
-    this.tractorBeam.position.copy(this.playerShip.position);
-    this.tractorBeam.position.add(direction.clone().multiplyScalar(20));
-    this.tractorBeam.lookAt(this.playerShip.position.clone().add(direction.multiplyScalar(60)));
+  // 7. UPDATE TRACTOR BEAM
+  updateTractorBeam() {
+    if (!this.tractorBeam) return;
+    const { position } = this.playerShip;
+    const direction = this.getPlayerDirection();
+    this.tractorBeam.position.copy(position).addScaledVector(direction, 20);
+    this.tractorBeam.lookAt(position.clone().addScaledVector(direction, 60));
     this.tractorBeam.rotateX(Math.PI / 2);
-    
-    // Animate beam
-    this.tractorBeam.material.emissiveIntensity = 0.4 + 0.3 * Math.sin(Date.now() * 0.01);
-    
-    // Apply tractor effect to enemies
-    this.enemies.forEach(enemy => {
-        if(enemy.health <= 0) return;
-        
-        const enemyToPlayer = new THREE.Vector3()
-            .subVectors(this.playerShip.position, enemy.mesh.position);
-        const distance = enemyToPlayer.length();
-        
-        // Check if enemy is in beam cone
-        const beamDirection = direction.clone().normalize();
-        const enemyDirection = enemyToPlayer.clone().normalize();
-        const angle = beamDirection.angleTo(enemyDirection);
-        
-        if(distance < 40 && angle < Math.PI / 8){ // 22.5 degree cone
-            // Pull enemy toward player
-            const pullForce = Math.max(0.5, (40 - distance) / 40 * 2);
-            const pullVector = enemyToPlayer.normalize().multiplyScalar(pullForce);
-            
-            const newPos = enemy.mesh.position.clone().add(pullVector);
-            if(!this.checkPlanetCollision(newPos)){
-                enemy.mesh.position.copy(newPos);
-            }
-            
-            // Damage enemy
-            enemy.health -= 2;
-            if(enemy.health <= 0){
-                this.createExplosion(enemy.mesh.position);
-                this.audioManager.playExplosion();
-                enemy.mesh.visible = false;
-                this.player.score += enemy.score;
-                this.dropArtifact(enemy.mesh.position);
-                this.updateHUD();
-            }
-        }
+    this.tractorBeam.material.opacity = 0.3 + 0.15 * Math.sin(Date.now() * 0.01);
+    this.enemies.forEach((enemy) => {
+      if (enemy.health <= 0) return;
+      const toEnemy = new THREE.Vector3().subVectors(enemy.mesh.position, position);
+      const distance = toEnemy.length();
+      // Cono de 22,5 grados hacia adelante
+      if (distance >= 40 || direction.angleTo(toEnemy) >= Math.PI / 8) return;
+      const amount = Math.max(0.5, ((40 - distance) / 40) * 2);
+      if (this.net.connected) this.net.pull(enemy.id, amount);
+      else this.world.pull(enemy.id, position.x, position.z, amount);
+      this.damageEnemy(enemy, this.playerDamage(2), true);
     });
-}
+  }
 
-// 8. UPDATE TIME DILATION
-updateTimeDilation(){
-    if(!this.timeDilationActive) return;
-    
-    this.timeDilationDuration--;
-    
-    // Update visual effect
-    if(this.timeDilationEffect){
-        this.timeDilationEffect.position.copy(this.playerShip.position);
-        this.timeDilationEffect.rotation.z += 0.02;
-        this.timeDilationEffect.material.opacity = (this.timeDilationDuration / 300) * 0.3;
-        
-        // Pulsing effect
-        const pulse = 1 + 0.2 * Math.sin(Date.now() * 0.008);
-        this.timeDilationEffect.scale.setScalar(pulse);
-    }
-    
-    if(this.timeDilationDuration <= 0){
-        this.timeDilationActive = false;
-        this.timeScale = 1.0;
-        
-        if(this.timeDilationEffect){
-            this.scene.remove(this.timeDilationEffect);
-            this.timeDilationEffect = null;
-        }
-    }
-}
+  // 8. UPDATE TIME DILATION
 
-// 9. UPDATE ENEMY RECOVERY FROM EMP
-updateEnemyEMPRecovery(){
-    this.enemies.forEach(enemy => {
-        if(enemy.empDisabled){
-            enemy.empDuration--;
-            
-            if(enemy.empDuration <= 0){
-                enemy.empDisabled = false;
-                enemy.speed = enemy.originalSpeed || CONFIG.enemy.baseSpeed;
-                enemy.chaseSpeed = enemy.originalChaseSpeed || CONFIG.enemy.chaseSpeed;
-                
-                // Restore original material
-                enemy.mesh.traverse(child => {
-                    if(child.isMesh){
-                        child.material.emissive = new THREE.Color(0x000000);
-                        child.material.emissiveIntensity = 0;
-                    }
-                });
-            }
-        }
+  // 9. UPDATE ENEMY RECOVERY FROM EMP
+
+  updateHomingMissiles() {
+    this.homingMissiles = this.homingMissiles.filter((missile) => {
+      missile.life--;
+      missile.delay--;
+      const position = missile.mesh.position;
+      if (missile.delay <= 0 && missile.target.health > 0) {
+        const heading = new THREE.Vector3().subVectors(missile.target.mesh.position, position).normalize();
+        missile.velocity.lerp(heading.multiplyScalar(missile.speed), missile.turnRate);
+      }
+      position.add(missile.velocity);
+      missile.mesh.lookAt(position.clone().add(missile.velocity));
+      const hit = this.enemies.find((e) => e.health > 0 && position.distanceTo(e.mesh.position) < e.hitRadius);
+      if (hit) {
+        this.createExplosion(position, 3);
+        this.damageEnemy(hit, this.playerDamage(missile.damage));
+      }
+      if (!hit && missile.life > 0) return true;
+      this.removeMesh(missile.mesh);
+      return false;
     });
-}
+  }
 
-updateHomingMissiles(){
-    if(!this.homingMissiles) return;
-    
-    this.homingMissiles = this.homingMissiles.filter(missile => {
-        missile.life--;
-        missile.currentDelay--;
-        
-        // Animate glowing tip
-        if(missile.tip){
-            const tipPulse = 0.8 + 0.4 * Math.sin(Date.now() * 0.02);
-            missile.tip.material.emissiveIntensity = tipPulse;
-        }
-        
-        // First phase: go forward, then start homing
-        if(missile.currentDelay > 0){
-            // Still in forward-only phase
-            missile.mesh.position.add(missile.velocity);
-        } else {
-            // Homing phase begins
-            if(missile.target && missile.target.health > 0){
-                // Calculate direction to target
-                const targetDir = new THREE.Vector3()
-                    .subVectors(missile.target.mesh.position, missile.mesh.position)
-                    .normalize();
-                
-                // Gradually turn velocity toward target (homing behavior)
-                missile.velocity.lerp(targetDir.multiplyScalar(missile.speed), missile.turnRate);
-            }
-            
-            // Move missile
-            missile.mesh.position.add(missile.velocity);
-            
-            // Orient missile in direction of movement
-            missile.mesh.lookAt(missile.mesh.position.clone().add(missile.velocity));
-        }
-        
-        // Check collision with target
-        if(missile.target && missile.target.health > 0){
-            const distance = missile.mesh.position.distanceTo(missile.target.mesh.position);
-            if(distance < 2.5){
-                missile.target.health -= missile.damage;
-                this.createExplosion(missile.mesh.position);
-                this.audioManager.playExplosion();
-                
-                if(missile.target.health <= 0){
-                    missile.target.mesh.visible = false;
-                    this.player.score += missile.target.score;
-                    this.dropArtifact(missile.target.mesh.position);
-                    this.updateHUD();
-                } else {
-                    this.audioManager.playEnemyHit();
-                }
-                
-                this.scene.remove(missile.mesh);
-                return false;
-            }
-        }
-        
-        // Check collision with other enemies if original target is gone
-        if(!missile.target || missile.target.health <= 0){
-            for(let enemy of this.enemies){
-                if(enemy.health > 0){
-                    const distance = missile.mesh.position.distanceTo(enemy.mesh.position);
-                    if(distance < 2.5){
-                        enemy.health -= missile.damage;
-                        this.createExplosion(missile.mesh.position);
-                        this.audioManager.playExplosion();
-                        
-                        if(enemy.health <= 0){
-                            enemy.mesh.visible = false;
-                            this.player.score += enemy.score;
-                            this.dropArtifact(enemy.mesh.position);
-                            this.updateHUD();
-                        } else {
-                            this.audioManager.playEnemyHit();
-                        }
-                        
-                        this.scene.remove(missile.mesh);
-                        return false;
-                    }
-                }
-            }
-        }
-        
-        if(missile.life <= 0){
-            this.scene.remove(missile.mesh);
-            return false;
-        }
-        return true;
-    });
-}
-
-// Homing Missiles (weapon 7)
-fireHomingMissile(){
-    // Find nearest enemy
+  // Homing Missiles (weapon 7)
+  fireHomingMissile() {
     let target = null;
-    let minDist = Infinity;
-    this.enemies.forEach(enemy => {
-        if(enemy.health > 0){
-            const dist = enemy.mesh.position.distanceTo(this.playerShip.position);
-            if(dist < minDist && dist < 80){
-                minDist = dist;
-                target = enemy;
-            }
-        }
+    let minDistance = 80;
+    this.enemies.forEach((enemy) => {
+      if (enemy.health <= 0) return;
+      const distance = enemy.mesh.position.distanceTo(this.playerShip.position);
+      if (distance < minDistance) {
+        minDistance = distance;
+        target = enemy;
+      }
     });
-    
-    if(!target) return;
-    
-    // Create missile body
-    const missileGeom = new THREE.SphereGeometry(0.4, 8, 8);
-    const missileMat = new THREE.MeshBasicMaterial({
-        color: 0xfeca57,
-        emissive: 0xff9500,
-        emissiveIntensity: 0.6
-    });
-    const missile = new THREE.Mesh(missileGeom, missileMat);
-    missile.position.copy(this.playerShip.position);
-    missile.position.y += 0.5;
-    
-    // Create glowing tip
-    const tipGeom = new THREE.SphereGeometry(0.15, 6, 6);
-    const tipMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        emissive: 0xffffff,
-        emissiveIntensity: 1.0
-    });
-    const tip = new THREE.Mesh(tipGeom, tipMat);
-    tip.position.set(0, 0, 0.5); // Position at front of missile
-    missile.add(tip);
-    
-    // Initial forward direction from ship
-    const forwardDirection = new THREE.Vector3(
-        Math.sin(this.playerShip.rotation.y),
-        0,
-        Math.cos(this.playerShip.rotation.y)
-    ).normalize().multiplyScalar(1.8);
-    
-    this.homingMissiles = this.homingMissiles || [];
+    if (!target) return false;
+    const mesh = new THREE.Mesh(sharedSphere(0.4), new THREE.MeshBasicMaterial({ color: 0xfeca57 }));
+    mesh.position.copy(this.playerShip.position);
+    mesh.position.y += 0.5;
+    const tip = new THREE.Mesh(sharedSphere(0.15, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    tip.position.set(0, 0, 0.5);
+    mesh.add(tip);
     this.homingMissiles.push({
-        mesh: missile,
-        tip: tip,
-        target: target,
-        velocity: forwardDirection,
-        speed: 1.8,
-        life: 120,
-        turnRate: 0.12,
-        damage: 35,
-        homingDelay: 20, // Frames before homing kicks in
-        currentDelay: 20
+      mesh,
+      target,
+      velocity: this.getPlayerDirection().multiplyScalar(1.8),
+      speed: 1.8,
+      life: 120,
+      turnRate: 0.12,
+      damage: 35,
+      delay: 20 // pasos en línea recta antes de buscar al objetivo
     });
-    this.scene.add(missile);
+    this.scene.add(mesh);
     this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position);
-}
+  }
 
-        fireBlaster() {
-    this.createBullet(0);
-    this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position); // Same position for player sounds
-}
+  fireBlaster() {
+    this.createBullet();
+    this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position);
+  }
 
-        fireScatter(count) {
-          const spreadAngle = Math.PI / 6;
-          for (let i = 0; i < count; i++) {
-            const angleOffset = (i - (count - 1) / 2) * (spreadAngle / (count - 1));
-            this.createBullet(angleOffset)
-          }
-          if (count === 3) {
-            this.audioManager.playScatter()
-          } else {
-            this.audioManager.playShotgun()
-          }
-        }
-        createBullet(angleOffset = 0) {
-          try {
-            const bulletGeom = new THREE.SphereGeometry(0.2, 8, 8);
-            const bulletMat = new THREE.MeshBasicMaterial({
-              color: 0x00f2fe,
-            depthTest: true,     // ADD THIS LINE
-            depthWrite: true  
-            });
-            const bullet = new THREE.Mesh(bulletGeom, bulletMat);
-               bullet.renderOrder = 60;
-            if (!this.playerShip || !this.playerShip.position) {
-              console.warn('Player ship not available for bullet creation');
-              return;
-            }
-            bullet.position.copy(this.playerShip.position);
-            bullet.position.y += 0.5;
-            const direction = new THREE.Vector3(Math.sin(this.playerShip.rotation.y + angleOffset), 0, Math.cos(this.playerShip.rotation.y + angleOffset));
-            const bulletVelocity = direction.clone().multiplyScalar(CONFIG.bullet.speed);
-            const bulletObject = {
-              mesh: bullet,
-              velocity: bulletVelocity,
-              life: CONFIG.bullet.life
-            };
-            this.bullets.push(bulletObject);
-            this.scene.add(bullet);
-          } catch (e) {
-            console.error('Failed to create bullet:', e);
-          }
-        }
-        fireMine(){
-    const mineGeom = new THREE.SphereGeometry(0.6, 12, 12);
-    const mineMat = new THREE.MeshBasicMaterial({
-        color: 0xff4757,
-        emissive: 0xff2030,
-        emissiveIntensity: 0.3,
-        transparent: true,
-        opacity: 0.9
-    });
-    const mine = new THREE.Mesh(mineGeom, mineMat);
-    mine.position.copy(this.playerShip.position);
-    mine.position.y += 0.5;
-    
-    // Add pulsing animation data
-    this.mines.push({
-        mesh: mine,
-        life: 600,
-        exploded: false,
-        pulseTime: 0,
-        pulseSpeed: 0.08 + Math.random() * 0.04 // Slight variation
-    });
-    this.scene.add(mine);
+  fireScatter(count) {
+    const spreadAngle = Math.PI / 6;
+    for (let i = 0; i < count; i++) {
+      const angleOffset = (i - (count - 1) / 2) * (spreadAngle / (count - 1));
+      this.createBullet(angleOffset);
+    }
+    if (count === 3) {
+      this.audioManager.playScatter();
+    } else {
+      this.audioManager.playShotgun();
+    }
+  }
+  createBullet(angleOffset = 0) {
+    this.addBullet(this.playerShip.position, this.playerShip.rotation.y + angleOffset);
+  }
+  fireMine() {
+    const mesh = new THREE.Mesh(
+      sharedSphere(0.6, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff4757, transparent: true, opacity: 0.9 })
+    );
+    mesh.position.copy(this.playerShip.position);
+    mesh.position.y += 0.5;
+    this.mines.push({ mesh, life: 600, pulseTime: 0, pulseSpeed: 0.08 + Math.random() * 0.04 });
+    this.scene.add(mesh);
     this.audioManager.playWeaponSwitch();
-}
+  }
 
-        fireLaser() {
-          if (this.laserBeam) {
-            this.scene.remove(this.laserBeam)
-          }
-          const direction = new THREE.Vector3(Math.sin(this.playerShip.rotation.y), 0, Math.cos(this.playerShip.rotation.y));
-          const laserEnd = this.playerShip.position.clone().add(direction.clone().multiplyScalar(CONFIG.weapons.laser.maxDist));
-          const laserGeom = new THREE.BufferGeometry().setFromPoints([this.playerShip.position.clone().add(new THREE.Vector3(0, 0.5, 0)), laserEnd]);
-          const laserMat = new THREE.LineBasicMaterial({
-            color: 0x00ff00,
-            transparent: !0,
-            opacity: 0.8,
-        depthTest: true,     // ADD THIS LINE
-        depthWrite: true
-          });
-          this.laserBeam = new THREE.Line(laserGeom, laserMat);
-          this.laserBeam.renderOrder = 100;
-          this.scene.add(this.laserBeam);
-          this.audioManager.playLaser();
-          let hitSomething = !1;
-          const damage = this.player.effects.damage.active ? CONFIG.weapons.laser.damage * CONFIG.audio.damage.mult : CONFIG.weapons.laser.damage;
-          this.enemies.forEach(enemy => {
-            if (enemy.health > 0) {
-              const distanceToLine = this.distancePointToLine(enemy.mesh.position, this.playerShip.position, laserEnd);
-              if (distanceToLine < 2) {
-                enemy.health -= damage;
-                hitSomething = !0;
-                if (enemy.health <= 0) {
-                  this.createExplosion(enemy.mesh.position);
-                  this.audioManager.playExplosion();
-                  enemy.mesh.visible = !1;
-                  this.player.score += enemy.score;
-                  this.dropArtifact(enemy.mesh.position);
-                  this.updateHUD()
-                } else {
-                  this.audioManager.playEnemyHit()
-                }
-              }
-            }
-          });
-          this.planets.forEach(planet => {
-            if (!planet.destroyed) {
-              const distanceToLine = this.distancePointToLine(planet.center, this.playerShip.position, laserEnd);
-              if (distanceToLine < planet.config.radius) {
-                planet.health -= damage;
-                hitSomething = !0;
-                if (planet.health <= 0) {
-                  this.destroyPlanet(planet)
-                }
-              }
-            }
-          })
-        }
-        distancePointToLine(point, lineStart, lineEnd) {
-          const lineDir = new THREE.Vector3().subVectors(lineEnd, lineStart);
-          const pointToStart = new THREE.Vector3().subVectors(point, lineStart);
-          const t = Math.max(0, Math.min(1, pointToStart.dot(lineDir) / lineDir.dot(lineDir)));
-          const projection = lineStart.clone().add(lineDir.multiplyScalar(t));
-          return point.distanceTo(projection)
-        }
-        makePlayerAlwaysVisible() {
-          if (!this.originalPlayerMaterials) {
-            this.originalPlayerMaterials = [];
-            this.playerShip.traverse((child) => {
-              if (child.isMesh) {
-                this.originalPlayerMaterials.push({
-                  mesh: child,
-                  material: child.material.clone()
-                })
-              }
-            })
-          }
-          this.playerShip.traverse((child) => {
-            if (child.isMesh) {
-              child.material.depthTest = !1;
-              child.material.depthWrite = !1;
-              child.renderOrder = 999
-            }
-          });
-          this.playerShip.renderOrder = 999
-        }
-        restorePlayerDepth(){
-    if(this.originalPlayerMaterials){
-        this.originalPlayerMaterials.forEach(({mesh,material})=>{
-            // ✅ Actually restore the original material
-            mesh.material = material;
-            mesh.renderOrder = 0;
-        });
-        this.playerShip.renderOrder = 0;
-        // Clear the backup to prevent memory leaks
-        this.originalPlayerMaterials = null;
-    }
-}
-        createLandingGlow() {
-          this.removeLandingGlow();
-          this.landingGlow = this.playerShip.clone();
-          this.landingGlow.scale.multiplyScalar(1.3);
-          this.landingGlow.traverse((child) => {
-            if (child.isMesh) {
-              child.material = new THREE.MeshBasicMaterial({
-                color: 0x00ffff,
-                transparent: !0,
-                opacity: 0.4,
-                side: THREE.DoubleSide,
-                depthTest: !1,
-                depthWrite: !1
-              });
-              child.renderOrder = 998
-            }
-          });
-          this.landingGlow.renderOrder = 998;
-          this.scene.add(this.landingGlow)
-        }
-        removeLandingGlow() {
-          if (this.landingGlow) {
-            this.scene.remove(this.landingGlow);
-            this.landingGlow = null
-          }
-        }
-        updateLandingGlowEffect() {
-          if (this.landingGlow && this.playerShip) {
-            this.landingGlow.position.copy(this.playerShip.position);
-            this.landingGlow.rotation.copy(this.playerShip.rotation);
-            const baseScale = this.playerShip.scale.x * 1.3;
-            this.landingGlow.scale.setScalar(baseScale);
-            const pulseIntensity = 0.2 + 0.8 * Math.sin(Date.now() * 0.008);
-            this.landingGlow.traverse((child) => {
-              if (child.isMesh && child.material) {
-                child.material.opacity = 0.2 + pulseIntensity * 0.4;
-                const hue = (Date.now() * 0.001) % 1;
-                child.material.color.setHSL(0.5 + hue * 0.2, 1, 0.6)
-              }
-            })
-          }
-        }
-        updateMultiplayerDisplay() {
-    // Update multiplayer player positions and sync
-    const players = this.multiplayerManager.getConnectedPlayers();
-    
-    // Remove stale player ships that are no longer connected
-    this.scene.children.forEach(child => {
-        if (child.userData.isMultiplayerShip) {
-            const stillConnected = players.some(p => p.id === child.userData.playerId);
-            if (!stillConnected) {
-                this.scene.remove(child);
-            }
-        }
+  fireLaser() {
+    const start = this.playerShip.position;
+    const end = start.clone().add(this.getPlayerDirection().multiplyScalar(CONFIG.weapons.laser.maxDist));
+    const damage = this.playerDamage(CONFIG.weapons.laser.damage);
+    this.enemies.forEach((enemy) => {
+      if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius - 1) {
+        this.damageEnemy(enemy, damage);
+      }
     });
-}
-updateMultiplayerStatus() {
-    const statusElement = document.getElementById('playerCount');
-    if (statusElement && this.multiplayerManager) {
-        const connectedCount = this.multiplayerManager.connections.size;
-        statusElement.textContent = `Jugadores: ${connectedCount + 1}`;
-    }
-}
-        update() {
-          if (!this.gameStarted) return;
-          this.updateLanding();
-          this.updateLandingGlowEffect();
-          this.renderLandingPrompts();
-          if (this.landingState === 'none' || this.landingState === 'landed') {
-            this.updatePlayer()
-          }
-          this.updateTrails();
-          this.updatePlanets();
-          this.updateEnemies();
-          this.updateAllies();
-          this.updateBullets();
-          this.updateEnemyBullets();
-          this.updateArtifacts();
-          this.updateMines();
-this.updateEMPBursts();
-this.updateHomingMissiles(); 
-this.updateTractorBeam();
-this.updateEnemyEMPRecovery();
-if (this.multiplayerManager) {
-    this.updateMultiplayerDisplay();
-}
-          this.updateCollisions();
-          this.updateBackground();
-          this.updateEffects();
-           this.minimapManager.updateWaypoint(); // Update planet waypoints
-    this.updateWaypointIndicator(); // Update 3D indicator
-    if (this.waypointReachedCooldown > 0) this.waypointReachedCooldown--;
-          this.updateMinimap();
-          this.updateMultiplayerStatus();
-          this.updateExplosions()
-        }
- updateAllies(){
-    this.allies = this.allies.filter(ally => {
-        if(ally.health <= 0){
-          this.audioManager.playDamage();
-            this.scene.remove(ally.mesh);
-            return false;
-        }
-        
-        // Define all distances at the start to avoid scoping issues
-        const distanceToPlayer = ally.mesh.position.distanceTo(this.playerShip.position);
-        const combatRadius = 50;
-        const followDistance = 25;
-        const preferredCombatDistance = 20;
-        
-        // Check if player is stationary (for formation flying)
-        const playerStationary = this.playerVelocity.length() < 0.05;
-        
-        // Find nearby enemies and check if this ally is being targeted
-        const nearbyEnemies = this.enemies.filter(enemy => 
-            enemy.health > 0 && 
-            enemy.mesh.position.distanceTo(ally.mesh.position) < combatRadius
-        );
-        
-        // Check if ally is being targeted by any enemy
-        const beingTargeted = this.enemies.some(enemy => 
-            enemy.health > 0 && 
-            enemy.attacking && 
-            enemy.currentTarget === ally.mesh
-        );
-        
-        // Find closest threatening enemy to this ally
-        let closestThreat = null;
-        let closestThreatDistance = Infinity;
-        nearbyEnemies.forEach(enemy => {
-            const distance = enemy.mesh.position.distanceTo(ally.mesh.position);
-            if(distance < closestThreatDistance) {
-                closestThreat = enemy;
-                closestThreatDistance = distance;
-            }
-        });
-        
-        let moveDirection = new THREE.Vector3();
-        let targetLookAt = null;
-        
-        if(closestThreat || beingTargeted){
-            // Combat mode - maintain distance and shoot
-            const threat = closestThreat;
-            const distanceToThreat = ally.mesh.position.distanceTo(threat.mesh.position);
-            
-            if(distanceToThreat < preferredCombatDistance * 0.7) {
-                // Too close - back away while shooting
-                moveDirection.subVectors(ally.mesh.position, threat.mesh.position).normalize();
-                ally.mesh.position.add(moveDirection.multiplyScalar(0.6));
-            } else if(distanceToThreat > preferredCombatDistance * 1.3) {
-                // Too far - move closer to effective range
-                moveDirection.subVectors(threat.mesh.position, ally.mesh.position).normalize();
-                ally.mesh.position.add(moveDirection.multiplyScalar(0.4));
-            } else {
-                // Good distance - strafe around enemy
-                const strafeAngle = Math.atan2(
-                    threat.mesh.position.z - ally.mesh.position.z,
-                    threat.mesh.position.x - ally.mesh.position.x
-                ) + Math.PI/2 + (ally.followSide * 0.5);
-                
-                moveDirection.set(Math.cos(strafeAngle), 0, Math.sin(strafeAngle));
-                ally.mesh.position.add(moveDirection.multiplyScalar(0.3));
-            }
-            
-            // Always look at the threat when in combat
-            targetLookAt = threat.mesh.position;
-            
-            // Shoot at threat
-            ally.shootCooldown--;
-            if(ally.shootCooldown <= 0 && distanceToThreat < 35){
-                this.createAllyBullet(ally, threat);
-                ally.shootCooldown = 35 + Math.random() * 10;
-            }
-            
-        } else if(playerStationary && distanceToPlayer < followDistance * 1.5){
-            // Formation mode - arrange in formation behind player
-            const allyIndex = this.allies.indexOf(ally);
-            const formationPosition = this.calculateFormationPosition(allyIndex);
-            const distanceToFormation = ally.mesh.position.distanceTo(formationPosition);
-            
-            // Only move if significantly out of position (reduces twitching)
-            if(distanceToFormation > 5) {
-                moveDirection.subVectors(formationPosition, ally.mesh.position).normalize();
-                const moveSpeed = Math.min(0.25, distanceToFormation * 0.08);
-                ally.mesh.position.add(moveDirection.multiplyScalar(moveSpeed));
-            }
-            
-            // In formation, look at player or same direction as player
-            if(distanceToFormation > 8) {
-                targetLookAt = this.playerShip.position;
-            } else {
-                // Face same direction as player when in formation
-                ally.mesh.rotation.y = this.playerShip.rotation.y;
-            }
-            
-        } else {
-            // Follow mode - standard following behavior
-            if(distanceToPlayer > followDistance){
-                moveDirection.subVectors(this.playerShip.position, ally.mesh.position).normalize();
-                ally.mesh.position.add(moveDirection.multiplyScalar(0.7));
-                targetLookAt = this.playerShip.position;
-            } else {
-                // Escort positioning with smoother movement
-                const baseDistance = 15 + (ally.followSide * 3);
-                const sideAngle = ally.followSide * Math.PI/4 + (Math.sin(Date.now() * 0.0008 + ally.followSide) * 0.05);
-                const behindOffset = new THREE.Vector3(
-                    Math.sin(this.playerShip.rotation.y + sideAngle) * baseDistance,
-                    0,
-                    Math.cos(this.playerShip.rotation.y + sideAngle) * baseDistance
-                );
-                
-                ally.targetPosition.copy(this.playerShip.position).add(behindOffset);
-                const distanceToTarget = ally.mesh.position.distanceTo(ally.targetPosition);
-                
-                // Smoother following with deadzone
-                if(distanceToTarget > 4){
-                    moveDirection.subVectors(ally.targetPosition, ally.mesh.position).normalize();
-                    const moveSpeed = Math.min(0.35, distanceToTarget * 0.12);
-                    ally.mesh.position.add(moveDirection.multiplyScalar(moveSpeed));
-                    
-                    const targetRotation = Math.atan2(moveDirection.x, moveDirection.z);
-                    ally.mesh.rotation.y += (targetRotation - ally.mesh.rotation.y) * 0.08;
-                } else {
-                    // When close to position, face same direction as player
-                    ally.mesh.rotation.y += (this.playerShip.rotation.y - ally.mesh.rotation.y) * 0.05;
-                }
-            }
-            
-            // Healing logic (only when not in combat)
-            ally.healCooldown--;
-const healingRange=35; // Add healing range limit
-
-if(ally.healCooldown<=0&&this.player.health<CONFIG.player.health&&distanceToPlayer<=healingRange){
-    this.player.health=Math.min(CONFIG.player.health,this.player.health+3);
-    ally.healCooldown=45;
-    this.updateHUD();
-    this.createHealingBeam(ally,this.playerShip)
-}
-        }
-        
-        // Apply rotation smoothly if we have a target to look at
-        if(targetLookAt) {
-            const direction = new THREE.Vector3().subVectors(targetLookAt, ally.mesh.position);
-            const targetRotation = Math.atan2(direction.x, direction.z);
-            const rotationDiff = targetRotation - ally.mesh.rotation.y;
-            
-            // Normalize rotation difference to [-π, π]
-            let normalizedDiff = ((rotationDiff % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-            ally.mesh.rotation.y += normalizedDiff * 0.15;
-        }
-        
-        // Avoidance between allies (with deadzone to reduce twitching)
-        const avoidanceRadius = 12;
-        this.allies.forEach(otherAlly => {
-            if(otherAlly === ally) return;
-            const distance = ally.mesh.position.distanceTo(otherAlly.mesh.position);
-            if(distance < avoidanceRadius && distance > 0.5) {
-                const avoidDirection = new THREE.Vector3()
-                    .subVectors(ally.mesh.position, otherAlly.mesh.position)
-                    .normalize().multiplyScalar((avoidanceRadius - distance) * 0.8);
-                ally.mesh.position.add(avoidDirection);
-            }
-        });
-        
-        ally.mesh.position.y = 5;
-        return true;
-    });
-}
-
-createAllyBullet(ally, target){
-    const bulletGeom = new THREE.SphereGeometry(0.25, 8, 8);
-    const bulletMat = new THREE.MeshBasicMaterial({color: 0x00ff88});
-    const bullet = new THREE.Mesh(bulletGeom, bulletMat);
-    
-    bullet.position.copy(ally.mesh.position);
-    bullet.position.y += 0.5;
-    
-    // Predictive shooting - aim where target will be
-    let targetPosition = target.mesh.position.clone();
-    
-    if(target.attacking && target.currentTarget) {
-        // If enemy is moving towards their target, predict their movement
-        const enemyDirection = new THREE.Vector3()
-            .subVectors(target.currentTarget.position, target.mesh.position)
-            .normalize();
-        targetPosition.add(enemyDirection.multiplyScalar(3));
-    }
-    
-    const direction = new THREE.Vector3()
-        .subVectors(targetPosition, ally.mesh.position)
-        .normalize();
-    const bulletVelocity = direction.multiplyScalar(CONFIG.bullet.speed * 1.8);
-    
-    this.bullets.push({
-        mesh: bullet,
-        velocity: bulletVelocity,
-        life: CONFIG.bullet.life,
-        isAlly: true,
-        damage: 30
-    });
-    this.scene.add(bullet);
-    
-    this.audioManager.playBlaster(ally.mesh.position, this.playerShip.position);
-}
-
-        createTrail(){
-    if(Math.random()>0.3)return;
-    const trailCount=3;
-    const coneAngle=Math.PI/4;
-    const behindDistance=3;
-    for(let i=0;i<trailCount;i++){
-        const spreadAngle=(Math.random()-0.5)*coneAngle;
-        const playerAngle=this.playerShip.rotation.y+Math.PI;
-        const finalAngle=playerAngle+spreadAngle;
-        const distance=behindDistance+Math.random()*2;
-        const x=this.playerShip.position.x+Math.sin(finalAngle)*distance;
-        const z=this.playerShip.position.z+Math.cos(finalAngle)*distance;
-        const noiseValue=new PerlinNoise().noise(x*0.1,z*0.1,Date.now()*0.001);
-        const intensity=Math.abs(noiseValue);
-        const trailGeom=new THREE.SphereGeometry(0.3+intensity*0.5,6,6);
-        const hue=(intensity*360+200)%360;
-        const trailMat=new THREE.MeshBasicMaterial({
-            color:new THREE.Color().setHSL(hue/360,0.8,0.6),
-            transparent:!0,
-            opacity:0.7,
-            depthTest: true,  // ✅ Ensure proper depth testing
-            depthWrite: false // ✅ Prevent z-fighting
-        });
-        const trail=new THREE.Mesh(trailGeom,trailMat);
-        trail.position.set(x, 3.5 + Math.random() * 0.5, z);
-        trail.renderOrder = 50; 
-        this.trails.push({mesh:trail,life:60+Math.random()*40,maxLife:60+Math.random()*40});
-        this.scene.add(trail);
-    }
-}
-
-        updateTrails() {
-          this.trails = this.trails.filter(trail => {
-            trail.life--;
-            const fadeRatio = trail.life / trail.maxLife;
-            trail.mesh.material.opacity = fadeRatio * 0.7;
-            trail.mesh.scale.setScalar(fadeRatio);
-            if (trail.life <= 0) {
-              this.scene.remove(trail.mesh);
-              return !1
-            }
-            return !0
-          })
-        }
-        updatePlayer() {
-          let moveX = 0,
-            moveZ = 0;
-          if (this.keys.KeyW || this.keys.ArrowUp || this.touchControls.moveY < -0.3) moveZ -= 1;
-          if (this.keys.KeyS || this.keys.ArrowDown || this.touchControls.moveY > 0.3) moveZ += 1;
-          if (this.keys.KeyA || this.keys.ArrowLeft || this.touchControls.moveX < -0.3) moveX -= 1;
-          if (this.keys.KeyD || this.keys.ArrowRight || this.touchControls.moveX > 0.3) moveX += 1;
-          if (moveX !== 0 || moveZ !== 0) {
-            if (moveX !== 0 && moveZ !== 0) {
-              moveX *= Math.SQRT1_2;
-              moveZ *= Math.SQRT1_2
-            }
-            const speedMultiplier = this.player.effects.speed.active ? CONFIG.audio.speed.mult : 1;
-            this.playerVelocity.x += moveX * CONFIG.player.acc * speedMultiplier;
-            this.playerVelocity.z += moveZ * CONFIG.player.acc * speedMultiplier
-          }
-          this.playerVelocity.multiplyScalar(CONFIG.player.friction);
-          const maxSpeed = CONFIG.player.maxSpeed * (this.player.effects.speed.active ? CONFIG.audio.speed.mult : 1);
-          const clampedVelocity = this.playerVelocity.clone().clampLength(0, maxSpeed);
-          this.playerVelocity.copy(clampedVelocity);
-          const newPosition = this.playerShip.position.clone().add(this.playerVelocity);
-          if (!this.checkPlanetCollision(newPosition, !0)) {
-            this.playerShip.position.copy(newPosition);
-            this.playerShip.position.y = 5
-          }
-          if (this.playerVelocity.length() > 0.1) {
-            this.createTrail()
-          }
-          if (this.playerVelocity.length() > 0.1) {
-            const angle = Math.atan2(this.playerVelocity.x, this.playerVelocity.z);
-            this.playerShip.rotation.y = angle
-          }
-          if((this.keys.Space && !this.shootPressed) || this.touchControls.firing){
-    this.fireWeapon();
-    this.shootPressed = true;
-} else if(!this.keys.Space && !this.touchControls.firing){
-    this.shootPressed = false;
-    
-    // Stop continuous weapons
-    if(this.laserBeam){
-        this.scene.remove(this.laserBeam);
-        this.laserBeam = null;
-        this.audioManager.stopLaser();
-    }
-    if(this.tractorBeam){
-        this.scene.remove(this.tractorBeam);
-        this.tractorBeam = null;
-        this.audioManager.stopLaser();
-    }
-}
-          const targetCameraX = this.playerShip.position.x;
-          const targetCameraZ = this.playerShip.position.z + 60;
-          const cameraPosition = new THREE.Vector3(targetCameraX, 60, targetCameraZ);
-          if (!this.checkCameraCollision(cameraPosition)) {
-            this.camera.position.copy(cameraPosition)
-          } else {
-            this.adjustCameraForCollision()
-          }
-          this.camera.lookAt(this.playerShip.position);
-          this.updateCoordinates()
-        }
-        handleWeaponRelease(){
-    if(!this.keys.Space && !this.touchControls.firing){
-        this.shootPressed = false;
-        
-        // Stop laser
-        if(this.laserBeam){
-            this.scene.remove(this.laserBeam);
-            this.laserBeam = null;
-            this.audioManager.stopLaser();
-        }
-        
-        // Stop tractor beam
-        if(this.tractorBeam){
-            this.scene.remove(this.tractorBeam);
-            this.tractorBeam = null;
-            this.audioManager.stopLaser();
-        }
-    }
-}
-
-        updateEnemies(){
-
-    this.enemies.forEach(enemy=>{
-        if(enemy.health<=0||enemy.stuck)return;
-        
-        // Find closest viable target (player + allies)
-        let closestTarget = this.playerShip;
-        let closestDistance = enemy.mesh.position.distanceTo(this.playerShip.position);
-        
-        // Check all allies as potential targets
-        this.allies.forEach(ally => {
-            if(ally.health > 0) {
-                const distanceToAlly = enemy.mesh.position.distanceTo(ally.mesh.position);
-                if(distanceToAlly < closestDistance) {
-                    closestTarget = ally.mesh;
-                    closestDistance = distanceToAlly;
-                }
-            }
-        });
-        
-        enemy.shootCooldown--;
-        
-        if(closestDistance < enemy.attackRange && !enemy.attacking){
-            enemy.attacking = true;
-            enemy.retreating = false;
-            enemy.currentTarget = closestTarget; // Store current target
-        }
-            if(enemy.attacking && closestTarget) {
-    enemy.currentTarget = closestTarget; // Update target while attacking
-} else if(!enemy.attacking) {
-    enemy.currentTarget = null; // Clear target when not attacking
-}
-        
-        if(enemy.attacking){
-            const avoidanceForce = this.calculateEnemyAvoidance(enemy);
-            
-            if(closestDistance > CONFIG.enemy.minDistance * 1.5){
-                const directionToTarget = new THREE.Vector3()
-                    .subVectors(closestTarget.position, enemy.mesh.position).normalize();
-                const combinedDirection = directionToTarget.add(avoidanceForce).normalize();
-                const moveDistance = Math.min(enemy.chaseSpeed, closestDistance - CONFIG.enemy.minDistance);
-                const movement = combinedDirection.multiplyScalar(moveDistance);
-                const newPosition = enemy.mesh.position.clone().add(movement);
-                
-                if(!this.checkPlanetCollision(newPosition)){
-                    enemy.mesh.position.copy(newPosition);
-                    enemy.mesh.position.y = 5;
-                }
-            } else {
-                // Circle around target
-                const tangentAngle = Math.atan2(
-                    closestTarget.position.z - enemy.mesh.position.z,
-                    closestTarget.position.x - enemy.mesh.position.x
-                ) + Math.PI/2;
-                const circleDirection = new THREE.Vector3(Math.cos(tangentAngle), 0, Math.sin(tangentAngle));
-                const combinedDirection = circleDirection.add(avoidanceForce.multiplyScalar(2)).normalize();
-                const movement = combinedDirection.multiplyScalar(enemy.chaseSpeed * 0.7);
-                const newPosition = enemy.mesh.position.clone().add(movement);
-                
-                if(!this.checkPlanetCollision(newPosition)){
-                    enemy.mesh.position.copy(newPosition);
-                    enemy.mesh.position.y = 5;
-                }
-            }
-            
-            enemy.mesh.lookAt(closestTarget.position);
-            
-            if(enemy.shootCooldown <= 0 && closestDistance < 30 && closestDistance > CONFIG.enemy.minDistance * 0.8){
-                this.enemyShoot(enemy, closestTarget); // Pass target to shoot method
-                enemy.shootCooldown = this.getShootCooldown(enemy.weaponType);
-            }
-            
-            if(closestDistance > enemy.attackRange * 2.5){
-                enemy.attacking = false;
-                enemy.retreating = true;
-                enemy.currentTarget = null;
-            }
-        } else if(enemy.retreating){
-             const distanceToPlayer=enemy.mesh.position.distanceTo(this.playerShip.position);
-    if(distanceToPlayer<enemy.attackRange*1.2){
-  enemy.attacking = true;
-  enemy.retreating = false;
-  return;
-}
-              if(closestDistance < enemy.attackRange * 1.2){
-                enemy.attacking = true;
-                enemy.retreating = false;
-                return;
-            }
-            
-            const targetPosition = new THREE.Vector3(
-                enemy.planet.center.x + Math.cos(enemy.originalAngle) * enemy.planet.radius,
-                5,
-                enemy.planet.center.z + Math.sin(enemy.originalAngle) * enemy.planet.radius
-            );
-            const distanceToTarget = enemy.mesh.position.distanceTo(targetPosition);
-            
-            if(distanceToTarget > 2){
-                const direction = new THREE.Vector3()
-                    .subVectors(targetPosition, enemy.mesh.position)
-                    .normalize().multiplyScalar(CONFIG.enemy.retSpeed);
-                const newPos = enemy.mesh.position.clone().add(direction);
-                newPos.y = 5;
-                enemy.mesh.position.copy(newPos);
-                const lookAhead = enemy.mesh.position.clone().add(direction);
-                enemy.mesh.lookAt(lookAhead);
-            } else {
-                enemy.retreating = false;
-                enemy.angle = enemy.originalAngle;
-            }
-            } else {
-              enemy.angle += enemy.speed;
-              this.updateEnemyPosition(enemy);
-              const nextAngle = enemy.angle + enemy.speed;
-              const nextX = enemy.planet.center.x + Math.cos(nextAngle) * enemy.planet.radius;
-              const nextZ = enemy.planet.center.z + Math.sin(nextAngle) * enemy.planet.radius;
-              const nextPosition = new THREE.Vector3(nextX, 5, nextZ);
-              enemy.mesh.lookAt(nextPosition)
-            }
-          })
-        }
-        calculateEnemyAvoidance(currentEnemy) {
-          const avoidanceForce = new THREE.Vector3();
-          let neighborCount = 0;
-          this.enemies.forEach(otherEnemy => {
-            if (otherEnemy === currentEnemy || otherEnemy.health <= 0) return;
-            const distance = currentEnemy.mesh.position.distanceTo(otherEnemy.mesh.position);
-            const avoidanceRadius = 12;
-            if (distance < avoidanceRadius && distance > 0) {
-              const repelDirection = new THREE.Vector3().subVectors(currentEnemy.mesh.position, otherEnemy.mesh.position);
-              const repelStrength = Math.max(0.3, (avoidanceRadius - distance) / avoidanceRadius * 2);
-              repelDirection.normalize().multiplyScalar(repelStrength);
-              avoidanceForce.add(repelDirection);
-              neighborCount++
-            }
-          });
-          const playerDistance = currentEnemy.mesh.position.distanceTo(this.playerShip.position);
-          if (playerDistance < CONFIG.enemy.minDistance) {
-            const repelFromPlayer = new THREE.Vector3().subVectors(currentEnemy.mesh.position, this.playerShip.position);
-            const repelStrength = Math.max(0.5, (CONFIG.enemy.minDistance - playerDistance) / CONFIG.enemy.minDistance * 3);
-            repelFromPlayer.normalize().multiplyScalar(repelStrength);
-            avoidanceForce.add(repelFromPlayer)
-          }
-          if (neighborCount > 0) {
-            avoidanceForce.divideScalar(Math.max(1, neighborCount * 0.5))
-          }
-          return avoidanceForce
-        }
-        enemyShoot(enemy, target = null){
-    const actualTarget = target || this.playerShip;
-    
-    const weaponTypes = {
-        'rapid': () => {
-            this.createEnemyBullet(enemy, actualTarget);
-            this.audioManager.playEnemyShot(enemy.mesh.position, this.playerShip.position);
-        },
-        'burst': () => {
-            for(let i = 0; i < 3; i++){
-                setTimeout(() => {
-                    if(enemy.health > 0){
-                        this.createEnemyBullet(enemy, actualTarget);
-                        this.audioManager.playEnemyShot(enemy.mesh.position, this.playerShip.position);
-                    }
-                }, i * 100);
-            }
-        },
-        'heavy': () => {
-            this.createEnemyBullet(enemy, actualTarget);
-            this.audioManager.playEnemyShot(enemy.mesh.position, this.playerShip.position);
-        }
-    };
-    
-    const shootFunction = weaponTypes[enemy.weaponType] || weaponTypes.rapid;
-    shootFunction();
-}
-        createEnemyBullet(enemy, target = null){
-    const actualTarget = target || this.playerShip;
-    
-    const bulletGeom = new THREE.SphereGeometry(0.3, 8, 8);
-    const bulletMat = new THREE.MeshBasicMaterial({
-        color: 0xff4757,
-        emissive: 0xff2030,
-        emissiveIntensity: 0.5
-    });
-    const bullet = new THREE.Mesh(bulletGeom, bulletMat);
-    
-    bullet.position.copy(enemy.mesh.position);
-    bullet.position.y = 5;
-    
-    const direction = new THREE.Vector3()
-        .subVectors(actualTarget.position, enemy.mesh.position).normalize();
-    const bulletVelocity = direction.clone().multiplyScalar(CONFIG.bullet.enemySpeed);
-    
-    this.enemyBullets.push({
-        mesh: bullet,
-        velocity: bulletVelocity,
-        life: CONFIG.bullet.life
-    });
-    this.scene.add(bullet);
-}
-        getShootCooldown(weaponType) {
-          const cooldowns = {
-            'rapid': 60,
-            'burst': 180,
-            'heavy': 150
-          };
-          return cooldowns[weaponType] || 120
-        }
-        updateBullets() {
-          this.bullets = this.bullets.filter(bullet => {
-            // Safety check
-            if (!bullet || !bullet.mesh || !bullet.velocity) {
-              return false;
-            }
-            bullet.mesh.position.add(bullet.velocity);
-            bullet.life--;
-            const damage = this.player.effects.damage.active ? CONFIG.bullet.damage * CONFIG.audio.damage.mult : CONFIG.bullet.damage;
-            // Check enemy collisions
-            for (let enemy of this.enemies) {
-              if (!enemy || !enemy.mesh || !enemy.mesh.position || enemy.health <= 0) continue;
-              try {
-                if (bullet.mesh.position.distanceTo(enemy.mesh.position) < 3) {
-                  const bulletDamage = bullet.isAlly ? (bullet.damage || 25) : 
-                        (this.player.effects.damage.active ? CONFIG.bullet.damage * CONFIG.audio.damage.mult : CONFIG.bullet.damage);
-    enemy.health -= bulletDamage;
-                  enemy.attacking = true;
-                  enemy.retreating = false;
-                  this.audioManager.playEnemyHit();
-                  if (enemy.health <= 0) {
-                    this.createExplosion(enemy.mesh.position);
-                    this.audioManager.playExplosion();
-                    enemy.mesh.visible = false;
-                    this.player.score += enemy.score;
-                    this.dropArtifact(enemy.mesh.position);
-                    this.updateHUD();
-                  }
-                  try {
-                    this.scene.remove(bullet.mesh);
-                  } catch (e) {
-                    console.warn('Failed to remove bullet from scene:', e);
-                  }
-                  return false;
-                }
-              } catch (e) {
-                console.warn('Error in bullet-enemy collision:', e);
-                continue;
-              }
-            }
-            // Check planet collisions
-            for (let planet of this.planets) {
-              if (!planet || !planet.center || planet.destroyed) continue;
-              try {
-                if (bullet.mesh.position.distanceTo(planet.center) < planet.config.radius) {
-                  planet.health -= damage;
-                  if (planet.health <= 0) {
-                    this.destroyPlanet(planet);
-                  }
-                  try {
-                    this.scene.remove(bullet.mesh);
-                  } catch (e) {
-                    console.warn('Failed to remove bullet from scene:', e);
-                  }
-                  return false;
-                }
-              } catch (e) {
-                console.warn('Error in bullet-planet collision:', e);
-                continue;
-              }
-            }
-            // Check bullet lifetime
-            if (bullet.life <= 0) {
-              try {
-                this.scene.remove(bullet.mesh);
-              } catch (e) {
-                console.warn('Failed to remove expired bullet:', e);
-              }
-              return false;
-            }
-            return true;
+  }
+  distancePointToLine(point, lineStart, lineEnd) {
+    const lineDir = new THREE.Vector3().subVectors(lineEnd, lineStart);
+    const pointToStart = new THREE.Vector3().subVectors(point, lineStart);
+    const t = Math.max(0, Math.min(1, pointToStart.dot(lineDir) / lineDir.dot(lineDir)));
+    const projection = lineStart.clone().add(lineDir.multiplyScalar(t));
+    return point.distanceTo(projection);
+  }
+  makePlayerAlwaysVisible() {
+    if (!this.originalPlayerMaterials) {
+      this.originalPlayerMaterials = [];
+      this.playerShip.traverse((child) => {
+        if (child.isMesh) {
+          this.originalPlayerMaterials.push({
+            mesh: child,
+            material: child.material.clone()
           });
         }
-        updateEnemyBullets(){
-    this.enemyBullets = this.enemyBullets.filter(bullet => {
-        if(!bullet || !bullet.mesh || !bullet.velocity){
-            return false;
-        }
-        
-        bullet.mesh.position.add(bullet.velocity);
-        bullet.life--;
-        
-        // Check collision with player
-        if(this.landingState === 'none' && this.playerShip && this.playerShip.position){
-            try{
-                const distance = bullet.mesh.position.distanceTo(this.playerShip.position);
-                if(distance < 3){
-                    this.player.health -= CONFIG.bullet.enemyDamage;
-                    const damageVariants = ['damage', 'enemyHit'];
-const randomSound = damageVariants[Math.floor(Math.random() * damageVariants.length)];
-this.audioManager.playSprite(randomSound, this.playerShip.position, this.playerShip.position, 0.7);
-                    this.createDamageEffect(this.playerShip.position);
-                    this.updateHUD();
-                    if(this.player.health <= 0){
-                        this.gameOver();
-                    }
-                    
-                    try{
-                        this.scene.remove(bullet.mesh);
-                    }catch(e){
-                        console.warn('Failed to remove enemy bullet from scene:', e);
-                    }
-                    return false;
-                }
-            }catch(e){
-                console.warn('Error in enemy bullet-player collision:', e);
-            }
-        }
-        
-        // Check collision with allies
-        for(let ally of this.allies){
-            if(!ally || !ally.mesh || !ally.mesh.position || ally.health <= 0) continue;
-            
-            try{
-                const distance = bullet.mesh.position.distanceTo(ally.mesh.position);
-                if(distance < 3){
-                    ally.health -= CONFIG.bullet.enemyDamage;
-                    this.audioManager.playDamage();
-                    this.createDamageEffect(ally.mesh.position);
-                    
-                    // Ally destroyed
-                    if(ally.health <= 0){
-                        this.createExplosion(ally.mesh.position);
-                        this.audioManager.playExplosion();
-                    }
-                    
-                    try{
-                        this.scene.remove(bullet.mesh);
-                    }catch(e){
-                        console.warn('Failed to remove enemy bullet from scene:', e);
-                    }
-                    return false;
-                }
-            }catch(e){
-                console.warn('Error in enemy bullet-ally collision:', e);
-                continue;
-            }
-        }
-        
-        if(bullet.life <= 0){
-            try{
-                this.scene.remove(bullet.mesh);
-            }catch(e){
-                console.warn('Failed to remove expired enemy bullet:', e);
-            }
-            return false;
-        }
-        
-        return true;
-    });
-}
-        updateArtifacts(){
-    this.artifacts = this.artifacts.filter(artifact => {
-        artifact.life--;
-        
-        // Enhanced bobbing and rotation
-        artifact.mesh.position.y = 1 + Math.sin(Date.now() * 0.005 + artifact.bobOffset) * 0.8;
-        artifact.mesh.rotation.y += 0.08;
-        artifact.mesh.rotation.x += 0.03;
-        
-        // Pulsing effect on the main body and edges
-        const pulse = 0.3 + 0.4 * Math.sin(Date.now() * 0.008 + artifact.pulseOffset);
-        artifact.mainBody.material.emissiveIntensity = pulse;
-        artifact.mainBody.material.opacity = 0.7 + 0.2 * pulse;
-        artifact.edges.material.opacity = 0.6 + 0.3 * pulse;
-        
-        const playerPosition = this.playerShip.position.clone();
-        playerPosition.y = artifact.mesh.position.y;
-        const distance = artifact.mesh.position.distanceTo(playerPosition);
-        
-        if(distance < 6){
-            this.applyArtifactEffect(artifact.type);
-            this.scene.remove(artifact.mesh);
-            return false;
-        }
-        
-        if(artifact.life <= 0){
-            this.scene.remove(artifact.mesh);
-            return false;
-        }
-        
-        return true;
-    });
-}
-        updateMines(){
-    this.mines = this.mines.filter(mine => {
-        mine.life--;
-        mine.pulseTime += mine.pulseSpeed;
-        
-        // Enhanced pulsing effect
-        const pulse = 0.3 + 0.7 * Math.sin(mine.pulseTime);
-        mine.mesh.material.emissiveIntensity = pulse;
-        mine.mesh.material.opacity = 0.7 + 0.3 * pulse;
-        
-        // Subtle scale pulsing
-        const scalePulse = 1.0 + 0.1 * Math.sin(mine.pulseTime * 0.7);
-        mine.mesh.scale.setScalar(scalePulse);
-        
-        if(mine.life <= 0 && !mine.exploded){
-            this.scene.remove(mine.mesh);
-            return false;
-        }
-        
-        if(!mine.exploded){
-            const nearbyEnemies = this.enemies.filter(enemy => 
-                enemy.health > 0 && 
-                mine.mesh.position.distanceTo(enemy.mesh.position) < 8
-            );
-            if(nearbyEnemies.length > 0){
-                mine.exploded = true;
-                this.explodeMine(mine);
-                this.scene.remove(mine.mesh);
-                return false;
-            }
-        }
-        
-        return !mine.exploded;
-    });
-}
-        updateCollisions() {
-          if (this.collisionCooldown > 0) {
-            this.collisionCooldown--;
-            return
-          }
-          if (this.landingState !== 'none') return;
-          this.enemies.forEach(enemy => {
-    if (enemy.health > 0 && !enemy.isAlly && 
-        enemy.mesh.position.distanceTo(this.playerShip.position) < 4) {
-        this.player.health -= 5;
-        this.collisionCooldown = 60;
-        this.audioManager.playCollision(enemy.mesh.position,this.playerShip.position);
-        this.updateHUD();
-        if (this.player.health <= 0) {
-            this.gameOver();
-        }
+      });
     }
-});
-        }
-        updateBackground() {
-          if (this.backgroundManager) {
-            this.backgroundManager.update(this.playerShip.position.x, this.playerShip.position.z)
-          }
-        }
-        updateMinimap() {
-          if (this.minimapManager) {
-        // Get other players for minimap display
-        const otherPlayers = this.multiplayerManager ? this.multiplayerManager.getPlayerPositions() : [];
-        this.minimapManager.update(this.playerShip.position, this.planets, this.enemies, otherPlayers);
+    this.playerShip.traverse((child) => {
+      if (child.isMesh) {
+        child.material.depthTest = !1;
+        child.material.depthWrite = !1;
+        child.renderOrder = 999;
+      }
+    });
+    this.playerShip.renderOrder = 999;
+  }
+  restorePlayerDepth() {
+    if (this.originalPlayerMaterials) {
+      this.originalPlayerMaterials.forEach(({ mesh, material }) => {
+        // ✅ Actually restore the original material
+        mesh.material = material;
+        mesh.renderOrder = 0;
+      });
+      this.playerShip.renderOrder = 0;
+      // Clear the backup to prevent memory leaks
+      this.originalPlayerMaterials = null;
     }
-        }
-        updateCoordinates() {
-          document.getElementById('posX').textContent = Math.round(this.playerShip.position.x);
-          document.getElementById('posZ').textContent = Math.round(this.playerShip.position.z)
-        }
-        updateEffects() {
-          const currentTime = Date.now();
-          let effectsText = '';
-          if (this.player.effects.speed.active) {
-            if (currentTime > this.player.effects.speed.endTime) {
-              this.player.effects.speed.active = !1
-            } else {
-              const remaining = Math.ceil((this.player.effects.speed.endTime - currentTime) / 1000);
-              effectsText += `VELOCIDAD: ${remaining}s
-                                                                                                                  
-              <br>`
-            }
-          }
-          if (this.player.effects.damage.active) {
-            if (currentTime > this.player.effects.damage.endTime) {
-              this.player.effects.damage.active = !1
-            } else {
-              const remaining = Math.ceil((this.player.effects.damage.endTime - currentTime) / 1000);
-              effectsText += `DAÑO EXTRA: ${remaining}s
-                                                                                                                    
-                <br>`
-            }
-          }
-          document.getElementById('effects').innerHTML = effectsText
-        }
-        updateExplosions() {
-          this.explosions = this.explosions.filter(explosion => {
-            explosion.scale += 0.1;
-            explosion.mesh.scale.setScalar(explosion.scale);
-            explosion.mesh.material.opacity = Math.max(0, 0.8 - explosion.scale * 0.4);
-            if (explosion.scale >= 2) {
-              this.scene.remove(explosion.mesh);
-              return !1
-            }
-            return !0
-          })
-        }
-        checkPlanetCollision(newPosition, isPlayer = !1) {
-          if (isPlayer && this.landingState === 'taking_off' && this.landingTarget) {
-            for (let planet of this.planets) {
-              if (planet.destroyed || planet === this.landingTarget) continue;
-              const distance = newPosition.distanceTo(planet.center);
-              const collisionDistance = planet.config.radius + 3;
-              if (distance < collisionDistance) {
-                return !0
-              }
-            }
-            return !1
-          }
-          if (!this.collisionEnabled && isPlayer) {
-            return !1
-          }
-          for (let planet of this.planets) {
-            if (planet.destroyed) continue;
-            if (isPlayer && this.landingTarget && planet === this.landingTarget) {
-              continue
-            }
-            const distance = newPosition.distanceTo(planet.center);
-            const collisionDistance = planet.config.radius + (isPlayer ? 3 : 2);
-            if (distance < collisionDistance) {
-              if (isPlayer) {
-                const bounceDirection = new THREE.Vector3().subVectors(newPosition, planet.center).normalize();
-                this.playerVelocity.copy(bounceDirection.multiplyScalar(0.5));
-                this.player.health -= 10;
-                this.createDamageEffect(this.playerShip.position);
-                this.audioManager.playSprite('collision', planet.center, this.playerShip.position, 0.8);
-setTimeout(() => {
-    this.audioManager.playSprite('damage', this.playerShip.position, this.playerShip.position, 0.6);
-}, 50); // Slight delay for impact feel
-                this.updateHUD();
-                if (this.player.health <= 0) {
-                  this.gameOver()
-                }
-              }
-              return !0
-            }
-          }
-          return !1
-        }
-        checkCameraCollision(cameraPosition) {
-          for (let planet of this.planets) {
-            if (planet.destroyed) continue;
-            const distance = cameraPosition.distanceTo(planet.center);
-            const collisionDistance = planet.config.radius + 15;
-            if (distance < collisionDistance) {
-              return !0
-            }
-          }
-          return !1
-        }
-        adjustCameraForCollision() {
-          let bestPosition = null;
-          let maxDistance = 0;
-          const baseDistance = 60;
-          for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
-            const offsetX = Math.sin(angle) * baseDistance;
-            const offsetZ = Math.cos(angle) * baseDistance;
-            const testPosition = new THREE.Vector3(this.playerShip.position.x + offsetX, 60, this.playerShip.position.z + offsetZ);
-            if (!this.checkCameraCollision(testPosition)) {
-              const distanceFromIdeal = testPosition.distanceTo(new THREE.Vector3(this.playerShip.position.x, 60, this.playerShip.position.z + baseDistance));
-              if (!bestPosition || distanceFromIdeal < maxDistance) {
-                bestPosition = testPosition;
-                maxDistance = distanceFromIdeal
-              }
-            }
-          }
-          if (bestPosition) {
-            this.camera.position.copy(bestPosition)
-          } else {
-            this.camera.position.set(this.playerShip.position.x, 80, this.playerShip.position.z)
-          }
-        }
-        createArtifact(position, type) {
-    const config = CONFIG.audio[type];
-    
-    // Single optimized geometry - rounded rectangular cassette
-    const artifactGeom = new THREE.BoxGeometry(2.0, 0.6, 1.2);
-    const artifactMat = new THREE.MeshBasicMaterial({
-        color: config.color,
-        emissive: config.color,
-        emissiveIntensity: 0.3,
+  }
+  createLandingGlow() {
+    this.removeLandingGlow();
+    this.landingGlow = this.playerShip.clone();
+    this.landingGlow.traverse((child) => {
+      if (!child.isMesh) return;
+      child.material = new THREE.MeshBasicMaterial({
+        color: 0x00ffff,
         transparent: true,
-        opacity: 0.9
+        opacity: 0.4,
+        side: THREE.DoubleSide,
+        depthTest: false,
+        depthWrite: false
+      });
+      child.renderOrder = 998;
     });
-    const artifact = new THREE.Mesh(artifactGeom, artifactMat);
-    
-    // Clean border lines for definition
-    const edgesGeom = new THREE.EdgesGeometry(artifactGeom);
-    const edgesMat = new THREE.LineBasicMaterial({
-        color: config.color,
-        opacity: 0.8,
-        transparent: true
-    });
-    const edges = new THREE.LineSegments(edgesGeom, edgesMat);
-    
-    // Group them together
-    const artifactGroup = new THREE.Group();
-    artifactGroup.add(artifact);
-    artifactGroup.add(edges);
-    
-    // Position and rotate
-    artifactGroup.position.copy(position);
-    artifactGroup.position.y = 1;
-    artifactGroup.rotation.y = Math.random() * Math.PI * 2;
-    artifactGroup.rotation.x = (Math.random() - 0.5) * 0.2;
-    
-    const artifactObj = {
-        mesh: artifactGroup,
-        type: type,
-        life: 500,
-        bobOffset: Math.random() * Math.PI * 2,
-        pulseOffset: Math.random() * Math.PI * 2,
-        sparkles: [],
-        mainBody: artifact,
-        edges: edges
-    };
-    
-    this.artifacts.push(artifactObj);
-    this.scene.add(artifactGroup);
-    return artifactObj;
-}
+    this.scene.add(this.landingGlow);
+  }
+  removeLandingGlow() {
+    if (!this.landingGlow) return;
+    this.scene.remove(this.landingGlow);
+    // La geometría es la de la nave, solo se liberan los materiales
+    this.landingGlow.traverse((child) => child.material?.dispose());
+    this.landingGlow = null;
+  }
+  updateLandingGlowEffect() {
+    if (this.landingGlow && this.playerShip) {
+      this.landingGlow.position.copy(this.playerShip.position);
+      this.landingGlow.rotation.copy(this.playerShip.rotation);
+      const baseScale = this.playerShip.scale.x * 1.3;
+      this.landingGlow.scale.setScalar(baseScale);
+      const pulseIntensity = 0.2 + 0.8 * Math.sin(Date.now() * 0.008);
+      this.landingGlow.traverse((child) => {
+        if (child.isMesh && child.material) {
+          child.material.opacity = 0.2 + pulseIntensity * 0.4;
+          const hue = (Date.now() * 0.001) % 1;
+          child.material.color.setHSL(0.5 + hue * 0.2, 1, 0.6);
+        }
+      });
+    }
+  }
 
-        dropArtifact(position) {
-          const artifactTypes = ['speed', 'damage', 'health'];
-          const randomType = artifactTypes[Math.floor(Math.random() * artifactTypes.length)];
-          this.createArtifact(position, randomType)
-        }
-        applyArtifactEffect(type) {
-          const artifactConfig = CONFIG.audio[type];
-          const currentTime = Date.now();
-          if (type === 'health') {
-            this.player.health = Math.min(CONFIG.player.health, this.player.health + artifactConfig.amount)
-          } else {
-            this.player.effects[type].active = !0;
-            this.player.effects[type].endTime = currentTime + artifactConfig.duration
-          }
-          this.audioManager.playWeaponSwitch();
-          this.updateHUD()
-        }
-        createExplosion(position, size = 5) {
-          const explosionGeom = new THREE.SphereGeometry(size, 16, 16);
-          const explosionMat = new THREE.MeshBasicMaterial({
-            color: 0xff4757,
-            transparent: !0,
-            opacity: 0.8
-          });
-          const explosion = new THREE.Mesh(explosionGeom, explosionMat);
-          explosion.position.copy(position);
-          this.scene.add(explosion);
-          this.explosions.push({
-            mesh: explosion,
-            scale: 0
-          })
-        }
-        createDamageEffect(position) {
-          const damageGeom = new THREE.SphereGeometry(3, 32, 32);
-          const damageMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            transparent: !0,
-            opacity: 0.6
-          });
-          const damage = new THREE.Mesh(damageGeom, damageMat);
-          damage.position.copy(position);
-          this.scene.add(damage);
-          this.explosions.push({
-            mesh: damage,
-            scale: 0
-          })
-        }
-        destroyPlanet(planet) {
-    planet.destroyed = true;
-    this.createExplosion(planet.center, planet.config.radius);
-    this.audioManager.playExplosion(2, planet.center, this.playerShip.position);
-    this.scene.remove(planet.mesh);
-    this.player.score += 500;
+  update() {
+    if (!this.gameStarted) return;
+    this.tick++;
+    if (this.net.connected) {
+      this.world.ticks = this.net.worldTicks();
+      this.world.updateOrbits();
+    } else {
+      this.world.step(this.getTargets());
+      this.world.takeEvents().forEach((event) => this.handleWorldEvent(event));
+    }
+    this.updatePlanets();
+    this.enemies.forEach((enemy) => enemy.update(this.net.connected));
+    this.updateLanding();
+    if (this.landingState === 'none') this.updatePlayer();
+    this.updateRecovery();
+    this.updateTrails();
+    this.updateAllies();
+    this.updateBullets();
+    this.updateEnemyBullets();
+    this.updateZones();
+    this.updateArtifacts();
+    this.updateMines();
+    this.updateEMPBursts();
+    this.updateHomingMissiles();
+    this.updateTractorBeam();
+    this.updateCollisions();
+    this.updateBackground();
+    this.updateEffects();
+    this.updateExplosions();
+    this.net.update(this.tick);
+    this.renderLandingPrompts();
+    this.minimapManager.updateWaypoint();
+    this.updateWaypointIndicator();
+    if (this.waypointReachedCooldown > 0) this.waypointReachedCooldown--;
+    this.updateMinimap();
     this.updateHUD();
-    
-    // ADD THIS LINE - Log planet destruction
-    const planetName = this.getPlanetName(planet);
-    this.eventLogger.logPlanetDestroyed(planetName);
-    
-    this.enemies = this.enemies.filter(enemy => {
-        if (enemy.planet === planet) {
-            this.scene.remove(enemy.mesh);
-            return false;
+    if (this.tick % 600 === 0) this.progress.save();
+  }
+  updateAllies() {
+    this.allies = this.allies.filter((ally) => {
+      if (ally.health <= 0) {
+        this.audioManager.playDamage();
+        this.removeMesh(ally.mesh);
+        return false;
+      }
+
+      // Define all distances at the start to avoid scoping issues
+      const distanceToPlayer = ally.mesh.position.distanceTo(this.playerShip.position);
+      const combatRadius = 50;
+      const followDistance = 25;
+      const preferredCombatDistance = 20;
+
+      // Check if player is stationary (for formation flying)
+      const playerStationary = this.playerVelocity.length() < 0.05;
+
+      // Find nearby enemies
+      const nearbyEnemies = this.enemies.filter(
+        (enemy) => enemy.health > 0 && enemy.mesh.position.distanceTo(ally.mesh.position) < combatRadius
+      );
+
+      // Find closest threatening enemy to this ally
+      let closestThreat = null;
+      let closestThreatDistance = Infinity;
+      nearbyEnemies.forEach((enemy) => {
+        const distance = enemy.mesh.position.distanceTo(ally.mesh.position);
+        if (distance < closestThreatDistance) {
+          closestThreat = enemy;
+          closestThreatDistance = distance;
         }
-        return true;
+      });
+
+      let moveDirection = new THREE.Vector3();
+      let targetLookAt = null;
+
+      if (closestThreat) {
+        // Combat mode - maintain distance and shoot
+        const threat = closestThreat;
+        const distanceToThreat = ally.mesh.position.distanceTo(threat.mesh.position);
+
+        if (distanceToThreat < preferredCombatDistance * 0.7) {
+          // Too close - back away while shooting
+          moveDirection.subVectors(ally.mesh.position, threat.mesh.position).normalize();
+          ally.mesh.position.add(moveDirection.multiplyScalar(0.6));
+        } else if (distanceToThreat > preferredCombatDistance * 1.3) {
+          // Too far - move closer to effective range
+          moveDirection.subVectors(threat.mesh.position, ally.mesh.position).normalize();
+          ally.mesh.position.add(moveDirection.multiplyScalar(0.4));
+        } else {
+          // Good distance - strafe around enemy
+          const strafeAngle =
+            Math.atan2(threat.mesh.position.z - ally.mesh.position.z, threat.mesh.position.x - ally.mesh.position.x) +
+            Math.PI / 2 +
+            ally.followSide * 0.5;
+
+          moveDirection.set(Math.cos(strafeAngle), 0, Math.sin(strafeAngle));
+          ally.mesh.position.add(moveDirection.multiplyScalar(0.3));
+        }
+
+        // Always look at the threat when in combat
+        targetLookAt = threat.mesh.position;
+
+        // Shoot at threat
+        ally.shootCooldown--;
+        if (ally.shootCooldown <= 0 && distanceToThreat < 35) {
+          this.createAllyBullet(ally, threat);
+          ally.shootCooldown = 35 + Math.random() * 10;
+        }
+      } else if (playerStationary && distanceToPlayer < followDistance * 1.5) {
+        // Formation mode - arrange in formation behind player
+        const allyIndex = this.allies.indexOf(ally);
+        const formationPosition = this.calculateFormationPosition(allyIndex);
+        const distanceToFormation = ally.mesh.position.distanceTo(formationPosition);
+
+        // Only move if significantly out of position (reduces twitching)
+        if (distanceToFormation > 5) {
+          moveDirection.subVectors(formationPosition, ally.mesh.position).normalize();
+          const moveSpeed = Math.min(0.25, distanceToFormation * 0.08);
+          ally.mesh.position.add(moveDirection.multiplyScalar(moveSpeed));
+        }
+
+        // In formation, look at player or same direction as player
+        if (distanceToFormation > 8) {
+          targetLookAt = this.playerShip.position;
+        } else {
+          // Face same direction as player when in formation
+          ally.mesh.rotation.y = this.playerShip.rotation.y;
+        }
+      } else {
+        // Follow mode - standard following behavior
+        if (distanceToPlayer > followDistance) {
+          moveDirection.subVectors(this.playerShip.position, ally.mesh.position).normalize();
+          ally.mesh.position.add(moveDirection.multiplyScalar(0.7));
+          targetLookAt = this.playerShip.position;
+        } else {
+          // Escort positioning with smoother movement
+          const baseDistance = 15 + ally.followSide * 3;
+          const sideAngle = (ally.followSide * Math.PI) / 4 + Math.sin(Date.now() * 0.0008 + ally.followSide) * 0.05;
+          const behindOffset = new THREE.Vector3(
+            -Math.sin(this.playerShip.rotation.y + sideAngle) * baseDistance,
+            0,
+            -Math.cos(this.playerShip.rotation.y + sideAngle) * baseDistance
+          );
+
+          ally.targetPosition.copy(this.playerShip.position).add(behindOffset);
+          const distanceToTarget = ally.mesh.position.distanceTo(ally.targetPosition);
+
+          // Smoother following with deadzone
+          if (distanceToTarget > 4) {
+            moveDirection.subVectors(ally.targetPosition, ally.mesh.position).normalize();
+            const moveSpeed = Math.min(0.35, distanceToTarget * 0.12);
+            ally.mesh.position.add(moveDirection.multiplyScalar(moveSpeed));
+
+            const targetRotation = Math.atan2(moveDirection.x, moveDirection.z);
+            this.turnTowards(ally.mesh, targetRotation, 0.08);
+          } else {
+            // When close to position, face same direction as player
+            this.turnTowards(ally.mesh, this.playerShip.rotation.y, 0.05);
+          }
+        }
+
+        // Healing logic (only when not in combat)
+        ally.healCooldown--;
+        const healingRange = 35; // Add healing range limit
+
+        if (ally.healCooldown <= 0 && this.player.health < this.stats.health && distanceToPlayer <= healingRange) {
+          this.player.health = Math.min(this.stats.health, this.player.health + 3);
+          ally.healCooldown = 45;
+          this.createHealingBeam(ally, this.playerShip);
+        }
+      }
+
+      // Apply rotation smoothly if we have a target to look at
+      if (targetLookAt) {
+        const direction = new THREE.Vector3().subVectors(targetLookAt, ally.mesh.position);
+        const targetRotation = Math.atan2(direction.x, direction.z);
+        this.turnTowards(ally.mesh, targetRotation, 0.15);
+      }
+
+      // Avoidance between allies (with deadzone to reduce twitching)
+      const avoidanceRadius = 12;
+      this.allies.forEach((otherAlly) => {
+        if (otherAlly === ally) return;
+        const distance = ally.mesh.position.distanceTo(otherAlly.mesh.position);
+        if (distance < avoidanceRadius && distance > 0.5) {
+          const avoidDirection = new THREE.Vector3()
+            .subVectors(ally.mesh.position, otherAlly.mesh.position)
+            .normalize()
+            .multiplyScalar((avoidanceRadius - distance) * 0.8);
+          ally.mesh.position.add(avoidDirection);
+        }
+      });
+
+      ally.mesh.position.y = 5;
+      return true;
     });
-}
-        explodeMine(mine) {
-    const explosionGeom = new THREE.SphereGeometry(8, 16, 16);
-    const explosionMat = new THREE.MeshBasicMaterial({ color: 0xff4757, transparent: true, opacity: 0.6 });
-    const explosion = new THREE.Mesh(explosionGeom, explosionMat);
-    explosion.position.copy(mine.mesh.position);
-    this.scene.add(explosion);
-    this.explosions.push({ mesh: explosion, scale: 0 });
-    
-    this.audioManager.playExplosion(1.5, mine.mesh.position, this.playerShip.position); // Updated call
-    
-    this.enemies.forEach(enemy => {
-        if (enemy.health > 0 && explosion.position.distanceTo(enemy.mesh.position) < 8) {
-            enemy.health -= 50;
-            //this.audioManager.playEnemyHit();
-            if (enemy.health <= 0) {
-                this.createExplosion(enemy.mesh.position);
-                //this.audioManager.playExplosion(1, enemy.mesh.position, this.playerShip.position); // Updated call
-                enemy.mesh.visible = false;
-                enemy.stuck = true;
-                this.player.score += enemy.score;
-                this.dropArtifact(enemy.mesh.position);
-                this.updateHUD();
-            }
-        }
+  }
+
+  createAllyBullet(ally, target) {
+    const velocity = new THREE.Vector3()
+      .subVectors(target.mesh.position, ally.mesh.position)
+      .normalize()
+      .multiplyScalar(CONFIG.bullet.speed * 1.8);
+    const mesh = new THREE.Mesh(sharedSphere(0.25), new THREE.MeshBasicMaterial({ color: 0x00ff88 }));
+    mesh.position.copy(ally.mesh.position);
+    mesh.position.y += 0.5;
+    this.bullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: 30 });
+    this.scene.add(mesh);
+    this.audioManager.playBlaster(ally.mesh.position, this.playerShip.position);
+  }
+
+  createTrail() {
+    if (Math.random() > 0.3) return;
+    for (let i = 0; i < 3; i++) {
+      const angle = this.playerShip.rotation.y + Math.PI + (Math.random() - 0.5) * (Math.PI / 4);
+      const distance = 3 + Math.random() * 2;
+      const intensity = Math.random() * 0.5;
+      const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false });
+      material.color.setHSL(((intensity * 360 + 200) % 360) / 360, 0.8, 0.6);
+      const mesh = new THREE.Mesh(sharedSphere(1, 6), material);
+      mesh.position.set(
+        this.playerShip.position.x + Math.sin(angle) * distance,
+        3.5 + Math.random() * 0.5,
+        this.playerShip.position.z + Math.cos(angle) * distance
+      );
+      mesh.renderOrder = 50;
+      const life = 60 + Math.random() * 40;
+      this.trails.push({ mesh, life, maxLife: life, size: 0.3 + intensity * 0.5 });
+      this.scene.add(mesh);
+    }
+  }
+
+  updateTrails() {
+    this.trails = this.trails.filter((trail) => {
+      trail.life--;
+      if (trail.life <= 0) {
+        this.removeMesh(trail.mesh);
+        return false;
+      }
+      const fade = trail.life / trail.maxLife;
+      trail.mesh.material.opacity = fade * 0.7;
+      trail.mesh.scale.setScalar(fade * trail.size);
+      return true;
     });
-}
-        updateHUD() {
-          document.getElementById('health').textContent = this.player.health;
-          document.getElementById('score').textContent = this.player.score
+  }
+  updatePlayer() {
+    let moveX = 0;
+    let moveZ = 0;
+    const { keys, touchControls } = this;
+    if (keys.KeyW || keys.ArrowUp || touchControls.moveY < -0.3) moveZ -= 1;
+    if (keys.KeyS || keys.ArrowDown || touchControls.moveY > 0.3) moveZ += 1;
+    if (keys.KeyA || keys.ArrowLeft || touchControls.moveX < -0.3) moveX -= 1;
+    if (keys.KeyD || keys.ArrowRight || touchControls.moveX > 0.3) moveX += 1;
+    const boost = this.stats.speed * (this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1);
+    if (moveX || moveZ) {
+      const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
+      this.playerVelocity.x += moveX * acceleration;
+      this.playerVelocity.z += moveZ * acceleration;
+    }
+    this.playerVelocity.multiplyScalar(CONFIG.player.friction).clampLength(0, CONFIG.player.maxSpeed * boost);
+    const position = this.playerShip.position;
+    position.add(this.playerVelocity);
+    position.y = 5;
+
+    if (this.planetHitCooldown > 0) this.planetHitCooldown--;
+    const bounce = this.pushOutOfPlanets(position, 3);
+    if (bounce) {
+      this.playerVelocity.copy(bounce).multiplyScalar(0.5);
+      if (this.planetHitCooldown === 0) {
+        this.planetHitCooldown = 45;
+        this.audioManager.playSprite('collision', position, position, 0.8);
+        this.damagePlayer(10);
+      }
+    }
+    this.keepInsideMap(position);
+    if (this.playerVelocity.length() > 0.1) {
+      this.createTrail();
+      this.playerShip.rotation.y = Math.atan2(this.playerVelocity.x, this.playerVelocity.z);
+    }
+    if (!this.isGameOver) this.updateWeapons();
+    this.followPlayer();
+    this.updateCoordinates();
+  }
+
+  createEnemyBullet({ x, z, a, d }) {
+    const mesh = new THREE.Mesh(sharedSphere(0.4), new THREE.MeshBasicMaterial({ color: 0xff4757 }));
+    mesh.position.set(x, 5, z);
+    const velocity = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(CONFIG.bullet.enemySpeed);
+    this.enemyBullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: d });
+    this.scene.add(mesh);
+    this.audioManager.playEnemyShot(mesh.position, this.playerShip.position);
+  }
+
+  updateBullets() {
+    this.bullets = this.bullets.filter((bullet) => {
+      const { position } = bullet.mesh;
+      position.add(bullet.velocity);
+      bullet.life--;
+      const enemy = this.enemies.find((e) => e.health > 0 && position.distanceTo(e.mesh.position) < e.hitRadius);
+      if (enemy && !bullet.visualOnly) {
+        this.damageEnemy(enemy, bullet.damage || this.playerDamage(CONFIG.bullet.damage));
+      }
+      const blocked = enemy || this.planets.some((p) => position.distanceTo(p.center) < p.config.radius);
+      if (!blocked && bullet.life > 0) return true;
+      this.removeMesh(bullet.mesh);
+      return false;
+    });
+  }
+  updateEnemyBullets() {
+    this.enemyBullets = this.enemyBullets.filter((bullet) => {
+      const { position } = bullet.mesh;
+      position.add(bullet.velocity);
+      bullet.life--;
+      if (this.landingState === 'none' && position.distanceTo(this.playerShip.position) < 3) {
+        const sound = Math.random() < 0.5 ? 'damage' : 'enemyHit';
+        this.audioManager.playSprite(sound, this.playerShip.position, this.playerShip.position, 0.7);
+        this.damagePlayer(bullet.damage);
+        this.removeMesh(bullet.mesh);
+        return false;
+      }
+      const ally = this.allies.find((a) => a.health > 0 && position.distanceTo(a.mesh.position) < 3);
+      if (ally) {
+        ally.health -= bullet.damage;
+        this.audioManager.playDamage();
+        this.createDamageEffect(ally.mesh.position);
+        if (ally.health <= 0) {
+          this.createExplosion(ally.mesh.position);
+          this.audioManager.playExplosion();
         }
-        gameOver() {
-          this.gameStarted = !1;
-          this.audioManager.stopLaser();
-          if (this.multiplayerManager) {
-    this.multiplayerManager.broadcastEvent(`Jugador eliminado (Puntaje: ${this.player.score})`, 'system');
-}
-          setTimeout(() => {
-            this.showGameOverScreen()
-          }, 500)
-        }
-        showGameOverScreen() {
-          const intro = document.getElementById('intro');
-          const introContent = intro.innerHTML;
-          intro.innerHTML = `
-        
-                                                                                                                                  
-                  <h1>Game Over</h1>
-                  <div style="font-size: 2rem; color: #feca57; margin: 20px 0; text-shadow: 0 0 15px rgba(254,202,87,0.8);">
-            Puntaje: ${this.player.score}
-        </div>
-                  <p>Tu misión terminó. La galaxia recuerda tu coraje.</p>
-                  <button id="playAgainBtn">Juega de Nuevo</button>
-                  <button id="backToMenuBtn">Menu Principal</button>
-    `;
-          intro.classList.remove('hidden');
-          document.getElementById('playAgainBtn').addEventListener('click', () => {
-            this.resetGame();
-            intro.innerHTML = introContent;
-            intro.classList.add('hidden');
-            this.gameStarted = !0
-          });
-          document.getElementById('backToMenuBtn').addEventListener('click', () => {
-            intro.innerHTML = introContent;
-            this.resetGame()
-          })
-        }
-        createHealingBeam(ally, target) {
+      }
+      if (!ally && bullet.life > 0) return true;
+      this.removeMesh(bullet.mesh);
+      return false;
+    });
+  }
+  updateArtifacts() {
+    this.artifacts = this.artifacts.filter((artifact) => {
+      artifact.life--;
+      const { mesh, mainBody, edges } = artifact;
+      const dx = this.playerShip.position.x - mesh.position.x;
+      const dz = this.playerShip.position.z - mesh.position.z;
+      const distance = Math.hypot(dx, dz);
+      // La chatarra cercana viene hacia la nave
+      if (artifact.type === 'scrap' && distance < 30 && distance > 1) {
+        mesh.position.x += (dx / distance) * 1.2;
+        mesh.position.z += (dz / distance) * 1.2;
+      }
+      mesh.position.y = 1 + Math.sin(Date.now() * 0.005 + artifact.bobOffset) * 0.8;
+      mesh.rotation.y += 0.08;
+      mesh.rotation.x += 0.03;
+      const pulse = 0.3 + 0.4 * Math.sin(Date.now() * 0.008 + artifact.pulseOffset);
+      mainBody.material.opacity = 0.7 + 0.2 * pulse;
+      edges.material.opacity = 0.6 + 0.3 * pulse;
+      const taken = this.landingState === 'none' && distance < 6;
+      if (taken) this.applyArtifactEffect(artifact);
+      if (!taken && artifact.life > 0) return true;
+      this.removeMesh(mesh);
+      return false;
+    });
+  }
+  updateMines() {
+    this.mines = this.mines.filter((mine) => {
+      mine.life--;
+      mine.pulseTime += mine.pulseSpeed;
+      mine.mesh.material.opacity = 0.7 + 0.3 * Math.sin(mine.pulseTime);
+      mine.mesh.scale.setScalar(1 + 0.1 * Math.sin(mine.pulseTime * 0.7));
+      const triggered = this.enemies.some(
+        (enemy) => enemy.health > 0 && mine.mesh.position.distanceTo(enemy.mesh.position) < 5 + enemy.hitRadius
+      );
+      if (triggered) this.explodeMine(mine);
+      if (!triggered && mine.life > 0) return true;
+      this.removeMesh(mine.mesh);
+      return false;
+    });
+  }
+  updateCollisions() {
+    if (this.collisionCooldown > 0) {
+      this.collisionCooldown--;
+      return;
+    }
+    if (this.landingState !== 'none') return;
+    const { position } = this.playerShip;
+    const enemy = this.enemies.find((e) => e.health > 0 && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
+    if (!enemy) return;
+    this.collisionCooldown = 60;
+    this.audioManager.playCollision(enemy.mesh.position, position);
+    this.damagePlayer(enemy.data.boss ? 40 : 10);
+  }
+  updateBackground() {
+    if (this.backgroundManager) {
+      this.backgroundManager.update(this.playerShip.position.x, this.playerShip.position.z);
+    }
+  }
+  updateMinimap() {
+    this.minimapManager.update(
+      this.playerShip.position,
+      this.playerShip.rotation.y,
+      this.planets,
+      this.enemies,
+      this.net.getPlayerPositions(),
+      this.progress.conquered
+    );
+  }
+  updateCoordinates() {
+    document.getElementById('posX').textContent = Math.round(this.playerShip.position.x);
+    document.getElementById('posZ').textContent = Math.round(this.playerShip.position.z);
+  }
+  updateEffects() {
+    const lines = [];
+    Object.entries({ speed: 'VELOCIDAD', damage: 'DAÑO EXTRA' }).forEach(([type, label]) => {
+      const effect = this.player.effects[type];
+      const remaining = Math.ceil((effect.endTime - Date.now()) / 1000);
+      if (effect.active && remaining <= 0) effect.active = false;
+      if (effect.active) lines.push(`${label}: ${remaining}s`);
+    });
+    const text = lines.join('\n');
+    const element = document.getElementById('effects');
+    if (element.textContent !== text) element.textContent = text;
+  }
+  updateExplosions() {
+    this.explosions = this.explosions.filter((explosion) => {
+      explosion.scale += 0.1;
+      explosion.mesh.scale.setScalar(explosion.scale * explosion.size);
+      explosion.mesh.material.opacity = Math.max(0, 0.8 - explosion.scale * 0.4);
+      if (explosion.scale < 2) return true;
+      this.removeMesh(explosion.mesh);
+      return false;
+    });
+  }
+
+  createArtifact(position, type, amount = 0) {
+    const { color } = CONFIG.artifacts[type];
+    const geometry = type === 'scrap' ? new THREE.OctahedronGeometry(1) : new THREE.BoxGeometry(2, 0.6, 1.2);
+    const mainBody = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(geometry),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 })
+    );
+    const mesh = new THREE.Group();
+    mesh.add(mainBody, edges);
+    mesh.position.set(position.x, 1, position.z);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    this.artifacts.push({
+      mesh,
+      mainBody,
+      edges,
+      type,
+      amount,
+      life: type === 'scrap' ? 1800 : 600,
+      bobOffset: Math.random() * Math.PI * 2,
+      pulseOffset: Math.random() * Math.PI * 2
+    });
+    this.scene.add(mesh);
+  }
+
+  dropArtifact(position) {
+    const artifactTypes = ['speed', 'damage', 'health'];
+    const randomType = artifactTypes[Math.floor(Math.random() * artifactTypes.length)];
+    this.createArtifact(position, randomType);
+  }
+  applyArtifactEffect({ type, amount }) {
+    const config = CONFIG.artifacts[type];
+    if (type === 'scrap') this.addScrap(amount);
+    else if (type === 'health') this.player.health = Math.min(this.stats.health, this.player.health + config.amount);
+    else this.player.effects[type] = { active: true, endTime: Date.now() + config.duration };
+    this.audioManager.playWeaponSwitch();
+  }
+  createExplosion(position, size = 5, color = 0xff4757) {
+    const mesh = new THREE.Mesh(
+      sharedSphere(1, 16),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 })
+    );
+    mesh.position.copy(position);
+    mesh.scale.setScalar(0.01);
+    this.scene.add(mesh);
+    this.explosions.push({ mesh, size, scale: 0 });
+  }
+  createDamageEffect(position) {
+    this.createExplosion(position, 3, 0xffffff);
+  }
+
+  explodeMine(mine) {
+    const { position } = mine.mesh;
+    this.createExplosion(position, 5);
+    this.audioManager.playExplosion(1.5, position, this.playerShip.position);
+    this.enemies.forEach((enemy) => {
+      if (position.distanceTo(enemy.mesh.position) < 7 + enemy.hitRadius) {
+        this.damageEnemy(enemy, this.playerDamage(60), true);
+      }
+    });
+  }
+  updateHUD() {
+    const { player, stats, progress } = this;
+    ['health', 'shield', 'energy'].forEach((key) => {
+      document.getElementById(`${key}Bar`).style.transform = `scaleX(${player[key] / stats[key]})`;
+      this.setText(`${key}Value`, Math.floor(player[key]));
+    });
+    document
+      .getElementById('energyHud')
+      .classList.toggle('empty', player.energy < WEAPONS[player.currentWeapon].energy);
+    this.setText('score', progress.score);
+    this.setText('scrap', progress.scrap);
+    this.setText('playerCount', this.net.statusText);
+
+    const { x, z } = this.playerShip.position;
+    const level = QFWorld.zoneLevel(Math.hypot(x, z));
+    this.setText('zoneHud', level === 0 ? 'Zona segura' : `Peligro ${level} de ${QFWorld.PLANETS.length}`);
+    const goal = progress.mission && Progress.findMission(progress.mission);
+    const count = goal?.type === 'kill' ? ` ${progress.mission.done}/${goal.count}` : '';
+    this.setText('missionHud', goal ? `Misión: ${goal.text}${count}` : '');
+
+    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 120);
+    document.getElementById('bossHud').classList.toggle('hidden', !boss);
+    if (!boss) return;
+    this.setText('bossName', boss.name);
+    document.getElementById('bossBar').style.transform = `scaleX(${boss.health / boss.data.maxHp})`;
+  }
+  gameOver() {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    this.gameStarted = false;
+    this.stopBeams();
+    this.updateHUD();
+    this.net.flush(); // avisa que la vida llegó a cero, para que los enemigos dejen de atacar
+    const lost = Math.floor(this.progress.scrap * 0.2);
+    this.progress.scrap -= lost;
+    this.progress.save();
+    setTimeout(() => this.showGameOverScreen(lost), 500);
+  }
+  showGameOverScreen(lost) {
+    this.setText('finalScore', `Puntaje: ${this.progress.score}`);
+    this.setText('lostScrap', lost ? `Perdiste ${lost} de chatarra. Tus mejoras y armas siguen a salvo.` : '');
+    document.getElementById('gameOver').classList.remove('hidden');
+  }
+  createHealingBeam(ally, target) {
     const healGeom = new THREE.BufferGeometry().setFromPoints([
-        ally.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)),
-        target.position.clone().add(new THREE.Vector3(0, 0.5, 0))
+      ally.mesh.position.clone().add(new THREE.Vector3(0, 0.5, 0)),
+      target.position.clone().add(new THREE.Vector3(0, 0.5, 0))
     ]);
     const healMat = new THREE.LineBasicMaterial({
-        color: 0x00ff88,
-        transparent: true,
-        opacity: 0.8
+      color: 0x00ff88,
+      transparent: true,
+      opacity: 0.8
     });
     const healBeam = new THREE.Line(healGeom, healMat);
     this.scene.add(healBeam);
-    
+
     // Remove beam after short time
     setTimeout(() => {
-        this.scene.remove(healBeam);
+      this.removeMesh(healBeam);
     }, 200);
-}
-        resetGame(){
-    this.player.health=CONFIG.player.health;
-    this.player.score=0;
-    this.player.currentWeapon=1;
-    this.player.effects.speed.active=!1;
-    this.player.effects.damage.active=!1;
-    this.switchWeapon(1);
-    this.playerShip.position.set(50,5,50);
-    this.playerVelocity.set(0,0,0);
-    this.collisionCooldown=0;
-    this.visitedPlanets.clear();
-    this.landingState='none';
-    this.landingTarget=null;
-    this.removeLandingGlow();
-    this.restorePlayerDepth();
-    this.minimapManager.waypoint=null;
-    this.removeWaypointIndicator();
-    this.waypointReachedCooldown=0;
-    this.initialWaypointSet=!1; // Resetear bandera de waypoint inicial para permitir nuevo seteo
-    
-    // Clean up allies
-    this.allies.forEach(ally=>this.scene.remove(ally.mesh));
-    this.allies=[];
-    
-    // Reset enemies
-    this.enemies.forEach(enemy=>{
-        const enemyConfig=EnemyFactory.types[enemy.type];
-        enemy.health=enemyConfig.health;
-        enemy.attacking=!1;
-        enemy.retreating=!1;
-        enemy.shootCooldown=0;
-        enemy.stuck=!1;
-        enemy.mesh.visible=!0;
-        enemy.angle=enemy.originalAngle;
-        this.updateEnemyPosition(enemy);
-    });
-    
-    // Reset planets
-    this.planets.forEach(planet=>{
-        if(planet.destroyed){
-            planet.destroyed=!1;
-            planet.health=planet.maxHealth;
-            this.scene.add(planet.mesh);
-        }else{
-            planet.health=planet.maxHealth;
-        }
-    });
-    
-    if(this.empBursts){
-    this.empBursts.forEach(emp => this.scene.remove(emp.mesh));
-    this.empBursts = [];
-}
-if(this.homingMissiles){
-    this.homingMissiles.forEach(missile => this.scene.remove(missile.mesh));
-    this.homingMissiles = [];
-}
-if(this.tractorBeam){
-    this.scene.remove(this.tractorBeam);
-    this.tractorBeam = null;
-}
+  }
 
-// Reset enemy EMP states
-this.enemies.forEach(enemy => {
-    if(enemy.empDisabled){
-        enemy.empDisabled = false;
-        enemy.speed = enemy.originalSpeed || CONFIG.enemy.baseSpeed;
-        enemy.chaseSpeed = enemy.originalChaseSpeed || CONFIG.enemy.chaseSpeed;
-        enemy.mesh.traverse(child => {
-            if(child.isMesh){
-                child.material.emissive = new THREE.Color(0x000000);
-                child.material.emissiveIntensity = 0;
-            }
-        });
-    }
-});
-    // Clean up game objects
-    this.trails.forEach(trail=>this.scene.remove(trail.mesh));
-    this.trails=[];
-    this.collisionEnabled=!0;
-    this.bullets.forEach(bullet=>this.scene.remove(bullet.mesh));
-    this.bullets=[];
-    this.enemyBullets.forEach(bullet=>this.scene.remove(bullet.mesh));
-    this.enemyBullets=[];
-    this.artifacts.forEach(artifact=>this.scene.remove(artifact.mesh));
-    this.artifacts=[];
-    this.mines.forEach(mine=>this.scene.remove(mine.mesh));
-    this.mines=[];
-    this.explosions.forEach(explosion=>this.scene.remove(explosion.mesh));
-    this.explosions=[];
-    
-    if(this.laserBeam){
-        this.scene.remove(this.laserBeam);
-        this.laserBeam=null;
-    }
-    
-    // Clean up UI
-    const dialogueSystem=document.getElementById('dialogueSystem');
-    if(dialogueSystem){
-        dialogueSystem.classList.add('hidden');
-    }
-    
-    const landingPrompts=document.getElementById('landingPrompts');
-    if(landingPrompts){
-        landingPrompts.innerHTML='';
-    }
-    // Recrear nave si cambió
-if(this.playerShip && this.playerShip.userData.shipType !== this.selectedShipType){
-    this.scene.remove(this.playerShip);
-    this.createPlayer();
-}
-    this.updateHUD();
-}
-        setupEventListeners() {
-          window.addEventListener('beforeunload', () => {
-    if (this.multiplayerManager) {
-        this.multiplayerManager.shutdown();
-    }
-});
-          document.addEventListener('keydown', (e) => {
-            this.keys[e.code] = !0;
-            if (e.code === 'KeyE') {
-              this.startLanding()
-            }
-            if (e.code === 'KeyF') {
-    this.spawnAlly();
-}
-            if (e.code.startsWith('Digit')) {
-              const weaponNumber = parseInt(e.code.charAt(5));
-              this.switchWeapon(weaponNumber)
-            }
-          });
-          document.addEventListener('keyup', (e) => {
-            this.keys[e.code] = !1
-          });
-          document.getElementById('startBtn').addEventListener('click', () => {
-            this.startGame()
-          });
-          this.setupMobileControls();
-          window.addEventListener('resize', () => {
-            const aspectRatio = window.innerWidth / window.innerHeight;
-            const distance = 60;
-            this.camera.left = -distance * aspectRatio;
-            this.camera.right = distance * aspectRatio;
-            this.camera.top = distance;
-            this.camera.bottom = -distance;
-            this.camera.updateProjectionMatrix();
-            this.renderer.setSize(window.innerWidth, window.innerHeight)
-          })
-        }
-        setupMobileControls(){
-    const dpad=document.getElementById('dpad');
-    const dpadInner=document.getElementById('dpadInner');
-    const fireBtn=document.getElementById('fireBtn');
-    const weaponBtn=document.getElementById('weaponBtn');
-    let dpadPressed=!1;
-    
-    const updateDpad=(clientX,clientY)=>{
-        const rect=dpad.getBoundingClientRect();
-        const centerX=rect.left+rect.width/2;
-        const centerY=rect.top+rect.height/2;
-        const deltaX=clientX-centerX;
-        const deltaY=clientY-centerY;
-        const distance=Math.sqrt(deltaX*deltaX+deltaY*deltaY);
-        const maxDistance=40;
-        
-        if(distance<=maxDistance){
-            dpadInner.style.transform=`translate(${deltaX}px, ${deltaY}px)`;
-            this.touchControls.moveX=deltaX/maxDistance;
-            this.touchControls.moveY=deltaY/maxDistance;
-        }else{
-            const angle=Math.atan2(deltaY,deltaX);
-            const limitedX=Math.cos(angle)*maxDistance;
-            const limitedY=Math.sin(angle)*maxDistance;
-            dpadInner.style.transform=`translate(${limitedX}px, ${limitedY}px)`;
-            this.touchControls.moveX=limitedX/maxDistance;
-            this.touchControls.moveY=limitedY/maxDistance;
-        }
+  setupEventListeners() {
+    const on = (id, handler) => document.getElementById(id).addEventListener('click', handler);
+    on('startBtn', () => this.startGame());
+    on('continueBtn', () => this.continueGame());
+    on('takeOffBtn', () => this.closeDialogue());
+    on('playAgainBtn', () => {
+      document.getElementById('gameOver').classList.add('hidden');
+      this.resetPlayer();
+      this.setInitialWaypoint();
+      this.gameStarted = true;
+    });
+    on('backToMenuBtn', () => {
+      document.getElementById('gameOver').classList.add('hidden');
+      document.getElementById('intro').classList.remove('hidden');
+      this.net.disconnect();
+      this.updateMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!this.gameStarted || this.landingState === 'landed') return;
+      if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      this.keys[e.code] = true;
+      if (e.repeat) return;
+      if (e.code === 'Space') this.fireQueued = true;
+      if (e.code === 'KeyE') this.startLanding();
+      if (e.code === 'KeyF') this.spawnAlly();
+      if (e.code === 'KeyM') this.minimapManager.toggleExpanded();
+      if (e.code.startsWith('Digit')) this.switchWeapon(Number(e.code.slice(5)));
+    });
+    document.addEventListener('keyup', (e) => (this.keys[e.code] = false));
+    // Al cambiar de ventana no llega el keyup: sin esto la nave queda acelerando o disparando
+    window.addEventListener('blur', () => {
+      this.keys = {};
+      this.touchControls.firing = false;
+    });
+    window.addEventListener('pagehide', () => {
+      if (this.gameStarted) this.progress.save();
+      this.net.disconnect();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && this.gameStarted) this.net.connect();
+    });
+    window.addEventListener('resize', () => this.resize());
+    this.setupMobileControls();
+    this.updateMenu();
+  }
+  setupMobileControls() {
+    const dpad = document.getElementById('dpad');
+    const dpadInner = document.getElementById('dpadInner');
+    const fireBtn = document.getElementById('fireBtn');
+    const maxDistance = 40;
+    const setDpad = (x, y) => {
+      dpadInner.style.transform = `translate(${x}px, ${y}px)`;
+      this.touchControls.moveX = x / maxDistance;
+      this.touchControls.moveY = y / maxDistance;
     };
-    
-    const resetDpad=()=>{
-        dpadInner.style.transform='translate(0px, 0px)';
-        this.touchControls.moveX=0;
-        this.touchControls.moveY=0;
-        dpadPressed=!1;
+    const moveDpad = (e) => {
+      e.preventDefault();
+      // targetTouches: solo el dedo que está sobre la cruceta, no el que dispara
+      const touch = e.targetTouches[0];
+      const rect = dpad.getBoundingClientRect();
+      const x = touch.clientX - rect.left - rect.width / 2;
+      const y = touch.clientY - rect.top - rect.height / 2;
+      const scale = Math.min(1, maxDistance / (Math.hypot(x, y) || 1));
+      setDpad(x * scale, y * scale);
     };
-    
-    // D-pad events - prevent propagation to minimap
-    dpad.addEventListener('touchstart',(e)=>{
-        e.preventDefault();
-        e.stopPropagation(); // Evita que se propague al minimapa
-        dpadPressed=!0;
-        const touch=e.touches[0];
-        updateDpad(touch.clientX,touch.clientY);
+    const setFiring = (firing) => (e) => {
+      e.preventDefault();
+      this.touchControls.firing = firing;
+      if (firing) this.fireQueued = true;
+    };
+    dpad.addEventListener('touchstart', moveDpad);
+    dpad.addEventListener('touchmove', moveDpad);
+    fireBtn.addEventListener('touchstart', setFiring(true));
+    ['touchend', 'touchcancel'].forEach((type) => {
+      dpad.addEventListener(type, () => setDpad(0, 0));
+      fireBtn.addEventListener(type, setFiring(false));
     });
-    
-    dpad.addEventListener('touchmove',(e)=>{
-        e.preventDefault();
-        e.stopPropagation(); // Evita que se propague al minimapa
-        if(dpadPressed){
-            const touch=e.touches[0];
-            updateDpad(touch.clientX,touch.clientY);
-        }
+    document.getElementById('weaponBtn').addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (this.gameStarted) this.cycleWeapon();
     });
-    
-    dpad.addEventListener('touchend',(e)=>{
-        e.preventDefault();
-        e.stopPropagation(); // Evita que se propague al minimapa
-        resetDpad();
-    });
-    
-    // Fire button events - prevent propagation to minimap
-    fireBtn.addEventListener('touchstart',(e)=>{
-        e.preventDefault();
-        e.stopPropagation(); // Evita que se propague al minimapa
-        this.touchControls.firing=!0;
-    });
-    
-    fireBtn.addEventListener('touchend',(e)=>{
-        e.preventDefault();
-        e.stopPropagation(); // Evita que se propague al minimapa
-        this.touchControls.firing=!1;
-    });
-    
-    // Weapon button events - prevent propagation to minimap
-    weaponBtn.addEventListener('touchstart',(e)=>{
-        e.preventDefault();
-        e.stopPropagation(); // Evita que se propague al minimapa
-        this.cycleWeapon();
-    });
-}
-        async startGame(){
+  }
+  startGame() {
+    if (document.getElementById('shipSelector')) return;
+    if (this.confirmNewGame) {
+      // Primer clic avisa, el segundo empieza
+      this.confirmNewGame = false;
+      document.getElementById('startBtn').textContent = '¿BORRAR LA PARTIDA GUARDADA?';
+      return;
+    }
     document.getElementById('intro').classList.add('hidden');
-    this.showShipSelector(); // Mostrar selector en lugar de empezar directamente
-}
-showShipSelector(){
+    this.showShipSelector();
+  }
+  showShipSelector() {
     const selector = document.createElement('div');
     selector.id = 'shipSelector';
-    selector.style.cssText = `
-        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-        background: linear-gradient(45deg, #0a0a0a, #1a1a2e);
-        display: flex; flex-direction: column; align-items: center;
-        justify-content: center; z-index: 1000;
-    `;
-    
     const title = document.createElement('h2');
     title.textContent = 'ELIGE TU NAVE';
-    title.style.cssText = `
-        color: #00f2fe; font-family: 'Courier New', monospace;
-        font-size: clamp(24px, 4vw, 48px); margin-bottom: 40px;
-        text-shadow: 0 0 20px rgba(0,242,254,0.8);
-    `;
-    
     const grid = document.createElement('div');
-    grid.style.cssText = `
-        display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
-        gap: 20px; max-width: 90vw; width: 800px;
-    `;
-    
-    const ships = ['player', 'fighter', 'interceptor', 'heavy', 'scout', 'purplediamond', 'doradito'];
-    
-    ships.forEach(shipType => {
-        const shipCard = document.createElement('div');
-        shipCard.style.cssText = `
-            aspect-ratio: 1; background: rgba(0,242,254,0.1);
-            border: 2px solid rgba(0,242,254,0.3); border-radius: 15px;
-            cursor: pointer; position: relative; overflow: hidden;
-            transition: all 0.3s ease;
-        `;
-        
-        shipCard.addEventListener('mouseenter', () => {
-            shipCard.style.borderColor = '#00f2fe';
-            shipCard.style.transform = 'scale(1.05)';
-            shipCard.style.boxShadow = '0 0 30px rgba(0,242,254,0.6)';
-        });
-        
-        shipCard.addEventListener('mouseleave', () => {
-            shipCard.style.borderColor = 'rgba(0,242,254,0.3)';
-            shipCard.style.transform = 'scale(1)';
-            shipCard.style.boxShadow = 'none';
-        });
-        
-        shipCard.addEventListener('click', () => this.selectShip(shipType));
-        
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 200;
-        canvas.style.cssText = 'width: 100%; height: 100%; object-fit: contain;';
-        
-        this.renderShipPreview(canvas, shipType);
-        shipCard.appendChild(canvas);
-        grid.appendChild(shipCard);
+    grid.className = 'ship-grid';
+    const best = { health: 1600, shield: 500, energy: 140, speed: 1.4 };
+    const labels = { health: 'Casco', shield: 'Escudo', energy: 'Energía', speed: 'Motor' };
+    Object.entries(SHIPS).forEach(([type, ship]) => {
+      const card = document.createElement('button');
+      card.className = 'ship-card';
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 200;
+      const name = document.createElement('strong');
+      name.textContent = ship.name;
+      card.append(canvas, name);
+      Object.entries(labels).forEach(([key, label]) => {
+        const row = document.createElement('div');
+        row.className = 'ship-stat';
+        const text = document.createElement('span');
+        text.textContent = label;
+        const meter = document.createElement('meter');
+        meter.max = best[key];
+        meter.value = ship[key];
+        row.append(text, meter);
+        card.append(row);
+      });
+      const weapon = document.createElement('small');
+      weapon.textContent = `Blaster + ${WEAPONS[ship.weapon].name}`;
+      card.append(weapon);
+      card.addEventListener('click', () => this.selectShip(type));
+      grid.append(card);
+      this.renderShipPreview(canvas, type);
     });
-    
-    selector.appendChild(title);
-    selector.appendChild(grid);
-    document.body.appendChild(selector);
-}
-async renderShipPreview(canvas, shipType) {
+    selector.append(title, grid);
+    document.body.append(selector);
+  }
+  async renderShipPreview(canvas, shipType) {
     // Create shared renderer only once
     if (!this.previewRenderer) {
-        this.previewRenderer = new THREE.WebGLRenderer({ 
-            alpha: true, 
-            antialias: true 
-        });
-        this.previewRenderer.setSize(200, 200);
-        this.previewRenderer.setClearColor(0x000000, 0);
+      this.previewRenderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true
+      });
+      this.previewRenderer.setSize(200, 200);
+      this.previewRenderer.setClearColor(0x000000, 0);
     }
-    
+
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    
+
     const ship = ShipFactory.create(shipType);
     ship.rotation.y = Math.PI * 0.3;
     ship.rotation.x = 0;
     scene.add(ship);
-    
+
     const light = new THREE.DirectionalLight(0xffffff, 1);
     light.position.set(1, 1, 1);
     scene.add(light);
-    
+
     camera.position.set(5, 10, 7);
     camera.lookAt(0, 0, 0);
-    
+
     // Render once and copy to canvas
     this.previewRenderer.render(scene, camera);
     const ctx = canvas.getContext('2d');
     ctx.drawImage(this.previewRenderer.domElement, 0, 0);
-}
-async selectShip(shipType) {
-    this.selectedShipType = shipType;
-    if (!this.playerShip) {
-        this.createPlayer();
-    }
-    
+  }
+  selectShip(shipType) {
     const selector = document.getElementById('shipSelector');
-    if (selector) selector.remove();
-    
+    if (!selector) return;
+    selector.remove();
+    this.previewRenderer.dispose();
+    this.previewRenderer.forceContextLoss();
+    this.previewRenderer = null;
+    this.beginPlay(new Progress(shipType));
+  }
+  animate(now) {
+    requestAnimationFrame((t) => this.animate(t));
+    let elapsed = now - this.lastFrame;
+    this.lastFrame = now;
+    if (Math.abs(elapsed - STEP) < 2) elapsed = STEP;
+    this.pendingTime = Math.min(this.pendingTime + elapsed, STEP * 5);
+    if (this.pendingTime < STEP * 0.99) return;
+    while (this.pendingTime >= STEP * 0.99) {
+      this.pendingTime -= STEP;
+      this.update();
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  removeMesh(mesh) {
+    this.scene.remove(mesh);
+    mesh.traverse((child) => {
+      if (child.geometry && !child.geometry.userData.shared) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    });
+  }
+
+  resize() {
+    const aspectRatio = window.innerWidth / window.innerHeight;
+    const distance = 44;
+    this.camera.left = -distance * aspectRatio;
+    this.camera.right = distance * aspectRatio;
+    this.camera.top = distance;
+    this.camera.bottom = -distance;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  findSpawnPoint() {
+    const angle = Math.random() * Math.PI * 2;
+    return new THREE.Vector3(Math.cos(angle) * 35, 5, Math.sin(angle) * 35);
+  }
+
+  showNotification(text, isGoal = false) {
+    const notification = document.createElement('div');
+    notification.className = isGoal ? 'notification goal' : 'notification';
+    notification.textContent = text;
+    document.getElementById('notifications').append(notification);
+    setTimeout(() => notification.remove(), 3000);
+  }
+
+  setInitialWaypoint() {
+    const { mission, conquered } = this.progress;
+    const target = mission && Progress.findMission(mission).target;
+    const next = QFWorld.PLANETS.find(({ name }) => !conquered.includes(name));
+    const name = target || next?.name;
+    if (name) setTimeout(() => this.setPlanetWaypoint(name), 500);
+  }
+
+  updateWeapons() {
+    const firing = this.keys.Space || this.touchControls.firing || this.fireQueued;
+    this.fireQueued = false;
+    const id = this.player.currentWeapon;
+    const weapon = WEAPONS[id];
+    if (!firing || this.player.energy < weapon.energy) {
+      this.stopBeams();
+      return;
+    }
+    if (id === 5) this.updateLaserBeam();
+    if (id === 8) {
+      if (!this.tractorBeam) this.activateTractorBeam();
+      this.player.energy -= weapon.energy;
+      return;
+    }
+    if (this.tick < (this.nextShot[id] || 0)) return;
+    if (this.fireWeapon() === false) return;
+    this.player.energy -= weapon.energy;
+    this.nextShot[id] = this.tick + Math.max(1, Math.round(weapon.cooldown * this.stats.cooldown));
+  }
+
+  stopBeams() {
+    if (!this.laserBeam && !this.tractorBeam) return;
+    if (this.laserBeam) this.removeMesh(this.laserBeam);
+    if (this.tractorBeam) this.removeMesh(this.tractorBeam);
+    this.laserBeam = null;
+    this.tractorBeam = null;
+    this.audioManager.stopLaser();
+  }
+
+  getPlayerDirection(angleOffset = 0) {
+    const angle = this.playerShip.rotation.y + angleOffset;
+    return new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+  }
+
+  playerDamage(base) {
+    const bonus = this.player.effects.damage.active ? CONFIG.artifacts.damage.mult : 1;
+    return base * this.stats.damage * bonus;
+  }
+
+  damageEnemy(enemy, amount, silent = false) {
+    if (enemy.health <= 0) return;
+    if (this.net.connected) this.net.hit(enemy.id, amount);
+    else this.world.hit(enemy.id, amount, 'me');
+    if (!silent) this.audioManager.playEnemyHit();
+  }
+
+  damagePlayer(amount) {
+    if (this.isGameOver) return;
+    const absorbed = Math.min(this.player.shield, amount);
+    this.player.shield -= absorbed;
+    this.player.health = Math.max(0, Math.round(this.player.health - (amount - absorbed)));
+    this.shieldDelay = 180;
+    this.createExplosion(this.playerShip.position, 3, absorbed === amount ? 0x4facfe : 0xffffff);
+    if (this.player.health === 0) this.gameOver();
+  }
+
+  addBullet(position, angle, props = {}) {
+    const mesh = new THREE.Mesh(sharedSphere(0.2), new THREE.MeshBasicMaterial({ color: props.color || 0x00f2fe }));
+    mesh.renderOrder = 60;
+    mesh.position.set(position.x, 5.5, position.z);
+    const velocity = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(CONFIG.bullet.speed);
+    this.bullets.push({ mesh, velocity, life: CONFIG.bullet.life, ...props });
+    this.scene.add(mesh);
+  }
+
+  showRemoteShot(weapon, x, z, angle) {
+    const count = { 1: 1, 2: 3, 3: 5 }[weapon];
+    if (!count) return;
+    for (let i = 0; i < count; i++) {
+      const offset = count === 1 ? 0 : (i - (count - 1) / 2) * (Math.PI / 6 / (count - 1));
+      this.addBullet({ x, z }, angle + offset, { color: 0xffd166, visualOnly: true });
+    }
+  }
+
+  updateLaserBeam() {
+    const start = this.playerShip.position.clone();
+    start.y += 0.5;
+    const end = start.clone().add(this.getPlayerDirection().multiplyScalar(CONFIG.weapons.laser.maxDist));
+    if (!this.laserBeam) {
+      this.laserBeam = new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.8 })
+      );
+      this.laserBeam.frustumCulled = false;
+      this.laserBeam.renderOrder = 100;
+      this.scene.add(this.laserBeam);
+    }
+    this.laserBeam.geometry.setFromPoints([start, end]);
+    this.audioManager.playLaser();
+  }
+
+  setStoryWaypoint(target) {
+    if (!target) return;
+    if (typeof target === 'string') {
+      this.setPlanetWaypoint(target);
+      return;
+    }
+    this.minimapManager.waypoint = { x: target.x, z: target.z, type: 'static' };
+    this.showNavigationNotification(`Coordenadas (${target.x}, ${target.z})`);
+  }
+
+  followPlayer() {
+    const { x, z } = this.playerShip.position;
+    this.camera.position.set(x, 60, z + 60);
+    this.camera.lookAt(this.playerShip.position);
+  }
+
+  pushOutOfPlanets(position, margin) {
+    let exit = null;
+    for (const planet of this.planets) {
+      const height = position.y - planet.center.y;
+      const minDistance = Math.sqrt((planet.config.radius + margin) ** 2 - height * height);
+      const normal = new THREE.Vector3(position.x - planet.center.x, 0, position.z - planet.center.z);
+      if (normal.length() >= minDistance) continue;
+      if (normal.lengthSq() === 0) normal.x = 1;
+      normal.normalize();
+      position.x = planet.center.x + normal.x * minDistance;
+      position.z = planet.center.z + normal.z * minDistance;
+      exit = normal;
+    }
+    return exit;
+  }
+
+  turnTowards(mesh, angle, factor) {
+    const diff = angle - mesh.rotation.y;
+    mesh.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * factor;
+  }
+
+  getTargets() {
+    const { x, z } = this.playerShip.position;
+    const targets = [{ id: 'me', x, z, active: this.landingState === 'none' && !this.isGameOver }];
+    this.allies.forEach((ally, index) => {
+      targets.push({ id: `a${index}`, x: ally.mesh.position.x, z: ally.mesh.position.z, active: ally.health > 0 });
+    });
+    return targets;
+  }
+
+  handleWorldEvent(event) {
+    const enemy = this.enemies[event.id];
+    if (event.e === 'shot') this.createEnemyBullet(event);
+    else if (event.e === 'zone') this.createZone(event);
+    else if (event.e === 'boss') {
+      const distance = Math.hypot(enemy.data.x - this.playerShip.position.x, enemy.data.z - this.playerShip.position.z);
+      if (distance < 200) this.showNotification(`Llegó el jefe: ${enemy.name}`, true);
+      this.eventLogger.logSystem(`Jefe a la vista: ${enemy.name}`);
+    } else if (event.e === 'kill') {
+      const position = new THREE.Vector3(event.x, 5, event.z);
+      this.createExplosion(position, enemy.data.boss ? 14 : 5);
+      this.audioManager.playExplosion(1, position, this.playerShip.position);
+      if (event.who.includes(this.net.connected ? this.net.id : 'me')) this.rewardKill(enemy, position);
+    }
+  }
+
+  rewardKill(enemy, position) {
+    this.progress.score += enemy.data.score;
+    this.eventLogger.logEnemyDefeated(enemy);
+    this.createArtifact(position, 'scrap', enemy.data.scrap);
+    if (Math.random() < 0.3) this.dropArtifact(position.clone().add(new THREE.Vector3(4, 0, 3)));
+    if (enemy.data.boss) this.conquerPlanet(enemy.data.planet.config);
+    else this.advanceMission('kill');
+  }
+
+  conquerPlanet({ name, boss }) {
+    const { progress } = this;
+    this.advanceMission('boss', name);
+    if (!progress.conquered.includes(name)) {
+      progress.conquered.push(name);
+      this.showNotification(`${name} liberado: ya puedes aterrizar`, true);
+      if (progress.weapons.includes(boss.reward)) this.addScrap(200);
+      else this.unlockWeapon(boss.reward);
+    }
+    progress.save();
+  }
+
+  resetWorld() {
+    this.world = new QFWorld.World();
+    this.enemies.forEach((enemy, index) => (enemy.data = this.world.enemies[index]));
+    this.planets.forEach((planet, index) => {
+      if (planet.body) planet.body = this.world.planets[index - 1];
+    });
+  }
+
+  addScrap(amount) {
+    this.progress.scrap += amount;
+  }
+
+  unlockWeapon(id) {
+    const { weapons } = this.progress;
+    if (weapons.includes(id)) return;
+    weapons.push(id);
+    weapons.sort();
+    const text = `Nueva arma: ${WEAPONS[id].name} (${id})`;
+    this.showNotification(text, true);
+    this.eventLogger.logSystem(text);
+    this.audioManager.playPowerUp();
+  }
+
+  pay(cost) {
+    if (this.progress.scrap < cost) return false;
+    this.progress.scrap -= cost;
+    this.audioManager.playPowerUp();
+    return true;
+  }
+
+  buyUpgrade(key, cost) {
+    if (!this.pay(cost)) return;
+    this.progress.upgrades[key]++;
+    this.stats = this.progress.getStats();
+    this.player.shield = this.stats.shield;
+    this.progress.save();
+  }
+
+  buyRepair(cost) {
+    if (!this.pay(cost)) return;
+    this.player.health = this.stats.health;
+    this.progress.save();
+  }
+
+  buyWeapon(id, cost) {
+    if (!this.pay(cost)) return;
+    this.unlockWeapon(id);
+    this.progress.save();
+  }
+
+  acceptMission(id, planet) {
+    this.progress.mission = { id, planet, done: 0 };
+    const { target } = Progress.findMission(this.progress.mission);
+    if (target) this.setPlanetWaypoint(target);
+    this.progress.save();
+  }
+
+  dropMission() {
+    this.progress.mission = null;
+    this.progress.save();
+  }
+
+  advanceMission(type, target) {
+    const { mission } = this.progress;
+    if (!mission) return;
+    const goal = Progress.findMission(mission);
+    if (goal.type !== type || goal.target !== target) return;
+    mission.done++;
+    if (mission.done < (goal.count || 1)) return;
+    this.progress.mission = null;
+    this.addScrap(goal.reward);
+    this.showNotification(`Misión cumplida: +${goal.reward} de chatarra`, true);
+    this.eventLogger.logSystem(`Misión cumplida: ${goal.text}`);
+    this.audioManager.playPowerUp();
+    this.progress.save();
+  }
+
+  setPlanetWaypoint(name) {
+    const planet = this.findPlanetByName(name);
+    if (!planet) return;
+    this.minimapManager.waypoint = { x: planet.center.x, z: planet.center.z, planet, type: 'planet' };
+    this.showNavigationNotification(name);
+  }
+
+  createZone({ x, z, r, t, d }) {
+    const material = () =>
+      new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.35, depthTest: false });
+    const mesh = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.6, r, 48), material());
+    ring.material.opacity = 0.9;
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 48), material());
+    ring.renderOrder = fill.renderOrder = 40;
+    mesh.add(ring, fill);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 4, z);
+    this.scene.add(mesh);
+    this.zones.push({ mesh, fill, radius: r, life: t, total: t, damage: d });
+  }
+
+  updateZones() {
+    this.zones = this.zones.filter((zone) => {
+      zone.life--;
+      zone.fill.scale.setScalar(Math.max(0.01, 1 - zone.life / zone.total));
+      if (zone.life > 0) return true;
+      const { x, z } = zone.mesh.position;
+      const position = new THREE.Vector3(x, 5, z);
+      this.createExplosion(position, zone.radius / 2, 0xff7a30);
+      this.audioManager.playExplosion(1, position, this.playerShip.position);
+      if (this.landingState === 'none' && position.distanceTo(this.playerShip.position) < zone.radius) {
+        this.damagePlayer(zone.damage);
+      }
+      this.allies.forEach((ally) => {
+        if (position.distanceTo(ally.mesh.position) < zone.radius) ally.health -= zone.damage;
+      });
+      this.removeMesh(zone.mesh);
+      return false;
+    });
+  }
+
+  updateRecovery() {
+    const { player, stats } = this;
+    player.energy = Math.min(stats.energy, player.energy + 0.25);
+    if (this.shieldDelay > 0) this.shieldDelay--;
+    else player.shield = Math.min(stats.shield, player.shield + stats.shield / 300);
+    const { x, z } = this.playerShip.position;
+    if (Math.hypot(x, z) < QFWorld.SAFE_RADIUS && this.tick % 2 === 0) {
+      player.health = Math.min(stats.health, player.health + 1);
+    }
+  }
+
+  keepInsideMap(position) {
+    if (this.limitCooldown > 0) this.limitCooldown--;
+    const distance = Math.hypot(position.x, position.z);
+    if (distance <= QFWorld.MAP_RADIUS) return;
+    position.x *= QFWorld.MAP_RADIUS / distance;
+    position.z *= QFWorld.MAP_RADIUS / distance;
+    if (this.limitCooldown > 0) return;
+    this.limitCooldown = 300;
+    this.showNotification('Límite del sector');
+  }
+
+  setText(id, text) {
+    const element = document.getElementById(id);
+    if (element.textContent !== String(text)) element.textContent = text;
+  }
+
+  updateMenu() {
+    const saved = Progress.load();
+    document.getElementById('continueBtn').hidden = !saved;
+    document.getElementById('startBtn').textContent = saved ? 'NUEVA PARTIDA' : 'PLAY';
+    this.confirmNewGame = Boolean(saved);
+  }
+
+  continueGame() {
+    const saved = Progress.load();
+    if (!saved || this.gameStarted) return;
+    document.getElementById('intro').classList.add('hidden');
+    this.beginPlay(saved);
+  }
+
+  async beginPlay(progress) {
+    this.progress = progress;
+    this.selectedShipType = progress.ship;
+    this.createPlayer();
+    this.resetWorld();
+    this.resetPlayer();
+    this.progress.save();
     await this.audioManager.start();
     this.audioManager.playPowerUp();
-    
-    // Initialize multiplayer connection
-    if (this.multiplayerManager) {
-        console.log('Connecting to multiplayer...');
-    }
-    
     this.gameStarted = true;
-    
-    if (!this.initialWaypointSet) {
-        const asteriaPlanet = this.findPlanetByName('Asteria Prime');
-        if (asteriaPlanet) {
-            this.minimapManager.waypoint = {
-                x: asteriaPlanet.center.x,
-                z: asteriaPlanet.center.z,
-                planet: asteriaPlanet,
-                type: 'planet'
-            };
-            this.initialWaypointSet = true;
-            setTimeout(() => {
-                this.showNavigationNotification('Asteria Prime');
-            }, 500);
-        }
-    }
+    this.setInitialWaypoint();
+    this.net.connect();
+  }
+
+  resetPlayer() {
+    this.isGameOver = false;
+    this.stats = this.progress.getStats();
+    Object.assign(this.player, { health: this.stats.health, shield: this.stats.shield, energy: this.stats.energy });
+    this.player.effects.speed.active = false;
+    this.player.effects.damage.active = false;
+    this.nextShot = {};
+    this.keys = {};
+    this.fireQueued = false;
+    this.shieldDelay = 0;
+    this.collisionCooldown = 0;
+    this.planetHitCooldown = 0;
+    this.playerVelocity.set(0, 0, 0);
+    this.switchWeapon(1);
+
+    this.landingState = 'none';
+    this.landingTarget = null;
+    this.removeLandingGlow();
+    this.restorePlayerDepth();
+    this.minimapManager.clearWaypoint();
+    this.removeWaypointIndicator();
+    this.waypointReachedCooldown = 0;
+    document.getElementById('dialogueSystem').classList.add('hidden');
+    this.landingPrompts.forEach((prompt) => (prompt.style.display = 'none'));
+    const lists = ['allies', 'trails', 'bullets', 'enemyBullets', 'zones', 'artifacts', 'mines', 'empBursts'];
+    [...lists, 'homingMissiles', 'explosions'].forEach((list) => {
+      this[list].forEach((item) => this.removeMesh(item.mesh));
+      this[list] = [];
+    });
+    this.playerShip.scale.setScalar(1);
+    this.playerShip.position.copy(this.findSpawnPoint());
+    this.followPlayer();
+    this.updateHUD();
+  }
 }
-        animate() {
-          requestAnimationFrame(() => this.animate());
-          this.update();
-          this.renderer.render(this.scene, this.camera)
-        }
-      }
-      const game = new SpaceShooter();
+const game = new SpaceShooter();

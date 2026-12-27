@@ -1,0 +1,211 @@
+// Servidor multijugador de Quantum Frontier.
+// Un Durable Object por sala: reenvía las naves y controla la vida de los enemigos y jefes.
+import { DurableObject } from 'cloudflare:workers';
+import '../assets/world.js'; // el mismo mundo que usa el juego en modo solo
+
+const { World } = globalThis.QFWorld;
+const STEP = 1000 / 60;
+const EPOCH = Date.UTC(2026, 11, 1); // debe coincidir con NetClient.worldTicks()
+const TICK_MS = 100; // cada cuánto se envía el estado de los enemigos
+const MAX_STEPS = 60; // si el servidor estuvo detenido no recupera más de un segundo
+const HIT_RANGE = 140; // distancia máxima a la que un jugador puede dañar
+const MAX_DAMAGE_PER_SECOND = 4000; // por jugador, sumando todos los enemigos
+
+const MAX_PLAYERS = 12;
+const MAX_MESSAGES_PER_SECOND = 20;
+const IDLE_MS = 2 * 60 * 1000; // sin mensajes durante este tiempo, se corta la conexión
+const MAX_MESSAGE_LENGTH = 1500;
+
+// Códigos de cierre que entiende el cliente
+const CLOSE_IDLE = 4000;
+const CLOSE_FULL = 4001;
+const CLOSE_ABUSE = 4002;
+
+const number = (value, min, max) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : 0);
+
+export class Room extends DurableObject {
+  players = new Map(); // socket -> jugador
+  timer = null;
+  loop = null;
+  world = new World();
+
+  async fetch() {
+    const { 0: client, 1: ws } = new WebSocketPair();
+    ws.accept();
+    if (this.players.size >= MAX_PLAYERS) {
+      ws.close(CLOSE_FULL, 'Sala llena');
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    const player = {
+      id: crypto.randomUUID().slice(0, 8),
+      joined: false,
+      state: { x: 0, z: 0, r: 0, h: 0 },
+      landed: false,
+      damageLeft: MAX_DAMAGE_PER_SECOND,
+      ship: 'player',
+      lastSeen: Date.now(),
+      windowStart: 0,
+      messages: 0
+    };
+    this.players.set(ws, player);
+    this.timer ??= setInterval(() => this.closeIdle(), 30000);
+
+    ws.addEventListener('message', (event) => this.receive(ws, player, event.data));
+    const leave = () => this.leave(ws);
+    ws.addEventListener('close', leave);
+    ws.addEventListener('error', leave);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  receive(ws, player, data) {
+    const now = Date.now();
+    player.lastSeen = now;
+    if (now - player.windowStart > 1000) {
+      player.windowStart = now;
+      player.messages = 0;
+      player.damageLeft = MAX_DAMAGE_PER_SECOND;
+    }
+    if (++player.messages > MAX_MESSAGES_PER_SECOND) {
+      this.close(ws, CLOSE_ABUSE, 'Demasiados mensajes');
+      return;
+    }
+    if (typeof data !== 'string' || data.length > MAX_MESSAGE_LENGTH) return;
+    let msg;
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    const state = {
+      x: number(msg.x, -2000, 2000),
+      z: number(msg.z, -2000, 2000),
+      r: number(msg.r, -10, 10),
+      h: number(msg.h, 0, 1000)
+    };
+
+    if (msg.t === 'join' && !player.joined) {
+      player.joined = true;
+      player.state = state;
+      player.ship = /^[a-z]{1,20}$/.test(msg.ship) ? msg.ship : 'player';
+      const others = [...this.players.values()].filter((p) => p.joined && p !== player);
+      this.startLoop();
+      const players = others.map((p) => this.describe(p));
+      ws.send(JSON.stringify({ t: 'hi', id: player.id, now, players, w: this.world.packAll() }));
+      this.broadcast({ t: 'join', p: this.describe(player) }, ws);
+    } else if (msg.t === 's' && player.joined) {
+      player.state = state;
+      player.landed = msg.l === 1;
+      this.applyActions(player, msg);
+      this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 8)) }, ws);
+    }
+  }
+
+  // k: daño [enemigo, cantidad] · p: rayo tractor [enemigo, distancia] · m: paralizados por el EMP
+  applyActions(player, { k, p, m }) {
+    const { x, z, h } = player.state;
+    if (h === 0) return;
+    const list = (value) => (Array.isArray(value) ? value.slice(0, 60) : []);
+    const reachable = (id) => {
+      const enemy = this.world.enemies[id];
+      return enemy && enemy.hp > 0 && Math.hypot(enemy.x - x, enemy.z - z) < HIT_RANGE;
+    };
+    list(m).forEach((id) => {
+      if (reachable(id)) this.world.disable(id, 300);
+    });
+    list(p).forEach((item) => {
+      if (Array.isArray(item) && reachable(item[0])) this.world.pull(item[0], x, z, number(item[1], 0, 15));
+    });
+    list(k).forEach((item) => {
+      if (!Array.isArray(item) || !reachable(item[0])) return;
+      const damage = number(item[1], 0, player.damageLeft);
+      player.damageLeft -= damage;
+      this.world.hit(item[0], damage, player.id, this.joined().length);
+    });
+  }
+
+  joined() {
+    return [...this.players.values()].filter((player) => player.joined);
+  }
+
+  // El mundo solo corre mientras hay alguien jugando
+  startLoop() {
+    if (this.loop) return;
+    this.world.ticks = Math.floor((Date.now() - EPOCH) / STEP);
+    this.world.updateOrbits();
+    this.loop = setInterval(() => this.stepWorld(), TICK_MS);
+  }
+
+  stepWorld() {
+    const { world } = this;
+    const now = Math.floor((Date.now() - EPOCH) / STEP);
+    if (now - world.ticks > MAX_STEPS) world.ticks = now - MAX_STEPS;
+    const targets = this.joined().map(({ id, state, landed }) => ({
+      id,
+      x: state.x,
+      z: state.z,
+      active: state.h > 0 && !landed
+    }));
+    while (world.ticks < now) world.step(targets);
+    const e = world.packChanges();
+    const v = world.takeEvents();
+    if (e.length || v.length) this.broadcast({ t: 'w', e, v });
+  }
+
+  describe(player) {
+    return { id: player.id, ship: player.ship, ...player.state };
+  }
+
+  broadcast(message, except) {
+    const data = JSON.stringify(message);
+    for (const [ws, player] of this.players) {
+      if (ws === except || !player.joined) continue;
+      try {
+        ws.send(data);
+      } catch {
+        // el evento close de ese socket lo saca de la lista
+      }
+    }
+  }
+
+  close(ws, code, reason) {
+    try {
+      ws.close(code, reason);
+    } catch {}
+    this.leave(ws);
+  }
+
+  leave(ws) {
+    const player = this.players.get(ws);
+    if (!player) return;
+    this.players.delete(ws);
+    if (player.joined) this.broadcast({ t: 'bye', id: player.id });
+    if (this.players.size === 0) {
+      clearInterval(this.timer);
+      clearInterval(this.loop);
+      this.timer = this.loop = null;
+    }
+  }
+
+  closeIdle() {
+    const limit = Date.now() - IDLE_MS;
+    for (const [ws, player] of this.players) {
+      if (player.lastSeen < limit) this.close(ws, CLOSE_IDLE, 'Inactivo');
+    }
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return new Response('Quantum Frontier: solo WebSocket', { status: 426 });
+    }
+    const allowed = env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim());
+    if (!allowed.includes(request.headers.get('Origin'))) {
+      return new Response('Origen no permitido', { status: 403 });
+    }
+    const room = new URL(request.url).searchParams.get('room') || 'lobby';
+    if (!/^[\w-]{1,40}$/.test(room)) return new Response('Sala inválida', { status: 400 });
+    return env.ROOM.get(env.ROOM.idFromName(room)).fetch(request);
+  }
+};

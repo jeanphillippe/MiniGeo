@@ -7,7 +7,9 @@ const CHAT_URL = 'https://chat.minigeo.org';
 const CHAT_KEY = 'quantumfrontier-chat';
 const CHAT_CHANNELS = ['global', 'local', 'group'];
 // Milisegundos entre pedidos: seguido mientras se conversa, espaciado mientras se juega
-const CHAT_POLL = { open: 2500, talking: 4000, quiet: 9000, hidden: 30000 };
+// La sala multijugador avisa cuando hay algo nuevo: conectado a ella alcanza con preguntar cada tanto
+const CHAT_POLL = { open: 2500, talking: 4000, quiet: 9000, room: 20000, away: 30000 };
+const AWAY_MS = 3 * 60 * 1000; // sin tocar nada durante este tiempo figura como desconectado
 const CHAT_ERRORS = {
   'Name taken': 'Ese nombre ya está en uso',
   'Invalid name': 'Usa entre 2 y 16 letras o números',
@@ -40,10 +42,19 @@ class GameChat {
     this.running = false;
     this.lastTalk = 0;
     this.failures = 0;
+    this.nearby = null; // { system, count }: otros jugadores en el sistema, según el último pedido
+    this.lastInput = Date.now();
     this.panel = new ChatPanel(this);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && this.running) this.schedule(300);
     });
+    ['keydown', 'pointerdown'].forEach((type) =>
+      document.addEventListener(type, () => {
+        const wasAway = this.isAway;
+        this.lastInput = Date.now();
+        if (wasAway) this.schedule(0);
+      })
+    );
   }
   load() {
     try {
@@ -63,6 +74,13 @@ class GameChat {
   }
   get system() {
     return this.game.world.id;
+  }
+  get isAway() {
+    return document.hidden || (Date.now() - this.lastInput > AWAY_MS && this.game.playerVelocity.length() < 0.1);
+  }
+  // Cuántos jugadores más hay en el sistema, o null si no se sabe
+  get near() {
+    return this.nearby?.system === this.system && this.failures < 2 ? this.nearby.count : null;
   }
   isInGroup(id) {
     return Boolean(id && this.group?.members.some((member) => member.u === id));
@@ -92,14 +110,27 @@ class GameChat {
   }
   schedule(delay) {
     clearTimeout(this.timer);
+    this.due = Date.now() + delay;
     if (this.running) this.timer = setTimeout(() => this.sync(), delay);
+  }
+  // Hay algo nuevo: pregunta enseguida, con una espera al azar para que no lo haga toda la sala a la vez
+  nudge() {
+    const delay = 150 + Math.random() * 450;
+    if (this.syncing) this.isStale = true;
+    else if (!this.failures && this.due - Date.now() > delay) this.schedule(delay);
   }
   nextDelay() {
     if (this.failures) return Math.min(120000, 5000 * 2 ** this.failures);
-    if (document.hidden) return CHAT_POLL.hidden;
+    if (this.isAway) return CHAT_POLL.away;
+    if (this.isStale) return 300;
     if (this.panel.isOpen) return CHAT_POLL.open;
-    const talking = this.group || Date.now() - this.lastTalk < 60000;
-    return talking ? CHAT_POLL.talking : CHAT_POLL.quiet;
+    // A quien está en otro sistema o sala no le llegan los avisos
+    const { connected, roomNumber } = this.game.net;
+    const isApart = (mate) => mate.u !== this.id && mate.on && !(mate.s === this.system && mate.r === roomNumber);
+    if (this.group?.members.some(isApart)) return CHAT_POLL.talking;
+    const isTalking = Date.now() - this.lastTalk < 60000;
+    if (connected) return isTalking ? CHAT_POLL.quiet : CHAT_POLL.room;
+    return isTalking ? CHAT_POLL.talking : CHAT_POLL.quiet;
   }
   async openSession(name) {
     const session = await this.request('session', { name, system: this.system });
@@ -113,6 +144,7 @@ class GameChat {
   async sync() {
     if (this.syncing) return;
     this.syncing = true;
+    this.isStale = false;
     try {
       if (!this.renewed) await this.openSession();
       const { system, since } = this;
@@ -122,8 +154,10 @@ class GameChat {
         this.panel.clear('local');
       }
       const wantsList = this.panel.isOpen && this.panel.channel === 'group';
-      const data = await this.request('sync', { system, since, list: wantsList });
+      const { roomNumber } = this.game.net;
+      const data = await this.request('sync', { system, since, list: wantsList, room: roomNumber, away: this.isAway });
       this.failures = 0;
+      this.nearby = Number.isInteger(data.near) ? { system, count: data.near } : null;
       this.panel.setStatus('');
       this.receive(data);
     } catch (error) {
@@ -180,6 +214,7 @@ class GameChat {
       if (done) this.panel.note(typeof done === 'function' ? done(data) : done);
       this.lastTalk = Date.now();
       this.schedule(0);
+      this.game.net.notifyChat();
       return true;
     } catch (error) {
       if (error.message === 'Muted') {
@@ -447,8 +482,7 @@ class ChatPanel {
     document.getElementById('chatName').textContent = this.chat.name ? `${this.chat.name} ✎` : '';
   }
   renderUnread() {
-    const system = QFWorld.SYSTEMS[this.chat.system].name;
-    const titles = { global: 'Global', local: system, group: 'Grupo' };
+    const titles = { global: 'Global', local: 'Local', group: 'Grupo' };
     document.querySelectorAll('[data-channel]').forEach((tab) => {
       const { channel } = tab.dataset;
       tab.textContent = titles[channel];

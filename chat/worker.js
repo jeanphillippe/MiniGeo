@@ -247,6 +247,12 @@ async function createGameTables(env) {
       'CREATE INDEX IF NOT EXISTS messages_room_time ON messages (room_name, timestamp)'
     ].map((sql) => env.DB.prepare(sql))
   );
+  // Sala multijugador en la que está cada uno. Falla si la columna ya existe, que es lo normal
+  try {
+    await env.DB.prepare('ALTER TABLE qf_players ADD COLUMN room INTEGER NOT NULL DEFAULT 0').run();
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e))) throw e;
+  }
   const rooms = [['global', '🌍 Global'], ...Object.entries(GAME_ROOMS).map(([id, name]) => [`qf-${id}`, name])];
   await env.DB.batch(
     rooms.flatMap(([name, title]) => [
@@ -325,7 +331,7 @@ async function gameSession(r, env, { name, system }) {
   return res({ token: await genToken(userId, env), id: userId, name: finalName });
 }
 // Un solo pedido trae todo: mensajes nuevos, grupo e invitaciones
-async function gameSync(env, player, { system, since = {}, list }) {
+async function gameSync(env, player, { system, since = {}, list, room, away }) {
   const now = Date.now();
   const recent = (gameSyncs.get(player.user_id) || []).filter((time) => now - time < 60000);
   if (recent.length >= GAME_SYNCS_PER_MINUTE) return res({ error: 'Rate limit' }, 429);
@@ -334,8 +340,12 @@ async function gameSync(env, player, { system, since = {}, list }) {
   if (gameSyncs.size > 2000) gameSyncs.clear();
 
   const here = readSystem(system);
-  if (here !== player.system || now - player.seen > ONLINE_MS / 2) {
-    await env.DB.prepare('UPDATE qf_players SET system = ?, seen = ? WHERE user_id = ?').bind(here, now, player.user_id).run();
+  const roomNumber = Number.isInteger(room) && room > 0 && room < 10 ? room : 0;
+  // Quien tiene el juego en segundo plano deja de figurar como conectado
+  if (!away && (here !== player.system || roomNumber !== player.room || now - player.seen > ONLINE_MS / 3)) {
+    await env.DB.prepare('UPDATE qf_players SET system = ?, room = ?, seen = ? WHERE user_id = ?')
+      .bind(here, roomNumber, now, player.user_id)
+      .run();
   }
   const cursor = (value) => (typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value) ? value : null);
   const messages = (room, from, limit) =>
@@ -350,11 +360,17 @@ async function gameSync(env, player, { system, since = {}, list }) {
       groupId,
       Number.isInteger(since.group) ? since.group : 0
     ),
-    env.DB.prepare('SELECT user_id, name, system, seen FROM qf_players WHERE group_id = ? AND seen > ? ORDER BY name').bind(groupId, now - GROUP_AWAY_MS),
+    env.DB.prepare('SELECT user_id, name, system, room, seen FROM qf_players WHERE group_id = ? AND seen > ? ORDER BY name').bind(groupId, now - GROUP_AWAY_MS),
     env.DB.prepare(
       `SELECT i.group_id, i.from_id, p.name FROM qf_invites i JOIN qf_players p ON p.user_id = i.from_id
        WHERE i.to_id = ? AND i.created > ? ORDER BY i.created DESC LIMIT 5`
-    ).bind(player.user_id, now - INVITE_MS)
+    ).bind(player.user_id, now - INVITE_MS),
+    // Cuántos más juegan en este sistema: el juego solo abre la sala multijugador si hay alguien
+    env.DB.prepare('SELECT COUNT(*) AS total FROM qf_players WHERE seen > ? AND system = ? AND user_id != ?').bind(
+      now - ONLINE_MS,
+      here,
+      player.user_id
+    )
   ];
   // La lista de conectados solo se pide con el panel del grupo abierto
   if (list) {
@@ -365,16 +381,17 @@ async function gameSync(env, player, { system, since = {}, list }) {
       ).bind(now - ONLINE_MS, player.user_id, here)
     );
   }
-  const [global, local, group, members, invites, online] = (await env.DB.batch(queries)).map(({ results }) => results);
+  const [global, local, group, members, invites, near, online] = (await env.DB.batch(queries)).map(({ results }) => results);
   const pack = (row) => ({ id: row.id, u: row.user_id, n: row.user_name, m: row.message, t: row.timestamp });
   return res({
     name: player.name,
     system: here,
+    near: near[0].total,
     global: global.reverse().map(pack),
     local: local.reverse().map(pack),
     group: player.group_id && {
       id: player.group_id,
-      members: members.map((row) => ({ u: row.user_id, n: row.name, s: row.system, on: now - row.seen < ONLINE_MS })),
+      members: members.map((row) => ({ u: row.user_id, n: row.name, s: row.system, r: row.room, on: now - row.seen < ONLINE_MS })),
       messages: group.reverse().map((row) => ({ id: row.id, u: row.user_id, n: row.user_name, m: row.message }))
     },
     invites: invites.map((row) => ({ g: row.group_id, u: row.from_id, n: row.name })),

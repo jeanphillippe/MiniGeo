@@ -12,6 +12,7 @@ const HIT_RANGE = 140; // distancia máxima a la que un jugador puede dañar
 const MAX_DAMAGE_PER_SECOND = 6000; // por jugador, sumando todos los enemigos
 
 const MAX_PLAYERS = 12;
+const MAX_WITH_GROUP = 18; // para no separar a un grupo, quien tiene un compañero adentro puede pasarse del límite
 const MAX_MESSAGES_PER_SECOND = 20;
 const IDLE_MS = 2 * 60 * 1000; // sin mensajes durante este tiempo, se corta la conexión
 const MAX_MESSAGE_LENGTH = 2500;
@@ -35,7 +36,7 @@ export class Room extends DurableObject {
     this.world ??= new World(readSystem(request));
     const { 0: client, 1: ws } = new WebSocketPair();
     ws.accept();
-    if (this.players.size >= MAX_PLAYERS) {
+    if (this.players.size >= (this.hasMate(request) ? MAX_WITH_GROUP : MAX_PLAYERS)) {
       ws.close(CLOSE_FULL, 'Sala llena');
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -49,6 +50,7 @@ export class Room extends DurableObject {
       user: '',
       name: '',
       lastSeen: Date.now(),
+      lastNotice: 0,
       windowStart: 0,
       messages: 0
     };
@@ -60,6 +62,11 @@ export class Room extends DurableObject {
     ws.addEventListener('close', leave);
     ws.addEventListener('error', leave);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  hasMate(request) {
+    const mates = (new URL(request.url).searchParams.get('with') || '').split(',').slice(0, 5).filter(Boolean);
+    return [...this.players.values()].some(({ user }) => user && mates.includes(user));
   }
 
   receive(ws, player, data) {
@@ -96,18 +103,33 @@ export class Room extends DurableObject {
       const others = [...this.players.values()].filter((p) => p.joined && p !== player);
       this.startLoop();
       const players = others.map((p) => this.describe(p));
-      ws.send(JSON.stringify({ t: 'hi', id: player.id, now, players, w: this.world.packAll(), g: this.world.packPatrol(false) }));
+      ws.send(
+        JSON.stringify({
+          t: 'hi',
+          id: player.id,
+          now,
+          players,
+          w: this.world.packAll(),
+          g: this.world.packPatrol(false)
+        })
+      );
       this.broadcast({ t: 'join', p: this.describe(player) }, ws);
     } else if (msg.t === 'me' && player.joined) {
       // Nombre e id del chat, para mostrar sobre la nave y reconocer al grupo
       player.user = /^qf_[a-f0-9]{8,40}$/.test(msg.u) ? msg.u : '';
       player.name = typeof msg.n === 'string' ? msg.n.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 20) : '';
       this.broadcast({ t: 'me', id: player.id, u: player.user, n: player.name }, ws);
+    } else if (msg.t === 'c' && player.joined) {
+      // Escribió en el chat o cambió su grupo: los demás consultan el chat ahora
+      if (now - player.lastNotice < 500) return;
+      player.lastNotice = now;
+      this.broadcast({ t: 'c' }, ws);
     } else if (msg.t === 's' && player.joined) {
       player.state = state;
       player.hidden = msg.l === 1;
       this.applyActions(player, msg);
-      this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 99)) }, ws);
+      const c = Math.round(number(msg.c, 0, 1e12)); // hora de quien envía, para medir cómo varía la señal
+      this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 99)), c }, ws);
     }
   }
 

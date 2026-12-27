@@ -13,7 +13,10 @@ const CONFIG = {
     url: 'wss://quantumfrontier-multiplayer.help-460.workers.dev', // wss://... del Worker. Vacío = modo solo, no se conecta a nada
     room: 'lobby', // sala por defecto, se puede cambiar con ?room=nombre
     sendEvery: 6, // pasos entre envíos (6 = 10 mensajes por segundo como máximo)
-    delay: 150 // ms de retraso al dibujar otras naves, para interpolar
+    farEvery: 18, // lo mismo cuando no hay nadie cerca
+    nearRange: 240, // distancia a la que otra nave ya puede verse en pantalla
+    minDelay: 120, // ms de retraso al dibujar otras naves: se adapta a la señal de cada una
+    maxDelay: 450
   },
   maxAllies: 6,
   player: {
@@ -659,6 +662,12 @@ class NetClient {
     this.retryDelay = 2000;
     this.retryTimer = null;
     this.idle = false;
+    this.active = false; // hay una partida en curso
+    this.isDown = false; // se intentó conectar y no se pudo
+    this.startedAt = 0;
+    this.waitingSince = null;
+    this.hadMates = false; // había compañeros de grupo al conectarse
+    this.fullRooms = new Map(); // sala -> cuándo rechazó la entrada por estar llena
     this.lastSent = '';
     this.clearActions();
   }
@@ -676,17 +685,84 @@ class NetClient {
   }
   get statusText() {
     if (!this.url) return 'Modo solo';
-    return this.connected ? `Jugadores: ${this.players.size + 1}` : 'Sin conexión';
+    return this.isDown ? 'Sin conexión' : `Jugadores: ${this.players.size + 1}`;
   }
+  // Número de sala en la que está, para que el grupo se encuentre. Las salas con nombre propio no se numeran
+  get roomNumber() {
+    return this.connected && this.room === CONFIG.net.room ? this.roomTry : 0;
+  }
+
+  // ---------- Cuándo conectarse ----------
+  start() {
+    this.active = true;
+    this.startedAt = performance.now();
+    this.game.chat.schedule(0); // avisa en qué sistema está y pregunta quién más hay
+  }
+  // Una sala abierta gasta lo mismo con 1 jugador que con 12: solo se abre si hay alguien más en el sistema
+  needsServer() {
+    if (this.room !== CONFIG.net.room) return true;
+    const { near } = this.game.chat;
+    if (near === null) return performance.now() - this.startedAt > 8000; // sin el chat no se puede saber
+    return near > 0;
+  }
+  review() {
+    if (!this.active || !this.url) return;
+    const isNeeded = this.needsServer();
+    if (this.connected) {
+      if (!isNeeded && !this.players.size) this.close();
+      else this.followGroup();
+      return;
+    }
+    if (this.ws || this.idle || this.retryTimer) return;
+    if (!isNeeded) {
+      this.waitingSince = null;
+      this.isDown = false;
+      return;
+    }
+    // Al conectarse, los enemigos pasan a ser los de la sala: se espera a que termine el combate
+    this.waitingSince ??= this.game.tick;
+    if (this.game.isFighting(this.waitingSince)) return;
+    this.roomTry = this.getGroupRoom() ?? 1;
+    this.connect();
+  }
+  getMates() {
+    const { group, id } = this.game.chat;
+    const { system } = this.game.progress;
+    return group?.members.filter((mate) => mate.u !== id && mate.on && mate.s === system) ?? [];
+  }
+  // La sala más baja en la que haya alguien del grupo: así todos terminan en la misma
+  getGroupRoom() {
+    if (this.room !== CONFIG.net.room) return null;
+    const isOpen = (room) => room > 0 && !(performance.now() - this.fullRooms.get(room) < 60000);
+    const rooms = this.getMates()
+      .map(({ r }) => r)
+      .filter(isOpen);
+    return rooms.length ? Math.min(...rooms) : null;
+  }
+  followGroup() {
+    const room = this.getGroupRoom();
+    if (room === null || room >= this.roomTry || this.game.isFighting(this.game.tick)) return;
+    this.close();
+    this.roomTry = room;
+    this.connect();
+    this.game.eventLogger.logSystem('Pasaste a la sala de tu grupo');
+  }
+
   connect() {
     if (!this.url || this.ws) return;
     clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.waitingSince = null;
     this.idle = false;
     const room = this.roomTry > 1 ? `${this.room}-${this.roomTry}` : this.room;
     const { system } = this.game.progress;
+    const mates = this.getMates()
+      .map(({ u }) => u)
+      .join();
+    this.hadMates = mates !== '';
     let ws;
     try {
-      ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}&system=${system}`);
+      ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}&system=${system}&with=${mates}`);
     } catch (err) {
       console.warn('Dirección de multijugador inválida:', err);
       return;
@@ -716,6 +792,10 @@ class NetClient {
     const { id, name } = this.game.chat;
     if (this.connected && id) this.ws.send(JSON.stringify({ t: 'me', u: id, n: name }));
   }
+  // Avisa a la sala que hay algo nuevo en el chat, para que nadie tenga que preguntar a cada rato
+  notifyChat() {
+    if (this.connected) this.ws.send(JSON.stringify({ t: 'c' }));
+  }
   handleClose(code) {
     const wasConnected = this.connected;
     this.reset();
@@ -724,12 +804,15 @@ class NetClient {
       this.idle = true; // desconectado por inactividad: vuelve al moverse
       return;
     }
+    // Solo cuenta si fue rechazado teniendo un compañero adentro: sin grupo el límite es menor
+    if (code === 4001 && this.hadMates) this.fullRooms.set(this.roomTry, performance.now());
     if (code === 4001 && this.roomTry < 5) {
       this.roomTry++; // sala llena: prueba la siguiente
       this.connect();
       return;
     }
-    this.retryTimer = setTimeout(() => this.connect(), this.retryDelay);
+    this.isDown = true;
+    this.retryTimer = setTimeout(() => (this.retryTimer = null), this.retryDelay); // después decide review()
     this.retryDelay = Math.min(this.retryDelay * 2, 60000);
   }
   handle(msg) {
@@ -739,6 +822,7 @@ class NetClient {
       msg.v.forEach((event) => this.game.handleWorldEvent(event));
     } else if (msg.t === 'hi') {
       this.id = msg.id;
+      this.isDown = false;
       this.clockOffset = msg.now - Date.now();
       this.retryDelay = 2000;
       this.clearActions();
@@ -746,6 +830,7 @@ class NetClient {
       this.game.world.unpackPatrol(msg.g);
       msg.players.forEach((p) => this.addPlayer(p));
       this.introduce();
+      if (this.game.chat.group) this.game.chat.nudge(); // el grupo necesita saber en qué sala está
       this.game.eventLogger.logSystem(`Conectado a la sala (${this.players.size + 1} en línea)`);
     } else if (msg.t === 'join') {
       this.addPlayer(msg.p);
@@ -754,8 +839,11 @@ class NetClient {
       if (player) Object.assign(player, { user: msg.u, name: msg.n });
     } else if (msg.t === 's') {
       this.addSnapshot(msg);
+    } else if (msg.t === 'c') {
+      this.game.chat.nudge();
     } else if (msg.t === 'bye') {
       this.removePlayer(msg.id);
+      if (!this.players.size) this.game.chat.nudge(); // quizás ya no hace falta la sala
     }
   }
   addPlayer(p) {
@@ -769,7 +857,10 @@ class NetClient {
       health: p.h,
       user: p.u,
       name: p.n,
-      snaps: [{ time: performance.now(), x: p.x, z: p.z, r: p.r }]
+      snaps: [{ time: null, x: p.x, z: p.z, r: p.r }],
+      transits: [], // lo que tardaron los últimos mensajes
+      gap: 100,
+      lag: null
     });
   }
   removePlayer(id) {
@@ -785,16 +876,31 @@ class NetClient {
     halo.material.opacity = 0.6;
     return ship;
   }
+  // Cada mensaje trae la hora de quien lo envió: con ella se ve cuánto varía la señal y qué retraso necesita cada nave
   addSnapshot(msg) {
     const player = this.players.get(msg.id);
     if (!player) return;
     player.health = msg.h;
+    const { snaps, transits } = player;
     const now = performance.now();
-    const last = player.snaps[player.snaps.length - 1];
+    const sent = msg.c || now;
+    const last = snaps[snaps.length - 1];
+    last.time ??= sent - 100; // la primera posición llega sin hora
+    const gap = sent - last.time;
+    if (gap <= 0) return;
     // Quien está quieto no envía nada: se repite la última posición para no interpolar toda la pausa
-    if (now - last.time > 250) player.snaps.push({ ...last, shot: 0, time: now - 100 });
-    player.snaps.push({ time: now, x: msg.x, z: msg.z, r: msg.r, shot: msg.f });
-    if (player.snaps.length > 30) player.snaps.shift();
+    if (gap > 500) snaps.push({ ...last, shot: 0, time: sent - 100 });
+    else player.gap = Math.max(gap, player.gap + (gap - player.gap) * 0.1);
+    snaps.push({ time: sent, x: msg.x, z: msg.z, r: msg.r, shot: msg.f });
+    if (snaps.length > 30) snaps.shift();
+
+    transits.push(now - sent);
+    if (transits.length > 40) transits.shift();
+    const sorted = [...transits].sort((a, b) => a - b);
+    const jitter = sorted[Math.floor(sorted.length * 0.9)] - sorted[0];
+    const { minDelay, maxDelay } = CONFIG.net;
+    player.targetLag = sorted[0] + Math.min(maxDelay, Math.max(minDelay, player.gap + jitter + 20));
+    player.lag ??= player.targetLag;
   }
   // Un solo mensaje con posición, vida y disparo, como máximo cada CONFIG.net.sendEvery pasos
   getState() {
@@ -809,20 +915,39 @@ class NetClient {
   }
 
   update(tick) {
-    if (this.idle && this.game.playerVelocity.length() > 0.1) this.connect();
+    if (this.idle && this.game.playerVelocity.length() > 0.1) this.idle = false;
+    if (tick % 30 === 0) this.review();
     if (!this.connected) return;
-    if (tick % CONFIG.net.sendEvery === 0) this.flush();
+    const { sendEvery, farEvery } = CONFIG.net;
+    if (tick % farEvery === 0 || (tick % sendEvery === 0 && this.isBusy())) this.flush();
     this.interpolate();
   }
+  // Hay algo que contar enseguida: un disparo, un golpe, una nave a la vista o un enemigo que persigue a alguien
+  isBusy() {
+    if (this.pendingShot || this.hits.size || this.pulls.size || this.disabled.size) return true;
+    const { world, playerShip, enemies } = this.game;
+    const isNear = (spot) => world.gap(spot, playerShip.position) < CONFIG.net.nearRange;
+    if ([...this.players.values()].some(({ ship }) => isNear(ship.position))) return true;
+    return enemies.some(({ data }) => data.hp > 0 && data.state !== 0 && isNear(data)); // 0: en patrulla
+  }
   interpolate() {
-    const time = performance.now() - CONFIG.net.delay;
+    const now = performance.now();
     const { world, playerShip } = this.game;
     // El mapa da la vuelta: cada nave se dibuja del lado que queda más cerca
     const place = (ship, x, z) => {
       const { position } = playerShip;
       ship.position.set(position.x + world.wrap(x - position.x), 5, position.z + world.wrap(z - position.z));
     };
-    this.players.forEach(({ ship, snaps }) => {
+    this.players.forEach((player) => {
+      const { ship, snaps, targetLag } = player;
+      if (player.lag === null) {
+        place(ship, snaps[0].x, snaps[0].z);
+        return;
+      }
+      // El retraso cambia de a poco: la nave va apenas más lenta o más rápida, sin saltos
+      const drift = targetLag - player.lag;
+      player.lag += Math.abs(drift) > 1500 ? drift : Math.max(-1, Math.min(2.5, drift));
+      const time = now - player.lag;
       while (snaps.length > 1 && snaps[1].time <= time) {
         snaps.shift();
         const { shot, x, z, r } = snaps[0];
@@ -854,9 +979,18 @@ class NetClient {
       isGroup: this.game.chat.isInGroup(user)
     }));
   }
+  // Fin de la partida o viaje a otro sistema
   disconnect() {
+    this.active = false;
+    this.isDown = false;
+    this.waitingSince = null;
     clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.fullRooms.clear();
+    this.close();
     this.roomTry = 1;
+  }
+  close() {
     if (!this.ws) return;
     this.ws.onclose = null;
     this.ws.close();
@@ -904,7 +1038,7 @@ class NetClient {
     if (this.disabled.size) actions.m = [...this.disabled];
     const state = JSON.stringify({ t: 's', ...this.getState(), ...actions });
     if (state !== this.lastSent || Object.keys(actions).length) {
-      this.ws.send(state);
+      this.ws.send(`${state.slice(0, -1)},"c":${Math.round(performance.now())}}`); // la hora no cuenta como cambio
       this.lastSent = state;
     }
     this.clearActions();
@@ -2984,7 +3118,14 @@ class SpaceShooter {
     mesh.position.set(x, 5, z);
     const velocity = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(CONFIG.bullet.enemySpeed);
     faceStrip(mesh, velocity);
-    this.enemyBullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: d, side, source: `Disparo de ${enemy.name}` });
+    this.enemyBullets.push({
+      mesh,
+      velocity,
+      life: CONFIG.bullet.life,
+      damage: d,
+      side,
+      source: `Disparo de ${enemy.name}`
+    });
     this.scene.add(mesh);
     this.audioManager.playEnemyShot(mesh.position, this.playerShip.position);
   }
@@ -3329,7 +3470,7 @@ class SpaceShooter {
       this.net.disconnect();
     });
     window.addEventListener('pageshow', (e) => {
-      if (e.persisted && this.gameStarted) this.net.connect();
+      if (e.persisted && this.gameStarted) this.net.start();
     });
     window.addEventListener('resize', () => this.resize());
     this.setupMobileControls();
@@ -3537,8 +3678,15 @@ class SpaceShooter {
     return base * this.stats.damage * bonus;
   }
 
+  // desde: paso en el que se empezó a esperar. Un jefe se espera hasta el final, lo demás un minuto como máximo
+  isFighting(since) {
+    const quiet = this.tick - (this.lastCombat ?? -Infinity);
+    if (this.isBossNear) return quiet < 900;
+    return quiet < 300 && this.tick - since < 3600;
+  }
   damageEnemy(enemy, amount, { type = 'kinetic', dot = 0 } = {}, silent = false) {
     if (enemy.health <= 0) return;
+    this.lastCombat = this.tick;
     const dotDamage = dot && this.playerDamage(dot);
     if (this.net.connected) this.net.hit(enemy.id, amount, type, dotDamage);
     else this.world.hit(enemy.id, amount, 'me', { type, dot: dotDamage });
@@ -3573,6 +3721,7 @@ class SpaceShooter {
   }
 
   damagePlayer(amount, source) {
+    this.lastCombat = this.tick;
     if (this.isGameOver) return;
     amount = Math.round(amount);
     const absorbed = Math.min(this.player.shield, amount);
@@ -3917,7 +4066,22 @@ class SpaceShooter {
     this.scene.add(mark, body);
     const origin = enemy.mesh.position.clone();
     const source = `${QFWorld.ATTACKS[k].name} de ${enemy.name}`;
-    this.zones.push({ k, side: enemy.data.side, mark, body, isStorm, color, x, z, radius: r, life: t, total: t, damage: d, origin, source });
+    this.zones.push({
+      k,
+      side: enemy.data.side,
+      mark,
+      body,
+      isStorm,
+      color,
+      x,
+      z,
+      radius: r,
+      life: t,
+      total: t,
+      damage: d,
+      origin,
+      source
+    });
     if (isStorm) this.flashBolt(origin, { x, y: STORM_HEIGHT, z }, 0.2, color, 22);
   }
 
@@ -3988,7 +4152,11 @@ class SpaceShooter {
       if (pool.life % 6 === 0) {
         const angle = Math.random() * Math.PI * 2;
         const away = Math.random() * pool.radius;
-        this.addSmoke({ x: position.x + Math.sin(angle) * away, y: 2, z: position.z + Math.cos(angle) * away }, 0xa8ff3a, 1.4);
+        this.addSmoke(
+          { x: position.x + Math.sin(angle) * away, y: 2, z: position.z + Math.cos(angle) * away },
+          0xa8ff3a,
+          1.4
+        );
       }
       if (pool.life % 20 === 0 && this.landingState === 'none') {
         const { x, z } = this.playerShip.position;
@@ -4076,8 +4244,8 @@ class SpaceShooter {
     this.audioManager.playPowerUp();
     this.gameStarted = true;
     this.setInitialWaypoint();
-    this.net.connect();
     this.chat.start();
+    this.net.start();
     // La ayuda de teclas se muestra al empezar y después se pliega sola
     this.toggleControls(true);
     clearTimeout(this.controlsTimer);
@@ -4205,7 +4373,7 @@ class SpaceShooter {
     this.warp = null;
     this.landingState = 'none';
     this.followPlayer();
-    this.net.connect();
+    this.net.start();
     const { name, level } = this.world.system;
     this.showNotification(`Sistema ${name}. Dificultad ${skyFor(level).name.toLowerCase()}`, true);
     this.setInitialWaypoint();
@@ -4618,7 +4786,10 @@ class SpaceShooter {
   }
 
   updateBossHUD(x, z) {
-    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : 150));
+    const boss = this.enemies.find(
+      (e) => e.data.boss && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : 150)
+    );
+    this.isBossNear = Boolean(boss);
     document.getElementById('bossHud').classList.toggle('hidden', !boss);
     document.getElementById('gameContainer').classList.toggle('in-boss', Boolean(boss));
     if (!boss) return;

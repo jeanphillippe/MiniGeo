@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Quantum Frontier</title>
+    <!-- App instalable: pantalla completa, sin la barra del navegador -->
+    <link rel="manifest" href="./quantumfrontier.webmanifest" />
+    <link rel="icon" href="./quantumfrontier/assets/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./quantumfrontier/assets/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Quantum" />
     <style>
       @font-face {
         font-family: Oxanium;
@@ -25,6 +34,7 @@
         --gold: #ffd84a;
         --scrap: #ffb142;
         --edge: max(16px, env(safe-area-inset-left));
+        --notch: max(0px, env(safe-area-inset-top) - 8px); /* lo que baja la interfaz por la cámara o la hora */
       }
       * {
         box-sizing: border-box;
@@ -39,6 +49,7 @@
         font-family: Oxanium, "Segoe UI", Roboto, sans-serif;
         font-variant-numeric: tabular-nums;
         overflow: hidden;
+        overscroll-behavior: none;
       }
       button {
         font: inherit;
@@ -811,6 +822,19 @@
         transition: opacity 0.25s;
       }
 
+      #installBtn {
+        padding: 8px 14px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: rgb(20 24 30 / 0.8);
+      }
+      #installHelp {
+        margin: 0;
+        font-size: 0.85rem;
+      }
+
       /* ---------- Chat y grupo ---------- */
       #chatBtn {
         position: relative;
@@ -1579,11 +1603,11 @@
         }
         /* Arriba, para no tapar los controles: se puede volar con el chat abierto */
         #chatPanel {
-          top: 116px;
+          top: calc(116px + var(--notch));
           bottom: auto;
           right: 10px;
           width: auto;
-          height: calc(50vh - 165px); /* termina antes de la nave, que va al centro */
+          height: calc(50vh - 165px - var(--notch)); /* termina antes de la nave, que va al centro */
           min-height: 150px;
         }
         .in-chat :is(#chatBtn, #groupHud, #effects) {
@@ -1619,7 +1643,7 @@
           font-size: 0.7rem;
         }
         #notifications {
-          top: 104px;
+          top: calc(104px + var(--notch));
         }
         .notification {
           padding: 3px 10px;
@@ -1641,7 +1665,7 @@
         }
         /* Debajo de las barras y por encima de la nave, que está en el centro */
         #mapPanel.expanded {
-          top: 92px;
+          top: calc(92px + var(--notch));
           left: 10px;
           right: 10px;
           --map: min(100%, 44vh);
@@ -1655,7 +1679,7 @@
       @media (max-height: 500px) {
         #dpad,
         #fireBtn {
-          bottom: 12px;
+          bottom: max(12px, env(safe-area-inset-bottom));
         }
         #hitInfo {
           bottom: 72px;
@@ -1666,11 +1690,11 @@
         #chatPanel {
           /* Entre la columna izquierda y la nave */
           top: 8px;
-          left: 124px;
+          left: calc(var(--edge) + 114px);
           right: auto;
-          width: calc(50vw - 150px);
+          width: calc(50vw - 140px - var(--edge));
           min-width: 215px;
-          height: calc(100vh - 68px);
+          height: calc(100vh - 68px - env(safe-area-inset-bottom));
         }
         .in-chat :is(#chatBtn, #groupHud, #effects) {
           display: block;
@@ -1678,7 +1702,7 @@
         #inviteBox {
           top: 100px;
           left: auto;
-          right: 108px;
+          right: calc(98px + max(10px, env(safe-area-inset-right)));
           transform: none;
         }
         #planetImage,
@@ -1718,6 +1742,10 @@
         <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
         <button id="startBtn" class="big-btn">PLAY</button>
         <a href="./shipeditor.html">Editor de naves</a>
+        <button id="installBtn" hidden>Instalar como app</button>
+        <p id="installHelp" hidden>
+          En iPhone o iPad: toca <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
+        </p>
       </div>
 
       <div id="lowHealth" class="hidden"></div>
@@ -1890,12 +1918,13 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=8"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=8"></script>
-    <script src="./quantumfrontier/assets/art.js?v=8"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=8"></script>
-    <script src="./quantumfrontier/assets/story.js?v=8"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=8"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=8"></script>
+    <script src="./quantumfrontier/assets/world.js?v=10"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=10"></script>
+    <script src="./quantumfrontier/assets/art.js?v=10"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=10"></script>
+    <script src="./quantumfrontier/assets/story.js?v=10"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=10"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=10"></script>
+    <script src="./quantumfrontier/assets/install.js?v=10"></script>
   </body>
 </html>

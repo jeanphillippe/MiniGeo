@@ -107,7 +107,9 @@
 
   // Planetas de adentro hacia afuera. level: peligro del primero; sube de a uno, y define el color de fondo (art.js).
   // half: medio lado del mapa. station: [distancia al centro, ángulo], entre la órbita del primer planeta y la del segundo.
-  // chart: lugar en el mapa estelar, de 0 a 1. needs: planetas liberados que abren la ruta, [sistema, cantidad].
+  // suns: los sistemas fáciles tienen uno solo. Los dos más difíciles, Keth y Vharok, tienen más.
+  // fire: tipo de daño que hacen sus naves (en Vharok depende del bando).
+  // chart: lugar en el mapa estelar, de 0 a 1: [en pantalla vertical, en pantalla ancha]. needs: planetas liberados que abren la ruta, [sistema, cantidad].
   // gated: solo se llega desde los sistemas de needs. front: dos flotas que pelean entre ellas en el centro
   const SYSTEMS = {
     helios: {
@@ -115,9 +117,10 @@
       detail: 'Mundos mineros tomados por mercenarios',
       level: 1,
       half: 1950,
-      chart: [0.1, 0.5],
+      chart: [[0.2, 0.86], [0.09, 0.8]],
+      fire: 'kinetic',
       needs: [],
-      suns: [sun('yellow', 52, 75), sun('orange', 40, 92, Math.PI)],
+      suns: [sun('yellow', 80)],
       station: [510, -0.75],
       planets: [
         planet('Asteria Prime', 38, 290, 0, 'ffffff', boss('Capataz Oxidado', 'heavy', 'armored', 2, ['charge'])),
@@ -154,7 +157,8 @@
       detail: 'Bosques de hongos y océanos sin luz',
       level: 6,
       half: 1600,
-      chart: [0.36, 0.23],
+      chart: [[0.45, 0.65], [0.3, 0.5]],
+      fire: 'corrosive',
       needs: [['helios', 3]],
       suns: [sun('blue', 78)],
       station: [520, 2.5],
@@ -184,7 +188,8 @@
       detail: 'Un cinturón de rocas y ruinas armadas',
       level: 10,
       half: 1700,
-      chart: [0.64, 0.23],
+      chart: [[0.24, 0.42], [0.52, 0.86]],
+      fire: 'kinetic',
       needs: [['nyx', 3]],
       suns: [sun('orange', 58, 70), sun('white', 20, 130, 2.1), sun('red', 28, 140, 4.2)],
       station: [575, 0.6],
@@ -228,9 +233,10 @@
       detail: 'Cristales que guardan sonidos y torres que responden',
       level: 7,
       half: 1500,
-      chart: [0.36, 0.77],
-      needs: [['helios', 5]],
-      suns: [sun('yellow', 46, 60), sun('white', 20, 110, Math.PI)],
+      chart: [[0.77, 0.59], [0.47, 0.16]],
+      fire: 'energy',
+      needs: [['nyx', 2]],
+      suns: [sun('white', 36)],
       station: [540, -2.3],
       planets: [
         planet('Coralia', 44, 310, 4, 'ssssii', boss('Farera Coral', 'scout', 'light', 26, ['spiral', 'summon'])),
@@ -250,9 +256,10 @@
       detail: 'Laboratorios abandonados donde siempre atardece',
       level: 9,
       half: 1550,
-      chart: [0.64, 0.77],
+      chart: [[0.86, 0.36], [0.71, 0.32]],
+      fire: 'corrosive',
       needs: [['lyra', 2]],
-      suns: [sun('blue', 60, 70), sun('red', 30, 120, Math.PI)],
+      suns: [sun('red', 66)],
       station: [560, 3.6],
       planets: [
         planet('Castra', 48, 330, 0.7, 'hhssss', boss('Custodio de Castra', 'heavy', 'armored', 29, ['mortar', 'summon'])),
@@ -272,7 +279,7 @@
       detail: 'Dos civilizaciones en guerra: energía al oeste, ácido al este',
       level: 17,
       half: 2000,
-      chart: [0.9, 0.5],
+      chart: [[0.58, 0.13], [0.91, 0.6]],
       needs: [
         ['keth', 4],
         ['vesper', 3]

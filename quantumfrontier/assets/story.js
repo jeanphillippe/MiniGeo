@@ -1,150 +1,349 @@
 /*
- * Quantum Frontier: historia y servicios de cada planeta
- * STORIES: lo que se lee al aterrizar. image: ilustración (sin ella se usa una vista del planeta). next: destino que
- *   marca al despegar. later: agregados para quien ya visitó otro planeta, { planeta: texto }.
+ * Quantum Frontier: la novela y los servicios de cada planeta
+ * PAGES: prólogo, apertura de cada parte y final. Se leen a pantalla completa, una sola vez, y quedan en el Diario.
+ * STORIES: un capítulo por planeta. title: nombre del capítulo. image: ilustración (sin ella se usa una vista del planeta).
+ *   next: destino que marca al despegar. later: párrafo que se agrega para quien ya visitó otro planeta, { planeta: texto }.
  * PLANET_SERVICES: taller, tienda y misiones.
+ * Cada texto es una lista de párrafos. Los sistemas y los planetas se pueden visitar en distinto orden: ningún capítulo
+ * da por leído otro que el jugador podría no conocer.
  *
- * El hilo: tu nave fue de R., una piloto que transportaba cajas. Las cajas eran huevos, los huevos son los núcleos que
- * vuelan las naves automáticas, y el primero de todos está soldado debajo de tu asiento.
+ * Lo que pasó antes (no se cuenta de corrido, se descubre): Rhea Oriol estudiaba los huevos de Nyx. De un mismo nido
+ * nacieron tres núcleos: Uno, el mayor, y dos mellizos. El almirante Draxis, su socio, vendió un mellizo a cada bando de la guerra
+ * de Vharok. Rhea huyó con doce huevos para esconderlos. Los mineros de Asteria la ayudaron y tuvieron que irse. Le quitaron
+ * once; solo pudo salvar a Uno. Lo soldó debajo del asiento de su nave, hizo que esa nave se vendiera barata y siguió
+ * buscando desde fuera del mapa. Los siete golpes son la pregunta que hacen las crías cuando se pierden: “¿Hay alguien ahí?”.
+ * La guerra son dos hermanos que se buscan con los ejércitos que les dieron.
  */
 const IMAGES = './quantumfrontier/assets/images/';
+const BOOK = 'Siete golpes';
+const PAGES = {
+  prologue: {
+    title: 'Prólogo',
+    text: [
+      'Compré la nave porque era barata. Demasiado barata. El vendedor no quiso subir a probarla conmigo.',
+      '“Vuela bien”, dijo, mirando el piso. “Pero de noche hace ruidos.”',
+      'Le pregunté de quién había sido. Contó los billetes dos veces antes de contestar. “De una piloto. Firmaba con una R. Nunca volvió a buscarla.”',
+      'La primera noche escuché siete golpes. Venían de abajo de mi asiento.'
+    ]
+  },
+  helios: { part: 1, title: 'Doce cajas' },
+  nyx: {
+    part: 2,
+    title: 'Lo que crece en la oscuridad',
+    text: [
+      'En la estación de Nyx compré un mapa con la mitad en blanco.',
+      '“Es que ahí no hay luz”, se disculpó el vendedor. “Los que fueron a mirar no volvieron a contarlo.”',
+      'Lo guardé sin abrirlo. La nave ya había elegido el rumbo.'
+    ]
+  },
+  lyra: {
+    part: 3,
+    title: 'Alguien contesta',
+    text: [
+      'Lyra se oye antes de verse. Son miles de torres y todas suenan.',
+      'Apagué el motor para escuchar mejor. Entonces noté lo que faltaba: por primera vez en semanas, nada golpeaba debajo de mi asiento.',
+      'También estaba escuchando.'
+    ]
+  },
+  vesper: {
+    part: 4,
+    title: 'La mujer que renunció',
+    text: [
+      'En Vesper el sol siempre está por ponerse. Hace diez años trabajaban aquí novecientas personas.',
+      'Quedaron los abrigos en los percheros y las tazas en los escritorios. Los edificios están vacíos y a oscuras.',
+      'Todos menos uno. En el último piso alguien dejó una luz encendida.'
+    ]
+  },
+  keth: {
+    part: 5,
+    title: 'El hombre que les vendía a los dos',
+    text: [
+      '“Un consejo”, me dijo el encargado de la estación de Keth. “No cuentes de dónde vienes. No preguntes por nadie. Y no digas R.”',
+      '¿Por qué? Miró por la ventana. Detrás de las rocas había una flota entera, estacionada en fila.',
+      '“Porque él todavía la busca.”'
+    ]
+  },
+  vharok: {
+    part: 6,
+    title: 'Los hermanos',
+    text: [
+      'El mapa de Vharok tiene una línea en el medio. De un lado está el Dominio Ion. Del otro, el Enjambre Sarn. Llevan diez años disparándose y la línea sigue en el mismo lugar.',
+      'Apenas llegamos, algo empezó a temblar debajo de mi asiento. Creí que era miedo.',
+      'Tardé en entenderlo. Había reconocido las voces.'
+    ]
+  },
+  ending: {
+    title: 'Final: ¿Hay alguien ahí?',
+    text: [
+      'Llevé los dos núcleos a mi cabina y los dejé uno al lado del otro. No dijeron nada. Después, debajo del asiento, Uno golpeó siete veces.',
+      'Los mellizos contestaron a la vez.',
+      'Hablaron durante horas, muy rápido, de cosas que no entendí. Afuera, dos flotas enteras apagaron los motores. En una trinchera alguien preguntó en voz alta si ya se podía ir a casa.',
+      'Cuando se callaron, Uno dijo su primera palabra en mi idioma. “Falta.” ¿Quién falta? La radio hizo un ruido. Siete golpes. No venían de Vharok ni de ningún sistema conocido. Venían de fuera del mapa, y la señal traía una firma: R.',
+      'Diez años atrás, ella contestó una llamada así y pidió perdón. Yo contesté y puse el rumbo.'
+    ]
+  }
+};
 const STORIES = {
   // ---------- Helios ----------
   'Asteria Prime': {
     image: 'planets.jpeg',
     next: 'Helion IV',
-    text: 'La mina se vació en una noche. Quedaron los platos servidos y las perforadoras encendidas. El puerto registra un solo despegue después de la evacuación: un carguero rumbo a Helion IV. Firmó una tal R. La matrícula de esa nave es la misma que la tuya.'
+    title: 'La mesa puesta',
+    text: [
+      'En Asteria vivían seis mil mineros y se fueron todos la misma noche. Las mesas siguen puestas. En una hay un pastel de cumpleaños con las velas enteras.',
+      'Revisé el registro del puerto. La última nave en salir iba a Helion IV, y quien la pilotaba firmó con una sola letra: R.',
+      'Leí la matrícula dos veces. Es la de mi nave.'
+    ]
   },
   'Helion IV': {
     image: 'planets3.jpeg',
     next: 'Glacialis',
-    text: 'Los mercenarios de Helion cobran por no preguntar, pero uno habla. R. pasó con doce cajas tibias al tacto. Pagó de más y pidió una sola cosa: frío, todo el que hubiera. Le vendieron una bóveda en Glacialis.'
+    title: 'El que cobra por callar',
+    text: [
+      'En Helion IV los mercenarios cobran por no contar nada. Uno aceptó un café y bajó la voz.',
+      '“R. pasó con doce cajas. Los de Asteria se las habían escondido en la mina. Cuando la flota fue a buscarlas, escaparon todos con lo puesto.” ¿Qué llevaba? “Toqué una. Estaba tibia.”',
+      'Ella pagó el doble por un solo dato: dónde encontrar frío. La mandaron a Glacialis.'
+    ]
   },
   Glacialis: {
     next: 'Pyrrhos',
-    text: 'En la bóveda hay un hueco con la forma de doce cajas y un cartel: “No abrir si golpean desde adentro”. Los técnicos se fueron hace un año. La última orden impresa manda todo a la forja de Pyrrhos. Alguien tachó “forja” y escribió “incubadora”.'
+    title: 'No abrir si golpean',
+    text: [
+      'En el piso de la bóveda helada quedaron doce marcas cuadradas. En la puerta hay un cartel: “No abrir si golpean desde adentro”. Más abajo, con otra letra: “¿Y si están pidiendo ayuda?”.',
+      'La última orden manda las cajas a la forja de Pyrrhos. Alguien tachó “forja” y escribió “incubadora”.',
+      'Esa noche volvieron los siete golpes. Contesté con los nudillos. Se hizo silencio, como cuando alguien no esperaba respuesta.'
+    ]
   },
   Pyrrhos: {
     image: 'planets44.jpeg',
     next: 'Aridus',
-    text: 'La forja trabaja sola y a 38 grados: inútil para fundir metal, ideal para empollar. Faltan once cajas. La que queda está rota desde adentro. Unas marcas de arrastre cruzan la pista y terminan donde despegó una nave hacia Aridus.'
+    title: 'La caja rota',
+    text: [
+      'Para fundir metal hacen falta más de mil grados. La forja de Pyrrhos está a treinta y ocho. A esa temperatura no se derrite nada. A esa temperatura nacen cosas.',
+      'Once cajas ya no están. La que queda se rompió desde adentro.',
+      'En el polvo hay un rastro que va hasta la pista y, al lado, las pisadas de una persona. No corría ni escapaba. Caminaba despacio, para no dejar a nadie atrás. Después, los dos despegaron hacia Aridus.'
+    ]
   },
   Aridus: {
     next: 'Tempest Major',
-    text: 'Dos soles y un puesto de escucha enterrado en la arena, apuntando a Tempest Major. Lleva diez años grabando la misma señal: siete pulsos, pausa, siete pulsos. En la consola alguien rayó con un destornillador: “Contesté. Perdón. R.”'
+    title: 'Perdón',
+    text: [
+      'En medio del desierto hay un puesto de escucha con la antena apuntando a Tempest Major. Lleva diez años grabando lo mismo: siete pulsos, una pausa, siete pulsos.',
+      'Acerqué el oído al parlante y se me erizó la piel. Son los golpes de mi nave.',
+      'En la consola alguien rayó un mensaje con un destornillador: “Contesté. Ahora saben dónde estamos. Perdón. R.”'
+    ]
   },
   'Tempest Major': {
-    text: 'Adentro de la tormenta la señal se oye sin radio. No nace aquí, rebota. Viene de dos lugares, Nyx y Lyra. Con cada pulso, tu nave enciende las luces sin que toques nada. Siete veces. Es un buen momento para preguntarse quién la voló antes.'
+    title: 'La nave contesta',
+    text: [
+      'Apagué la radio para atravesar la tormenta. La señal siguió sonando. No salía de la radio. Salía de mi nave.',
+      'Con cada pulso se encendían las luces del tablero. Siete veces, y yo tenía las manos en el aire.',
+      'En el centro de la tormenta entendí que la señal solo rebota ahí. Nace mucho más lejos, del otro lado de Nyx. Fui a cambiar el rumbo. La nave empezó a girar un segundo antes que yo.'
+    ]
   },
 
   // ---------- Nyx ----------
   Micelia: {
     image: 'planetsplanets2.jpeg',
     next: 'Fungaria',
-    text: 'Aquí las cajas tienen otro nombre: huevos. Crecen bajo los hongos y brillan cuando pasa una nave. Un recolector te muestra un dibujo de hace diez años: una mujer, doce huevos y tu nave. Ella dijo que se los llevaba para salvarlos. Salió hacia Fungaria.'
+    title: 'El dibujo',
+    text: [
+      'Aquí las cajas tienen otro nombre: huevos. Crecen debajo de hongos más altos que una grúa y brillan cuando pasa una nave.',
+      'Una recolectora me mostró un dibujo que hizo de chica: una mujer, doce huevos y mi nave. “Dijo que venían a robarlos. Que ella los iba a esconder.”',
+      '¿Y le creíste? Dobló el papel con cuidado. “Al principio no. Después llegaron los otros, y traían armas.”'
+    ]
   },
   Fungaria: {
     image: 'planetsplanets22.jpeg',
     next: 'Nidaria',
-    text: 'Pistas nuevas y contenedores con sellos de Helion IV. Se llevan trescientos huevos por mes. En la garita hay una lista con dos compradores y, al margen, la letra de R.: “A los dos no”. La orden de carga siguiente sale de Nidaria.',
-    later: { 'Helion IV': 'Reconoces la tinta de los sellos: todavía mancha los dedos.' }
+    title: 'Trescientos por mes',
+    text: [
+      'Alguien cortó medio bosque para hacer una pista. De aquí salen trescientos huevos por mes.',
+      'En la garita encontré la lista de compradores. Son solo dos. En el margen reconocí la letra: “A los dos no. R.”',
+      'El guardia me vio leer y bajó el arma. “Ella también se quedó mirando esa hoja”, dijo. “Al día siguiente renunció.”'
+    ],
+    later: { 'Helion IV': 'Los contenedores llevan el sello de Helion IV. La tinta todavía mancha los dedos.' }
   },
   Nidaria: {
     image: 'planetsplanets3%202.jpeg',
     next: 'Abisal',
-    text: 'Los recolectores pintan las naves que se llevan sus huevos. Las que vuelven ya no traen piloto: los huevos aprendieron a volarlas. De noche les cantan para calmarlos. La canción tiene siete notas. Una nave pintada quedó amarrada en Abisal.'
+    title: 'La canción del nido',
+    text: [
+      'Los recolectores pintan las naves que se llevan sus huevos, para reconocerlas si vuelven. Vuelven sin piloto. Los huevos aprendieron a volarlas.',
+      'De noche el pueblo les canta una canción de siete notas. Le pregunté a un anciano qué dice. “Es lo que preguntan las crías cuando se pierden: ¿hay alguien ahí?”',
+      'No dormí. Siete notas. Siete golpes. Alguien llevaba diez años preguntando.'
+    ]
   },
   Abisal: {
     image: 'planets7.jpeg',
-    text: 'A dos kilómetros de profundidad, cada huevo se convierte en un núcleo de combate. Los pedidos llegan desde Keth, firmados por el almirante Draxis. En un casillero hay un traje de vuelo de tu talla. El parche dice R. y está recién lavado.'
+    title: 'Un traje de mi talla',
+    text: [
+      'A dos kilómetros bajo el agua hay una fábrica. Entra un huevo y sale un núcleo, el cerebro de una nave de guerra. Los pedidos llegan desde Keth, firmados por el almirante Draxis.',
+      'Todas las luces estaban apagadas menos una, sobre un casillero. Adentro había un traje de vuelo con una R. bordada.',
+      'Me lo probé. Es de mi talla. Entonces sentí el olor a jabón. Alguien lo había lavado esa semana.'
+    ]
   },
 
   // ---------- Lyra ----------
   Coralia: {
     image: 'planets8.jpeg',
     next: 'Sonara',
-    text: 'Las torres de Coralia disparan luz al cielo siete veces por hora. Parecen faros, pero la encargada baja la voz: son respuestas. Algo preguntó primero, hace diez años, y la gente de aquí contestó por cortesía. Desde entonces no se animan a parar.'
+    title: 'Por cortesía',
+    text: [
+      'Las torres de Coralia lanzan luz al cielo siete veces por hora. Pregunté si eran faros. La encargada cerró la puerta antes de hablar.',
+      '“Hace diez años llegó una señal. Parecía una pregunta, y aquí es de mala educación no contestar.” ¿Y si dejan de hacerlo? “Probamos una vez. Una hora.”',
+      'Me mostró una foto del cielo de aquel día. No se veían las estrellas. Lo tapaban las naves.'
+    ]
   },
   Sonara: {
     next: 'Vitrea',
-    text: 'Los cristales de Sonara guardan sonidos. Uno repite la voz de R.: “Si estás escuchando esto, te vendieron mi nave. No la lleves a un taller. Mira debajo del asiento”. Hay una placa soldada que no figura en los planos. Está tibia.'
+    title: 'Debajo del asiento',
+    text: [
+      'Los cristales de Sonara guardan sonidos. Toqué uno y oí una lluvia de hace cien años. Toqué otro y me habló ella.',
+      '“Si escuchas esto, te vendieron mi nave. No la lleves a un taller. Mira debajo del asiento.”',
+      'Volví corriendo. Hay una placa soldada que no figura en los planos. Apoyé la mano y estaba tibia. Del otro lado, algo golpeó siete veces, muy suave.'
+    ]
   },
   Vitrea: {
-    text: 'Un cartógrafo compara la placa con sus archivos y se aleja un paso. Es un núcleo, el primero que salió de Nyx, y sigue dormido. Todos los demás lo buscan. Eso explica por qué te atacan apenas te acercas. En Vesper sabían despertarlos.'
+    title: 'Uno',
+    text: [
+      'El mejor cartógrafo de Vitrea revisó la placa con una lupa y dio un paso atrás. “Es un núcleo. Por el número, el primero que nació. Todos los demás lo buscan. Por eso te atacan apenas te acercas.”',
+      '¿Es peligroso? Me mostró el registro de vuelo. Once veces mi nave esquivó un disparo antes de que yo lo viera. “Peligroso no sé. A ti te cuida.”',
+      'Esa noche le puse un nombre: Uno.'
+    ]
   },
 
   // ---------- Vesper ----------
   Castra: {
     image: 'planets2.jpeg',
     next: 'Nimbra',
-    text: 'La ciudadela de Castra estudiaba los huevos antes de que valieran dinero. La jefa del proyecto era Rhea Oriol. En su legajo falta la foto y sobra una nota: “Renunció llevándose el primero. No la persigan. Va a volver por los otros”.'
+    title: 'La luz del último piso',
+    text: [
+      'En Castra estudiaban los huevos antes de que valieran dinero. La jefa del proyecto se llamaba Rhea Oriol. Por fin, R. tiene nombre.',
+      'En su legajo falta la foto y sobra una nota: “Renunció y se llevó el primero. No la persigan. Va a volver por los otros”. Tiene diez años.',
+      'Debajo hay una línea más nueva. La tinta es de la semana pasada: “Volvió”.'
+    ]
   },
   Nimbra: {
     next: 'Ocaso',
-    text: 'Nimbra descubrió algo incómodo: dos núcleos que se encuentran dejan de obedecer y se ponen a conversar. Los informes lo llaman falla. Para evitarla, los venden separados, a ejércitos que solo se acercan para dispararse.'
+    title: 'La falla',
+    text: [
+      'Los informes de Nimbra advierten de una falla grave: si dos núcleos se encuentran, dejan de obedecer. ¿Y qué hacen? Leí doscientas páginas para saberlo. Estaba en la última, escrito a mano: “Conversan”.',
+      'Para evitarlo los venden por separado, a ejércitos que solo se acercan para dispararse.',
+      'Leí esa página en voz alta, en la cabina. Esa noche no hubo golpes debajo del asiento. Hubiera preferido que los hubiera.'
+    ]
   },
   Ocaso: {
-    text: 'La última grabación de Rhea se hizo en tu cabina: “Todo va a parar a Vharok. Una mitad para el Dominio, la otra para el Enjambre. Cada bando tiene un núcleo madre. Si caen los dos, los demás se callan. Yo no pude entrar. La nave conoce el camino”.'
+    title: 'La última grabación',
+    text: [
+      'Rhea grabó su último mensaje en mi cabina. Se ven mi asiento, mi ventana y sus manos, que tiemblan.',
+      '“El que llevas se llama Uno. Tiene dos hermanos mellizos. Draxis le vendió uno a cada bando de la guerra de Vharok, y desde entonces se llaman todas las noches. Yo no pude llegar hasta ellos.”',
+      'Se acerca a la cámara. “Él conoce el camino. Cuídalo. Y si golpea, contéstale.”'
+    ]
   },
 
   // ---------- Keth ----------
   'Keth Menor': {
     image: 'planetsplanets3.jpeg',
     next: 'Obelia',
-    text: 'Una mecánica reconoce tu nave antes de que apagues el motor. “La dueña anterior me pagó para borrarle la memoria”, dice. “Le hice caso, casi del todo.” Quedó una coordenada que la nave se negó a olvidar. Es Obelia.'
+    title: 'Memoria borrada',
+    text: [
+      'Una mecánica reconoció mi nave antes de que apagara el motor. “La dueña anterior me pagó para borrarle la memoria.”',
+      '¿Y lo hiciste? “Casi. Había una coordenada que no quiso soltar. Yo la borraba y ella la escribía de nuevo.” Me la anotó en la mano. Es un lugar en Obelia.',
+      'Ya me iba cuando agregó: “Si la ves, dile que me debe un café”. ¿Desde hace cuánto? “Desde el martes.”'
+    ]
   },
   Obelia: {
     image: 'planetsplanetsplanets2.jpeg',
     next: 'Ankhara',
-    text: 'Los cuidadores de Obelia anotan cada visita a las pirámides. Draxis vino tres veces. R. vino una, el mismo día que él. Llegaron juntos y se fueron por separado, sin hablarse. Esa noche faltó una pirámide.'
+    title: 'Una pirámide menos',
+    text: [
+      'La cuidadora de Obelia anota cada visita a las pirámides. El almirante Draxis vino tres veces. R. vino una, el mismo día que él.',
+      '“Llegaron juntos, riéndose. Se fueron por separado y sin hablarse. Esa noche faltó una pirámide.”',
+      '¿Cómo se roba una pirámide? Señaló el cielo, hacia Ankhara. “Con mucho dinero y muy poca vergüenza.”'
+    ]
   },
   Ankhara: {
     image: 'planetsplanetsplanetsplanets2.jpeg',
     next: 'Draxis',
-    text: 'La pirámide que falta está aquí, abierta y llena de cables. Draxis la usa de molde para copiar núcleos. Las copias obedecen, pero ninguna contesta la señal. En la pared hay siete marcas hechas a mano y una flecha hacia la flota.'
+    title: 'Las copias',
+    text: [
+      'La pirámide robada está aquí, abierta al medio y llena de cables. Draxis la usa para copiar núcleos. Las copias vuelan igual y obedecen sin protestar.',
+      'Hice una prueba. Di siete golpes en la pared del hangar. Había cuatrocientas copias y no contestó ninguna.',
+      'Desde el fondo de la pista, dentro de mi nave cerrada y vacía, sí contestaron.'
+    ]
   },
   Draxis: {
     image: 'planets6.jpeg',
-    text: 'En el puente de mando no hay trofeos, hay facturas. El almirante les vendía a los dos bandos de una guerra en Vharok y cobraba extra por mantenerla pareja. Su socia, R., se arrepintió y huyó con la única pieza que él no pudo copiar. Viaja contigo.'
+    title: 'Las facturas',
+    text: [
+      'En el puente de mando de Draxis no hay medallas. Hay facturas. Les vendía armas a los dos bandos de una misma guerra, y cuando uno empezaba a ganar le subía el precio.',
+      '“R. era mi socia”, dijo, ya sin flota. “Un día se arrepintió y huyó con la única pieza que nunca pude copiar.”',
+      '¿Dónde está? El almirante se rio por primera vez. “Llevas semanas viajando encima de ella.”'
+    ]
   },
 
   // ---------- Vharok ----------
   Voltaria: {
     image: 'planets1.jpeg',
     next: 'Galvan',
-    text: 'Según sus carteles, el Dominio Ion lleva diez años ganando. Las trincheras están en el mismo lugar que en la primera foto. Un oficial te pide que no apagues el motor: cuando tu nave está cerca, las armas de los dos bandos tardan en disparar.'
+    title: 'Diez años ganando',
+    text: [
+      'Los carteles de Voltaria dicen que el Dominio está ganando la guerra. Son los mismos carteles de hace diez años.',
+      'Un oficial muy joven me pidió un favor raro. “No apagues el motor. Cuando tu nave está cerca, las armas tardan en disparar. Las nuestras y las de ellos.”',
+      'Miró alrededor antes de seguir. “Anoche dormí seis horas. No me pasaba desde que llegué.”'
+    ]
   },
   Marjal: {
     next: 'Bilis',
-    text: 'Los Sarn crían sus naves en charcos de ácido. No odian al Dominio. Dicen que cada noche algo los despierta con siete golpes y que pelear es lo único que los deja dormir. Miran tu nave un rato largo y te hacen lugar en la pista.'
+    title: 'Los que no duermen',
+    text: [
+      'Esperaba monstruos. Los Sarn crían sus naves en charcos de ácido, comen de pie y se ríen fuerte. Una me hizo lugar en la pista.',
+      '“No odiamos al Dominio. Casi no lo conocemos.” ¿Y por qué pelean? “Cada noche algo nos despierta con siete golpes. Si peleamos, se calla.”',
+      'Le conté que los golpes eran una pregunta. Se quedó quieta un rato largo. “Nadie nos dijo”, contestó.'
+    ]
   },
   Galvan: {
     next: 'Trono Ion',
-    text: 'Los generadores de Galvan no alimentan ciudades, alimentan una jaula. Los planos dicen que contiene al núcleo que manda a toda la flota Ion. Hay un detalle que los ingenieros prefieren no comentar: las cerraduras están del lado de adentro.'
+    title: 'Cerrada por dentro',
+    text: [
+      'Los generadores de Galvan podrían iluminar veinte ciudades. Las veinte están a oscuras. Toda la energía va a una jaula en Trono Ion, donde está el núcleo que dirige la flota.',
+      'Una ingeniera desplegó los planos. “Hay algo que nadie quiere firmar.” Puso el dedo sobre la cerradura. Está del lado de adentro.',
+      'No lo tienen preso. Se escondió.'
+    ]
   },
   Bilis: {
     next: 'Matriz Sarn',
-    text: 'El registro de Bilis tiene un error que se repite: cada ataque Sarn empieza siete segundos antes que la orden. Nadie los manda. Alguien les avisa, siempre desde el mismo lugar. El aviso sale de Trono Ion, la capital enemiga.'
+    title: 'Siete segundos antes',
+    text: [
+      'En Bilis lo anotan todo, y hay algo que no pueden explicar. Cada vez que el Dominio dispara, los escudos Sarn se cierran siete segundos antes.',
+      '“Tenemos un espía del otro lado”, me dijo el encargado. “Lo raro es que nunca pidió nada a cambio.”',
+      'Seguimos el aviso hasta su origen. Sale de Trono Ion, del mismo lugar que da la orden de atacar.'
+    ]
   },
   'Trono Ion': {
     next: 'Matriz Sarn',
-    text: 'El Arconte era una armadura vacía alrededor de un núcleo. Cuando cayó, la flota Ion se quedó quieta siete segundos. Después una voz tranquila salió por tu radio y preguntó por su hermana.',
-    later: {
-      'Matriz Sarn':
-        'Le contestas dónde estaba. Se hace un silencio, y algo golpea siete veces desde debajo de tu asiento. Esta vez, una señal responde desde fuera del mapa. La firma dice R.'
-    }
+    title: 'El Arconte',
+    text: [
+      'El Arconte era una armadura enorme y vacía, con un núcleo adentro. Cuando cayó, toda la flota Ion se quedó quieta. Pasaron siete segundos.',
+      'Por mi radio salió una voz de niño. “¿Hay alguien ahí?”',
+      '“Estoy yo”, contesté. Y debajo de mi asiento, siete golpes. La voz lo pensó un momento. “¿Y mi hermana?”'
+    ],
+    later: { 'Matriz Sarn': 'Le dije que la había conocido. Que preguntó por él. Y que no estaba enojada.' }
   },
   'Matriz Sarn': {
     next: 'Trono Ion',
-    text: 'Debajo de la Reina había otro núcleo, gemelo del de Trono Ion. Los separaron al nacer y a cada uno le dieron un ejército. Diez años de guerra fueron diez años intentando acercarse.',
-    later: {
-      'Trono Ion':
-        'Los pones juntos y las dos flotas apagan los motores. Debajo de tu asiento, el que faltaba acaba de despertar. En la radio, desde fuera del mapa, alguien contesta la señal. La firma dice R.'
-    }
+    title: 'La Reina',
+    text: [
+      'Debajo de la Reina no había un monstruo. Había un núcleo no más grande que una pelota.',
+      'La separaron de su mellizo el día que nacieron. A cada uno le dieron un ejército, y los dos lo usaron para lo mismo: intentar llegar al otro lado. Diez años de guerra eran dos hermanos buscándose.',
+      '“¿Viste a mi hermano?”, preguntó por la radio, en voz muy baja. “¿Está enojado conmigo?”'
+    ],
+    later: { 'Trono Ion': 'Le dije que sí, que lo había visto. Que lo primero que hizo fue preguntar por ella.' }
   }
 };
 
-// Qué ofrece cada planeta al aterrizar. Misiones: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)
+// Qué ofrece cada planeta al aterrizar. Cada misión paga chatarra y un artefacto. Misiones: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)
 const PLANET_SERVICES = {
   'Asteria Prime': {
     workshop: true,
@@ -152,7 +351,7 @@ const PLANET_SERVICES = {
       { id: 'asteria-1', text: 'Derriba 8 naves enemigas.', type: 'kill', count: 8, reward: 80 },
       {
         id: 'asteria-2',
-        text: 'Sigue al carguero de R.: aterriza en Helion IV.',
+        text: 'Sigue la pista de R.: aterriza en Helion IV.',
         type: 'visit',
         target: 'Helion IV',
         reward: 120

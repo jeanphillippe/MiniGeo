@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Quantum Frontier</title>
     <!-- App instalable: pantalla completa, sin la barra del navegador -->
     <link rel="manifest" href="./quantumfrontier.webmanifest" />
@@ -21,9 +21,9 @@
         font-display: swap;
       }
       :root {
-        --metal: linear-gradient(#2b313aeb, #14181eeb 55%, #0d1014eb);
-        --panel-solid: #14181e;
-        --line: #48515e;
+        --metal: linear-gradient(#12303deb, #0b1b25eb 55%, #071018eb);
+        --panel-solid: #0b1b25;
+        --line: #2f5b6c;
         --text: #f1f5fa;
         --muted: #a3afbf;
         --cyan: #6ff0ff;
@@ -34,10 +34,16 @@
         --gold: #ffd84a;
         --scrap: #ffb142;
         --edge: max(16px, env(safe-area-inset-left));
+        --book: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; /* letra de la novela */
         --notch: max(0px, env(safe-area-inset-top) - 8px); /* lo que baja la interfaz por la cámara o la hora */
       }
+      /* manipulation: dos toques rápidos no acercan la página. El vuelo y la cruceta usan none, más abajo */
       * {
         box-sizing: border-box;
+        touch-action: manipulation;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
       }
       [hidden] {
         display: none !important;
@@ -72,7 +78,8 @@
         -webkit-user-select: none;
       }
       #gameContainer canvas,
-      #mobileControls {
+      #mobileControls,
+      #mobileControls * {
         touch-action: none;
       }
       .hidden {
@@ -205,10 +212,12 @@
       }
 
       /* ---------- Mapa estelar ---------- */
-      #starMap {
+      /* El marco, la brújula y los sistemas se dibujan en el canvas (travel.js). Aquí van los textos y botones */
+      #starMap,
+      #bookPage {
         z-index: 1050;
         padding: 0;
-        background: #02030a;
+        background: #050d14;
         transition:
           opacity 0.3s,
           visibility 0.3s;
@@ -219,34 +228,64 @@
         width: 100%;
         height: 100%;
       }
-      #starHead {
+      #starTabs {
         position: absolute;
-        top: max(16px, env(safe-area-inset-top));
-        left: 20px;
-        right: 20px;
+        top: max(14px, env(safe-area-inset-top));
+        left: 14px;
         display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 6px 20px;
       }
-      #starHead h2 {
-        margin: 0;
-        font-size: clamp(1.2rem, 4vw, 1.8rem);
+      #starTabs button {
+        position: relative;
+        padding: 10px 20px 13px;
+        font-size: 1rem;
+        font-weight: 500;
+        color: #e4eef4;
+        border: 0;
+        background: none;
       }
-      #starScale {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        color: #d4e0f0;
+      #starTabs button + button::before {
+        content: "";
+        position: absolute;
+        top: 13px;
+        bottom: 15px;
+        left: 0;
+        width: 1px;
+        background: rgb(150 200 220 / 0.35);
       }
-      #starScale i {
-        width: 130px;
-        height: 7px;
-        border-radius: 4px;
-        background: linear-gradient(90deg, #4f9bff, #4fdcff, #6fdc3a, #ff86c8, #c4a0ff, #ffa040, #ff4038);
+      #starTabs button::after {
+        content: "";
+        position: absolute;
+        bottom: 5px;
+        left: 50%;
+        width: 42px;
+        height: 3px;
+        margin-left: -21px;
+        border-radius: 2px;
+        background: var(--tab);
+        box-shadow: 0 0 9px var(--tab);
+      }
+      #starTabs button:nth-child(1) {
+        --tab: #ff5a48;
+      }
+      #starTabs button:nth-child(2) {
+        --tab: #4fc8ff;
+      }
+      #starTabs button:nth-child(3) {
+        --tab: #86e04a;
+      }
+      #starTabs button:hover {
+        color: #fff;
+        text-shadow: 0 0 10px var(--tab);
+      }
+      #starGear {
+        display: inline-block;
+        min-width: 18px;
+        padding: 0 5px;
+        font-size: 0.7rem;
+        line-height: 18px;
+        color: #0a1a08;
+        border-radius: 9px;
+        background: #86e04a;
       }
       .star-node {
         position: absolute;
@@ -256,9 +295,10 @@
         flex-direction: column;
         align-items: center;
         justify-content: flex-end;
-        width: calc(80px + 70px * var(--node, 1));
-        height: calc(108px * var(--node, 1) + 76px); /* incluye los soles: se toca el sistema, no solo el nombre */
+        width: calc(40px + 104px * var(--node, 1));
+        height: calc(68px * var(--node, 1) + 92px); /* incluye las órbitas: se toca el sistema, no solo el nombre */
         padding: 0;
+        line-height: 1.15;
         border: 0;
         border-radius: 12px;
         background: none;
@@ -267,124 +307,228 @@
           0 0 8px #000;
       }
       .star-node strong {
-        font-size: 1.1rem;
+        font-size: 1.22rem;
       }
       .star-node span {
-        font-size: 0.76rem;
-        font-weight: 600;
+        margin-top: 2px;
+        font-size: 0.88rem;
+        font-weight: 500;
+        white-space: nowrap;
+        color: #b9c6d2;
+      }
+      .star-node.open span {
         color: var(--sky);
       }
-      .star-node.locked {
-        opacity: 0.62;
+      .star-node:hover strong,
+      .star-node.active strong,
+      .star-node.here :is(strong, span) {
+        color: #86bcff;
       }
-      .star-node.locked span {
-        color: #c3cedd;
+      #starPanel {
+        position: absolute;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        left: 50%;
+        width: min(720px, calc(100% - 20px));
+        padding: 20px 26px 18px;
+        transform: translateX(-50%);
+        text-align: left;
       }
-      #starTabs {
+      #starTitle {
         display: flex;
-        gap: 6px;
-        margin-right: auto;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 2px 14px;
+        padding-right: 20px;
       }
-      #starTabs button {
-        padding: 8px 12px;
-        font-size: 0.82rem;
+      #starName {
+        font-size: 1.75rem;
+        line-height: 1.15;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #7fd6ee;
+        text-shadow: 0 0 14px rgb(80 200 240 / 0.45);
+      }
+      #starTitle > span {
+        font-size: 0.94rem;
+        color: #b9c6d2;
+      }
+      #starTitle i {
+        margin: 0 3px;
+        font-style: normal;
+        opacity: 0.5;
+      }
+      #starDanger {
+        color: var(--sky);
+      }
+      #starPanel p {
+        max-width: none;
+        margin-top: 6px;
+        font-size: 0.96rem;
+        line-height: 1.35;
+        color: #dce7ee;
+      }
+      #starPanel p:empty {
+        display: none;
+      }
+      #starPanel #starLock {
         font-weight: 600;
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        background: rgb(20 24 30 / 0.8);
+        color: #ffd98a;
+      }
+      #starFire b {
+        color: var(--fire);
       }
       #starArms {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
       }
       #starArms span {
-        margin-right: 3px;
+        margin-right: 4px;
       }
       #starArms svg {
-        width: 25px;
-        height: 25px;
-        padding: 3px;
+        width: 34px;
+        height: 34px;
+        padding: 6px;
         fill: none;
         stroke: var(--type);
         stroke-width: 2;
         stroke-linecap: round;
         stroke-linejoin: round;
-        opacity: 0.5;
+        color: rgb(190 215 230 / 0.6);
         border: 1px dashed currentColor;
-        border-radius: 4px;
+        border-radius: 5px;
       }
       #starArms svg.owned {
-        opacity: 1;
         border-style: solid;
         border-color: var(--type);
+        background: rgb(255 255 255 / 0.08);
       }
-      #starLock {
-        font-weight: 600;
-        color: #ffd98a;
-      }
-      #starLock:empty {
-        display: none;
-      }
-      .star-node:hover strong,
-      .star-node.active strong {
-        color: var(--sky);
-      }
-      #starPanel {
+      #starX {
         position: absolute;
-        bottom: max(16px, env(safe-area-inset-bottom));
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px 24px;
-        width: min(760px, calc(100% - 24px));
-        padding: 14px 18px;
-        text-align: left;
-        border-top: 2px solid var(--sky);
-      }
-      #starPanel > div:first-child {
-        flex: 1 1 300px;
-      }
-      #starName {
-        font-size: 1.15rem;
-      }
-      #starDanger {
-        margin-left: 6px;
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: var(--sky);
-      }
-      #starFreed {
-        margin-left: 6px;
-        font-size: 0.78rem;
-        color: var(--muted);
-      }
-      #starPanel p {
-        max-width: none;
-        margin-top: 3px;
-        font-size: 0.84rem;
-        line-height: 1.4;
+        top: 8px;
+        right: 6px;
+        width: 34px;
+        height: 34px;
+        font-size: 1.3rem;
+        line-height: 1;
+        color: #6f98a8;
+        border: 0;
+        background: none;
       }
       #starButtons {
         display: flex;
-        gap: 8px;
-        margin-left: auto;
+        justify-content: space-between;
+        gap: 14px;
+        margin-top: 14px;
       }
-      #starClose {
-        border-color: var(--line);
-        background: #2a3038;
+      /* Botón con las esquinas cortadas. El borde es el fondo de atrás, que asoma alrededor del relleno */
+      .hud-btn {
+        --cut: 9px;
+        --shape: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+        position: relative;
+        z-index: 0;
+        min-width: 132px;
+        padding: 12px 20px;
+        font-size: 0.98rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #a9cfdc;
+        border: 0;
+        background: #3f7387;
+        clip-path: var(--shape);
       }
-      #starJump:not(:disabled) {
-        border-color: #6fe07a;
-        background: linear-gradient(#36b04a, #14702a);
+      .hud-btn::before {
+        content: "";
+        position: absolute;
+        inset: 1.5px;
+        z-index: -1;
+        background: linear-gradient(#0f2733, #0a1a23);
+        clip-path: var(--shape);
       }
-      #starJump:disabled {
-        color: var(--muted);
-        border-color: #3b434e;
-        background: #20252c;
+      .hud-btn.main {
+        color: #eafaff;
+        background: #8fe0f4;
+      }
+      .hud-btn.main::before {
+        background: linear-gradient(#2d6d80, #1a4354);
+      }
+      .hud-btn:disabled {
         cursor: default;
+      }
+      .hud-btn.main:disabled {
+        color: #a9c4ce;
+        background: #4d8495;
+      }
+      .hud-btn.main:disabled::before {
+        background: linear-gradient(#1c4352, #12303c);
+      }
+      .hud-btn.go {
+        background: #8dffa4;
+      }
+      .hud-btn.go::before {
+        background: linear-gradient(#2a8a4a, #14552f);
+      }
+      .hud-btn:not(:disabled):hover {
+        filter: brightness(1.18);
+      }
+
+      /* ---------- Páginas de la novela ---------- */
+      #bookPage {
+        padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+        background:
+          radial-gradient(circle at 50% 20%, rgb(30 80 110 / 0.35), transparent 60%),
+          rgb(3 8 14 / 0.94);
+      }
+      #bookSheet {
+        display: flex;
+        flex-direction: column;
+        width: min(560px, 100%);
+        max-height: 100%;
+        text-align: left;
+      }
+      #bookKicker {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--cyan);
+      }
+      #bookTitle {
+        margin: 4px 0 14px;
+        font-size: clamp(1.7rem, 6vw, 2.5rem);
+        line-height: 1.12;
+      }
+      #bookText {
+        overflow-y: auto;
+        font-family: var(--book);
+      }
+      #bookText p {
+        margin: 0 0 0.9em;
+        font-size: 1.16rem;
+        line-height: 1.6;
+        color: #eef4fa;
+      }
+      #bookNext {
+        flex: none;
+        align-self: flex-start;
+        margin-top: 12px;
+      }
+      /* Celular acostado: el cartel va al costado del mapa */
+      #starMap.is-low #starPanel {
+        right: 12px;
+        bottom: auto;
+        top: 12px;
+        left: auto;
+        width: 268px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        transform: none;
+      }
+      #starMap.is-low #starPanel .hud-btn {
+        min-width: 0;
+        padding: 11px 13px;
       }
       #waypointLabel {
         position: absolute;
@@ -807,7 +951,7 @@
       }
       #hitInfo {
         position: absolute;
-        bottom: 88px;
+        bottom: 124px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 95;
@@ -836,6 +980,7 @@
       }
 
       /* ---------- Chat y grupo ---------- */
+      #gearBtn,
       #chatBtn {
         position: relative;
         width: 30px;
@@ -847,7 +992,7 @@
         background: rgb(20 24 30 / 0.8);
         pointer-events: auto;
       }
-      #chatBtn svg {
+      :is(#gearBtn, #chatBtn) svg {
         display: block;
         width: 100%;
         height: 100%;
@@ -856,7 +1001,7 @@
         stroke-width: 2;
         stroke-linejoin: round;
       }
-      #chatBtn.unread::after {
+      :is(#gearBtn, #chatBtn).unread::after {
         content: "";
         position: absolute;
         top: -4px;
@@ -1284,7 +1429,8 @@
         width: min(580px, 100%);
         max-height: 100%;
         overflow: hidden;
-        background: linear-gradient(#262c35, #14181e 40%, #0f1216);
+        border-color: #4d8ba0;
+        background: linear-gradient(#143340, #0c1f2a 40%, #08151d);
       }
       #planetImage {
         font-size: 4rem;
@@ -1341,7 +1487,21 @@
         padding: 14px 20px;
         height: min(38vh, 300px);
         overflow-y: auto;
+        overscroll-behavior: contain;
         line-height: 1.6;
+      }
+      #dialogueText {
+        font-family: var(--book);
+        font-size: 1.06rem;
+        white-space: pre-line;
+      }
+      #chapterTitle {
+        margin: 14px 20px 0;
+        font-size: 1.05rem;
+        color: var(--cyan);
+      }
+      #dialogueBox.station #planetPanel {
+        height: min(66vh, 560px);
       }
       .planet-note {
         margin: 0 0 8px;
@@ -1373,21 +1533,314 @@
         padding: 10px 14px;
         font-size: 0.86rem;
         font-weight: 700;
-        color: #fff;
-        border: 1px solid #6f8bff;
+        color: #eafaff;
+        border: 1px solid #8fe0f4;
         border-radius: 4px;
-        background: linear-gradient(#4d6cf0, #2440b0);
+        background: linear-gradient(#2d6d80, #1a4354);
       }
       .planet-row button:disabled {
-        color: var(--muted);
-        border-color: #3b434e;
-        background: #20252c;
+        color: #7f929c;
+        border-color: #28414c;
+        background: #0e1f28;
         cursor: default;
       }
       #dialogueOptions {
         padding: 12px 20px 16px;
         text-align: right;
         border-top: 1px solid var(--line);
+      }
+
+      /* ---------- Equipo: artefactos, cápsulas y nave ---------- */
+      #levelTrack {
+        height: 3px;
+        margin-top: -2px;
+        background: rgb(255 255 255 / 0.16);
+      }
+      #levelBar {
+        height: 100%;
+        transform-origin: left;
+        background: var(--gold);
+      }
+      #resources > span {
+        white-space: nowrap;
+      }
+      #hudButtons {
+        display: flex;
+        gap: 6px;
+      }
+      #itemBar {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .item-slot {
+        position: relative;
+        width: 38px;
+        height: 34px;
+        padding: 6px;
+        color: var(--type);
+        border: 1px solid color-mix(in srgb, var(--type) 55%, #000);
+        border-radius: 17px;
+        background: rgb(6 16 24 / 0.75);
+      }
+      .item-slot svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .item-slot :is(b, kbd) {
+        position: absolute;
+        right: -3px;
+        bottom: -4px;
+        min-width: 16px;
+        font:
+          700 0.68rem/16px Oxanium,
+          sans-serif;
+        color: #061018;
+        border-radius: 8px;
+        background: var(--type);
+      }
+      .item-slot kbd {
+        top: -5px;
+        right: auto;
+        bottom: auto;
+        left: -2px;
+        color: #fff;
+        background: none;
+        text-shadow: 0 0 3px #000;
+      }
+      .notification.rare {
+        color: #fff;
+        border-color: var(--rare);
+        box-shadow: inset 4px 0 0 var(--rare);
+      }
+      .gear-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .gear-tabs button {
+        flex: 1;
+        padding: 9px 6px;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #b9ccd6;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: rgb(255 255 255 / 0.04);
+      }
+      .gear-tabs.small button {
+        padding: 8px 4px;
+        font-size: 0.78rem;
+      }
+      .gear-tabs button.active {
+        color: #fff;
+        border-color: var(--cyan);
+        background: rgb(90 210 240 / 0.18);
+      }
+      .gear-slots,
+      .gear-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+        gap: 7px;
+        margin-bottom: 12px;
+      }
+      .artifact {
+        position: relative;
+        display: grid;
+        place-items: center;
+        height: 52px;
+        padding: 0;
+        color: var(--rare);
+        border: 1.5px solid var(--rare);
+        border-radius: 7px;
+        background: linear-gradient(color-mix(in srgb, var(--rare) 26%, #0a1720), #0a1720 75%);
+      }
+      .artifact svg {
+        width: 25px;
+        height: 25px;
+        margin-bottom: 8px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .artifact small {
+        position: absolute;
+        right: 5px;
+        bottom: 2px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #e8f0f6;
+      }
+      .artifact i {
+        position: absolute;
+        top: 1px;
+        left: 5px;
+        font-size: 0.8rem;
+        font-style: normal;
+        color: var(--gold);
+      }
+      :is(.artifact-card, .perk-list) .quirk {
+        margin-top: 5px;
+        font-weight: 600;
+        color: var(--gold);
+      }
+      .artifact.active {
+        outline: 2px solid #fff;
+        outline-offset: 1px;
+      }
+      .artifact.barred {
+        filter: saturate(0.35) brightness(0.65);
+      }
+      .artifact.fresh::after {
+        content: "";
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #ff5a68;
+      }
+      /* Superior: borde doble. Excepcional: además brilla */
+      .artifact:is([data-grade="1"], [data-grade="2"]) {
+        border-style: double;
+        border-width: 4px;
+      }
+      .artifact[data-grade="2"] {
+        box-shadow: 0 0 12px var(--rare);
+      }
+      .artifact:is(.empty, .shut) {
+        padding: 2px;
+        font-size: 0.68rem;
+        font-weight: 600;
+        line-height: 1.15;
+        text-align: center;
+        color: #a9c0cc;
+        border: 1px dashed #4d7282;
+        background: none;
+      }
+      .artifact.shut {
+        color: #7d929d;
+        border-style: solid;
+        border-color: #25404c;
+      }
+      .artifact-card {
+        margin-bottom: 12px;
+        padding: 12px 14px;
+        line-height: 1.4;
+        border: 1px solid color-mix(in srgb, var(--rare) 60%, #000);
+        border-left: 4px solid var(--rare);
+        border-radius: 5px;
+        background: rgb(255 255 255 / 0.035);
+      }
+      .artifact-card > strong {
+        display: block;
+        font-size: 1.05rem;
+        color: var(--rare);
+      }
+      .artifact-card > span {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .artifact-card ul {
+        margin: 8px 0 10px;
+        padding: 0;
+        list-style: none;
+        font-size: 0.93rem;
+      }
+      .artifact-card .planet-note {
+        margin: 8px 0 0;
+      }
+      .artifact-buttons,
+      .gear-bulk {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+      }
+      :is(.artifact-buttons, .gear-bulk) button {
+        padding: 9px 12px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        border: 1px solid #4d7f92;
+        border-radius: 4px;
+        background: #12303c;
+      }
+      .artifact-buttons .main {
+        min-width: 92px;
+        color: #fff;
+        border-color: #6fe07a;
+        background: linear-gradient(#2f9a45, #14602a);
+      }
+      :is(.artifact-buttons, .gear-bulk) button:disabled {
+        color: #7f929c;
+        border-color: #28414c;
+        background: #0e1f28;
+        cursor: default;
+      }
+      .gear-bulk span {
+        flex: 1;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .perk-list {
+        margin: 10px 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.84rem;
+        line-height: 1.45;
+        color: #8df0a4;
+      }
+      .perk-list .cost {
+        color: #ff9d94;
+      }
+      .perk-list .special {
+        font-weight: 600;
+        color: var(--gold);
+      }
+      .ship-table {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 0 22px;
+        margin: 0;
+        font-size: 0.86rem;
+      }
+      .ship-table div {
+        display: flex;
+        justify-content: space-between;
+        padding: 5px 0;
+        border-bottom: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .ship-table dd {
+        margin: 0;
+        font-weight: 700;
+      }
+      .chapter-part {
+        margin: 18px 0 4px;
+        font-size: 0.98rem;
+        color: var(--cyan);
+      }
+      .chapter {
+        border-bottom: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .chapter summary {
+        padding: 9px 0;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .chapter p {
+        margin: 0 0 0.8em;
+        font-family: var(--book);
+        font-size: 1.05rem;
       }
 
       /* ---------- Elección de nave ---------- */
@@ -1400,13 +1853,17 @@
         text-align: center;
         background: rgb(0 0 0 / 0.55);
       }
+      #shipSelector > p {
+        margin: 0 0 18px;
+        color: #dfe8f5;
+      }
       #shipSelector h2 {
-        margin: 0 0 20px;
+        margin: 0 0 6px;
         font-size: clamp(1.4rem, 4vw, 2.3rem);
       }
       .ship-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
         gap: 12px;
         max-width: 1180px;
         margin: 0 auto;
@@ -1422,6 +1879,26 @@
       .ship-card:focus-visible {
         border-color: var(--cyan);
         box-shadow: 0 0 22px rgb(95 242 255 / 0.45);
+      }
+      .ship-card strong {
+        font-size: 1.05rem;
+      }
+      .ship-card strong span {
+        display: block;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--cyan);
+      }
+      .ship-card p {
+        min-height: 2.8em;
+        margin: 5px 0 8px;
+        font-size: 0.8rem;
+        line-height: 1.4;
+        color: #cfdcea;
+      }
+      .ship-card .perk-list {
+        margin: 0 0 10px;
+        text-align: left;
       }
       .ship-card canvas {
         width: 100%;
@@ -1478,10 +1955,23 @@
         right: max(14px, env(safe-area-inset-right));
         width: 80px;
         height: 80px;
-        font-size: 0.85rem;
-        font-weight: 800;
         border: 2px solid rgb(255 90 104 / 0.6);
         background: rgb(255 90 104 / 0.18);
+      }
+      #fireBtn:active {
+        background: rgb(255 90 104 / 0.42);
+      }
+      #fireBtn svg {
+        width: 74%;
+        fill: none;
+        stroke: #ffe3e6;
+        stroke-width: 3;
+        stroke-linecap: round;
+        pointer-events: none;
+      }
+      #fireBtn .dot {
+        fill: #ff5a68;
+        stroke: none;
       }
       @media (max-width: 768px), (pointer: coarse) {
         #mobileControls {
@@ -1493,40 +1983,87 @@
       }
       /* Celular: barras finas sin nombres, y todo lo del jefe entre la nave y el mapa */
       @media (max-width: 600px), (max-height: 500px) {
-        /* Mapa estelar: lo justo, para que entren todos los sistemas */
-        #starHead :is(h2, #starScale),
-        #starSuns {
+        .item-slot kbd {
           display: none;
         }
-        .is-locked #starDetail {
-          display: none;
+        #planetTabs {
+          padding: 0 10px;
         }
-        #starHead {
-          top: max(10px, env(safe-area-inset-top));
-          left: 12px;
+        #planetTabs button {
+          padding: 10px 7px;
+          font-size: 0.82rem;
+        }
+        .artifact-buttons button {
+          padding: 9px;
+          font-size: 0.78rem;
+        }
+        .artifact-buttons .main {
+          min-width: 78px;
+        }
+        /* Elección de nave: el dibujo al costado, para que entren dos por pantalla */
+        .ship-card {
+          display: grid;
+          grid-template-columns: repeat(6, 1fr);
+          gap: 0 12px;
+          align-items: center;
+          text-align: left;
+        }
+        .ship-card canvas {
+          grid-area: 1 / 1 / 3 / 3;
+        }
+        .ship-card :is(strong, p) {
+          grid-column: 3 / 7;
+        }
+        .ship-card strong {
+          grid-row: 1;
+          align-self: end;
+        }
+        .ship-card p {
+          grid-row: 2;
+          align-self: start;
+        }
+        .ship-card .ship-stat {
+          grid-column: span 3;
+        }
+        .ship-card :is(.perk-list, small) {
+          grid-column: 1 / 7;
+          margin: 6px 0 0;
+        }
+        /* Mapa estelar */
+        #starTabs button {
+          padding: 9px 15px 12px;
+          font-size: 0.95rem;
         }
         #starPanel {
-          bottom: max(8px, env(safe-area-inset-bottom));
-          gap: 8px 14px;
-          padding: 9px 12px;
+          padding: 16px 20px 14px;
         }
-        #starPanel > div:first-child {
-          flex-basis: 230px;
+        #starName {
+          font-size: 1.45rem;
+        }
+        #starTitle > span {
+          font-size: 0.82rem;
         }
         #starPanel p {
-          font-size: 0.76rem;
-          line-height: 1.3;
+          font-size: 0.88rem;
         }
-        #starFreed,
-        #starDanger {
-          margin-left: 3px;
-          font-size: 0.7rem;
+        #starArms svg {
+          width: 30px;
+          height: 30px;
+          padding: 5px;
+        }
+        #starButtons {
+          margin-top: 10px;
+        }
+        .hud-btn {
+          min-width: 112px;
+          padding: 11px 14px;
+          font-size: 0.88rem;
         }
         .star-node strong {
-          font-size: 0.92rem;
+          font-size: 1.05rem;
         }
         .star-node span {
-          font-size: 0.68rem;
+          font-size: 0.78rem;
         }
         :root {
           --edge: max(10px, env(safe-area-inset-left));
@@ -1610,7 +2147,7 @@
           height: calc(50vh - 165px - var(--notch)); /* termina antes de la nave, que va al centro */
           min-height: 150px;
         }
-        .in-chat :is(#chatBtn, #groupHud, #effects) {
+        .in-chat :is(#gearBtn, #chatBtn, #groupHud, #effects) {
           display: none;
         }
         #playerCount {
@@ -1636,7 +2173,7 @@
           font-size: 0.7rem;
         }
         #hitInfo {
-          bottom: 76px;
+          bottom: 104px;
           max-width: calc(100vw - 20px);
           overflow: hidden;
           text-overflow: ellipsis;
@@ -1682,7 +2219,7 @@
           bottom: max(12px, env(safe-area-inset-bottom));
         }
         #hitInfo {
-          bottom: 72px;
+          bottom: 100px;
         }
         #mapPanel.expanded {
           --map: min(41vw, 88vh);
@@ -1696,7 +2233,7 @@
           min-width: 215px;
           height: calc(100vh - 68px - env(safe-area-inset-bottom));
         }
-        .in-chat :is(#chatBtn, #groupHud, #effects) {
+        .in-chat :is(#gearBtn, #chatBtn, #groupHud, #effects) {
           display: block;
         }
         #inviteBox {
@@ -1705,8 +2242,7 @@
           right: calc(98px + max(10px, env(safe-area-inset-right)));
           transform: none;
         }
-        #planetImage,
-        #starDetail {
+        #planetImage {
           display: none;
         }
         #dialogueText,
@@ -1736,8 +2272,8 @@
       <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
         <p>
-          Elige una nave, libera planetas y averigua a quién perteneció tu nave. Empiezas junto a la estación, en zona
-          segura: cuanto más te alejas del centro, más difícil es.
+          Compraste una nave usada, demasiado barata. De noche, algo golpea siete veces debajo de tu asiento. Libera
+          planetas y averigua de quién era antes.
         </p>
         <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
         <button id="startBtn" class="big-btn">PLAY</button>
@@ -1770,16 +2306,22 @@
             <span>Energía</span><span id="energyValue"></span>
           </div>
         </div>
+        <div id="levelTrack"><div id="levelBar"></div></div>
         <div id="resources">
-          <span title="Puntaje">★ <span id="score">0</span></span>
+          <span title="Nivel del piloto" id="level"></span>
           <span title="Chatarra">◆ <span id="scrap">0</span></span>
           <span id="playerCount"></span>
         </div>
         <div id="missionHud" class="hidden"><span id="missionText"></span> <span id="missionCount"></span></div>
         <div id="groupHud"></div>
-        <button id="chatBtn" title="Chat (Enter)" aria-label="Chat">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H11l-5 4v-4H4z" /></svg>
-        </button>
+        <div id="hudButtons">
+          <button id="gearBtn" title="Equipo (I)" aria-label="Equipo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-5 8 5v8l-8 5-8-5zM4 8l8 5 8-5M12 13v8" /></svg>
+          </button>
+          <button id="chatBtn" title="Chat (Enter)" aria-label="Chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H11l-5 4v-4H4z" /></svg>
+          </button>
+        </div>
         <div id="effects"></div>
         <div id="chatFeed" aria-live="polite"></div>
       </div>
@@ -1832,6 +2374,7 @@
       <div id="hitInfo" class="hidden"></div>
       <div id="weaponBar">
         <div id="weaponName"></div>
+        <div id="itemBar"></div>
         <div id="weaponSlots"></div>
       </div>
 
@@ -1845,6 +2388,10 @@
           <dd>Cambiar arma</dd>
           <dt>E</dt>
           <dd>Aterrizar o entrar</dd>
+          <dt>Z, X, C</dt>
+          <dd>Usar cápsulas</dd>
+          <dt>I</dt>
+          <dd>Equipo y diario</dd>
           <dt>M</dt>
           <dd>Mapa</dd>
           <dt>F</dt>
@@ -1857,7 +2404,13 @@
 
       <div id="mobileControls">
         <div id="dpad"><div id="dpadInner"></div></div>
-        <div id="fireBtn">FUEGO</div>
+        <div id="fireBtn" role="button" aria-label="Disparar">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="14" />
+            <path d="M24 4v12M24 32v12M4 24h12M32 24h12" />
+            <circle class="dot" cx="24" cy="24" r="2.6" />
+          </svg>
+        </div>
       </div>
 
       <div id="dialogueSystem" class="hidden">
@@ -1868,6 +2421,7 @@
             <div id="planetScrap"></div>
           </div>
           <div id="planetTabs"></div>
+          <h3 id="chapterTitle"></h3>
           <p id="dialogueText"></p>
           <div id="planetPanel" hidden></div>
           <div id="dialogueOptions"><button id="takeOffBtn" class="dialogue-btn">Despegar</button></div>
@@ -1885,28 +2439,35 @@
 
       <div id="starMap" class="screen hidden" role="dialog" aria-label="Mapa estelar">
         <canvas id="starCanvas"></canvas>
-        <div id="starHead">
-          <h2>Mapa estelar</h2>
-          <div id="starTabs">
-            <button data-tab="armory">Armería</button>
-            <button data-tab="workshop">Taller</button>
-            <button data-tab="loadout">Equipo</button>
-          </div>
-          <div id="starScale"><span>Fácil</span><i></i><span>Difícil</span></div>
+        <div id="starTabs">
+          <button data-tab="armory">Armería</button>
+          <button data-tab="workshop">Taller</button>
+          <button data-tab="loadout">Equipo <b id="starGear" hidden></b></button>
         </div>
         <div id="starNodes"></div>
-        <div id="starPanel" class="panel">
-          <div>
-            <strong id="starName"></strong> <span id="starDanger"></span> <span id="starFreed"></span>
-            <p id="starDetail"></p>
-            <p id="starSuns"></p>
-            <p id="starArms"></p>
-            <p id="starLock" role="status"></p>
+        <div id="starPanel">
+          <button id="starX" aria-label="Cerrar el mapa">×</button>
+          <div id="starTitle">
+            <strong id="starName"></strong>
+            <span><b id="starDanger"></b> <i>|</i> <span id="starFreed"></span></span>
           </div>
+          <p id="starDetail"></p>
+          <p id="starArms"></p>
+          <p id="starFire"></p>
+          <p id="starLock" role="status"></p>
           <div id="starButtons">
-            <button id="starClose" class="dialogue-btn">Salir</button>
-            <button id="starJump" class="dialogue-btn"></button>
+            <button id="starClose" class="hud-btn">Salir</button>
+            <button id="starJump" class="hud-btn main"></button>
           </div>
+        </div>
+      </div>
+
+      <div id="bookPage" class="screen hidden" role="dialog" aria-labelledby="bookTitle">
+        <div id="bookSheet">
+          <span id="bookKicker"></span>
+          <h2 id="bookTitle"></h2>
+          <div id="bookText"></div>
+          <button id="bookNext" class="hud-btn main"></button>
         </div>
       </div>
 
@@ -1918,13 +2479,14 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=10"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=10"></script>
-    <script src="./quantumfrontier/assets/art.js?v=10"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=10"></script>
-    <script src="./quantumfrontier/assets/story.js?v=10"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=10"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=10"></script>
-    <script src="./quantumfrontier/assets/install.js?v=10"></script>
+    <script src="./quantumfrontier/assets/world.js?v=12"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=12"></script>
+    <script src="./quantumfrontier/assets/art.js?v=12"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=12"></script>
+    <script src="./quantumfrontier/assets/story.js?v=12"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=12"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=12"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=12"></script>
+    <script src="./quantumfrontier/assets/install.js?v=12"></script>
   </body>
 </html>

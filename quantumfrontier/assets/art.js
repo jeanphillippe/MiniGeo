@@ -677,6 +677,7 @@ const PROPS = {
   scrap: () => new THREE.TetrahedronGeometry(1.5, 1).scale(1, 0.5, 1.3),
   crate: () => new THREE.BoxGeometry(3.4, 2, 2.2),
   capsule: () => new THREE.IcosahedronGeometry(1.3, 1),
+  artifact: () => new THREE.OctahedronGeometry(1.7, 0).scale(0.8, 1.15, 0.8),
   mine: () =>
     mergeParts([
       new THREE.SphereGeometry(1.1, 14, 10),
@@ -698,12 +699,18 @@ const propGeometry = (kind) =>
     geometry.userData.shared = true;
     return geometry;
   });
-function createLoot(type) {
+// tone: color de la rareza, en los artefactos
+function createLoot(type, tone) {
   if (type === 'mine') return createProp(propGeometry('mine'), 0x7f93a8, 4, { glow: 0x5cc8ff, metalness: 0.8 });
   const { color } = CONFIG.artifacts[type];
   if (type === 'scrap')
     return createProp(propGeometry('scrap'), 0xd8a860, 3, { glow: color, metalness: 0.75, emissive: 0.15 });
   if (type === 'crate') return createProp(propGeometry('crate'), 0x9a70c8, 5, { glow: color, emissive: 0.25 });
+  if (type === 'artifact') {
+    const loot = createProp(propGeometry('artifact'), tone, 5, { emissive: 0.45, metalness: 0.2 });
+    loot.add(createSprite(ringTexture(), 6.5, { color: tone, additive: true, face: true, order: 10 }));
+    return loot;
+  }
   const loot = createProp(propGeometry('capsule'), color, 4, { emissive: 0.7, metalness: 0.1 });
   loot.add(createSprite(ringTexture(), 5.4, { color, additive: true, face: true, order: 10 }));
   return loot;

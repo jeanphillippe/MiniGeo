@@ -1,6 +1,7 @@
 /*
  * Quantum Frontier: viajar entre sistemas
- * StarMap: mapa estelar que se abre desde la estación, con los sistemas de world.js y el color de su dificultad.
+ * StarMap: mapa estelar que se abre desde la estación, con los sistemas de world.js. El marco, la brújula, las nebulosas y los
+ *   sistemas se dibujan en el canvas; los textos y botones son HTML encima.
  * Warp: el salto. Usa el mismo tiempo que el juego, en pasos de 1/60 s: carga, despegue, túnel y llegada.
  * Se carga después de art.js y antes de quantumfrontier.js.
  */
@@ -12,9 +13,10 @@ class StarMap {
     this.screen = document.getElementById('starMap');
     this.canvas = document.getElementById('starCanvas');
     this.ctx = this.canvas.getContext('2d');
+    this.panel = document.getElementById('starPanel');
     this.isOpen = false;
     this.selected = null;
-    document.getElementById('starClose').addEventListener('click', () => this.leave());
+    ['starClose', 'starX'].forEach((id) => document.getElementById(id).addEventListener('click', () => this.leave()));
     document.querySelectorAll('#starTabs button').forEach((button) => {
       button.addEventListener('click', () => game.openStationServices(button.dataset.tab));
     });
@@ -39,8 +41,8 @@ class StarMap {
     const { conquered } = this.game.progress;
     this.here = this.game.world.id;
     this.systems = Object.entries(QFWorld.SYSTEMS).map(([id, system]) => {
-      const node = document.createElement('button');
-      node.className = 'star-node';
+      const button = document.createElement('button');
+      button.className = 'star-node';
       const sky = skyFor(system.level);
       const isOpen = id === this.here || QFWorld.isOpen(id, conquered);
       const free = QFWorld.freedIn(id, conquered);
@@ -50,13 +52,14 @@ class StarMap {
       if (id === this.here) note.textContent = 'Estás aquí';
       else if (!isOpen) note.textContent = 'Ruta cerrada';
       else note.textContent = free === system.planets.length ? 'Liberado' : `Dificultad ${sky.name.toLowerCase()}`;
-      node.append(name, note);
-      node.classList.toggle('locked', !isOpen);
-      node.style.setProperty('--sky', cssColor(sky.color));
-      node.addEventListener('click', () => this.select(id));
-      return { id, ...system, sky, node, free, isOpen };
+      button.append(name, note);
+      button.classList.toggle('here', id === this.here);
+      button.classList.toggle('open', isOpen && id !== this.here);
+      button.style.setProperty('--sky', cssColor(sky.color));
+      button.addEventListener('click', () => this.select(id));
+      return { id, ...system, sky, node: button, free, isOpen };
     });
-    document.getElementById('starNodes').replaceChildren(...this.systems.map(({ node }) => node));
+    document.getElementById('starNodes').replaceChildren(...this.systems.map((system) => system.node));
     this.isOpen = true;
     this.screen.classList.remove('hidden');
     // Ya elegido: el más fácil de los que se pueden visitar y todavía no se empezaron
@@ -78,30 +81,29 @@ class StarMap {
   select(id) {
     this.selected = this.systems.find((system) => system.id === id);
     this.selectedAt = performance.now();
-    const { name, detail, planets, suns, sky, free, isOpen } = this.selected;
+    const { name, detail, planets, sky, free, isOpen } = this.selected;
     this.systems.forEach((system) => system.node.classList.toggle('active', system.id === id));
     const set = (key, text) => (document.getElementById(key).textContent = text);
     set('starName', name);
     const levels = planets.map((_, i) => QFWorld.planetLevel(this.selected, i));
     set('starDanger', `Peligro ${Math.min(...levels)} a ${Math.max(...levels)}`);
     set('starFreed', `${free} de ${planets.length} liberados`);
-    document.getElementById('starPanel').style.setProperty('--sky', cssColor(sky.color));
+    this.panel.style.setProperty('--sky', cssColor(sky.color));
     set('starDetail', `${detail}.`);
-    const names = suns.map(({ kind }) => QFWorld.SUNS[kind].name.toLowerCase());
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0];
-    set('starSuns', `${suns.length === 1 ? 'Un sol' : `${suns.length} soles`}: ${list}.`);
     this.showWeapons(id);
+    this.showFire();
     this.showLock();
     const button = document.getElementById('starJump');
-    button.disabled = !this.canReach(id);
-    button.textContent = id === this.here ? 'Estás aquí' : isOpen ? `Saltar a ${name}` : 'Ruta cerrada';
+    const canGo = this.canReach(id);
+    button.disabled = !canGo;
+    button.classList.toggle('go', canGo);
+    button.textContent = id === this.here ? 'Estás aquí' : canGo ? 'Saltar' : isOpen ? 'Fuera de alcance' : 'Ruta cerrada';
     // El cartel cambia de alto según el sistema: el mapa se acomoda para que no tape ninguno
-    if (this.back && document.getElementById('starPanel').offsetHeight !== this.panelHeight) this.layout();
+    if (this.back && this.panel.offsetHeight !== this.panelHeight) this.layout();
   }
-  // Armas que solo se consiguen en ese sistema. Las que faltan se ven apagadas
+  // Armas que solo se consiguen en ese sistema. Las que ya se tienen, con borde entero
   showWeapons(id) {
     const { weapons } = this.game.progress;
-    const list = document.getElementById('starArms');
     const label = document.createElement('span');
     label.textContent = 'Solo aquí:';
     const icons = EXCLUSIVE_WEAPONS[id].map((weapon) => {
@@ -117,7 +119,19 @@ class StarMap {
       icon.prepend(title);
       return icon;
     });
-    list.replaceChildren(label, ...icons);
+    document.getElementById('starArms').replaceChildren(label, ...icons);
+  }
+  // Con qué disparan allí: sirve para elegir los artefactos antes de saltar
+  showFire() {
+    const { fire } = this.selected;
+    const types = fire ? [fire] : Object.values(QFWorld.SIDES).map(({ type }) => type);
+    const parts = types.flatMap((type, i) => {
+      const word = document.createElement('b');
+      word.textContent = QFWorld.DAMAGE_TYPES[type].name.toLowerCase();
+      word.style.setProperty('--fire', cssColor(QFWorld.DAMAGE_TYPES[type].color));
+      return i ? [' y ', word] : [word];
+    });
+    document.getElementById('starFire').replaceChildren('Daño enemigo: ', ...parts);
   }
   // Qué falta para abrir la ruta
   showLock() {
@@ -128,11 +142,10 @@ class StarMap {
     const steps = QFWorld.missingFor(id, conquered).map(([from, count]) => {
       return `${count} planetas de ${SYSTEMS[from].name} (llevas ${QFWorld.freedIn(from, conquered)})`;
     });
-    this.screen.classList.toggle('is-locked', !isOpen);
     if (!isOpen) lock.textContent = `Para abrir la ruta libera ${steps.join(' y ')}.`;
     else if (id !== this.here && this.isFar(id, this.here)) {
       const gates = SYSTEMS[id].needs.map(([from]) => SYSTEMS[from].name);
-      lock.textContent = `Está fuera de alcance: solo se salta desde ${gates.join(' o ')}.`;
+      lock.textContent = `Solo se salta desde ${gates.join(' o ')}.`;
     } else lock.textContent = '';
   }
   jump() {
@@ -144,75 +157,284 @@ class StarMap {
     this.game.travel(id, dx, dy); // la nave sale hacia donde está el sistema en el mapa
   }
 
-  // Ubica los sistemas. En una pantalla vertical el mapa se da vuelta
+  // ---------- Medidas ----------
+  // box: la ventana con las estrellas. Vertical u horizontal cambian el lugar de los sistemas; en un celular acostado el
+  // cartel pasa al costado
   layout() {
     this.width = this.canvas.clientWidth;
     this.height = this.canvas.clientHeight;
+    const { width, height, panel } = this;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = this.width * ratio;
-    this.canvas.height = this.height * ratio;
+    this.canvas.width = width * ratio;
+    this.canvas.height = height * ratio;
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.panelHeight = document.getElementById('starPanel').offsetHeight;
-    const top = document.getElementById('starHead').offsetHeight + 18;
-    const room = this.height - top - this.panelHeight - 16;
-    const vertical = this.height > this.width;
-    const rows = this.systems.map(({ chart }) => chart[vertical ? 0 : 1]);
+    const isTall = height > width;
+    this.screen.classList.toggle('is-low', !isTall && height <= 500);
+    const isLow = !isTall && height <= 500;
+    this.panelHeight = panel.offsetHeight;
+    const tabs = document.getElementById('starTabs');
+    this.tabs = { x: tabs.offsetLeft - 4, y: tabs.offsetTop - 4, w: tabs.offsetWidth + 8, h: tabs.offsetHeight + 6 };
+    const edge = isTall ? Math.max(10, Math.min(22, width * 0.035)) : 14;
+    const top = this.tabs.y + this.tabs.h + 8;
+    const side = isLow ? panel.offsetWidth + 14 : 0;
+    const bottom = isLow ? 12 : height - panel.offsetTop + 10;
+    this.box = { x: edge, y: top, w: width - edge * 2 - side, h: height - top - bottom };
+    this.compass = { x: width - edge - 34 - (isLow ? side : 0), y: Math.max(38, this.tabs.y + this.tabs.h / 2 + 2), r: 27 };
+
+    const { box } = this;
+    const at = this.systems.map(({ chart }) => chart[isTall ? 0 : 1]);
+    const rows = at.map(([, y]) => y);
     const [first, last] = [Math.min(...rows), Math.max(...rows)];
-    // Lo más grande que entre sin que un nombre pise al sistema de abajo. Vertical: cuatro filas; horizontal: dos
-    const span = (size) => room - (44 * size + 8) - (54 * size + 42);
-    let size = 1;
-    while (size > 0.4 && span(size) * (vertical ? 0.32 : 1) < 84 * size + 38) size -= 0.02;
-    this.size = size;
-    this.screen.style.setProperty('--node', this.size);
-    this.systems.forEach((system) => {
-      const [x, y] = vertical ? [system.chart[1], system.chart[0]] : system.chart;
-      system.x = this.width * x;
-      system.y = top + 44 * size + 8 + (span(size) * (y - first)) / (last - first);
+    // Lo más grande que entre sin que un nombre pise al sistema de abajo
+    const above = (k) => 38 * k + 10;
+    const below = (k) => 34 * k + 50;
+    let k = Math.min(1.3, box.w / (isTall ? 430 : 700));
+    const gap = Math.min(...at.flatMap(([x, y], i) => at.slice(i + 1).filter((o) => Math.abs(o[0] - x) < 0.22).map((o) => Math.abs(o[1] - y))));
+    while (k > 0.42 && ((box.h - above(k) - below(k)) * gap) / (last - first) < 74 * k + 44) k -= 0.02;
+    this.size = k;
+    this.screen.style.setProperty('--node', k);
+    this.systems.forEach((system, i) => {
+      const [x, y] = at[i];
+      const margin = 66 * k + 4;
+      system.x = Math.max(box.x + margin, Math.min(box.x + box.w - margin, box.x + box.w * x));
+      system.y = box.y + above(k) + ((box.h - above(k) - below(k)) * (y - first)) / (last - first);
       system.node.style.transform = `translate(${system.x}px, ${system.y}px) translate(-50%, -50%)`;
     });
-    this.back = this.paintSky(ratio);
+    this.back = this.paintBack(ratio);
   }
-  // Fondo fijo: estrellas y una nebulosa por sistema, del color de su dificultad
-  paintSky(ratio) {
+
+  // ---------- Fondo fijo: marco, nebulosas y estrellas ----------
+  paintBack(ratio) {
     const back = document.createElement('canvas');
     back.width = this.canvas.width;
     back.height = this.canvas.height;
     const ctx = back.getContext('2d');
     ctx.scale(ratio, ratio);
-    const random = seeded(41);
-    const { width, height } = this;
-    ctx.fillStyle = '#02030a';
+    const { width, height, box } = this;
+    const metal = ctx.createLinearGradient(0, 0, 0, height);
+    metal.addColorStop(0, '#12222d');
+    metal.addColorStop(0.5, '#0a161f');
+    metal.addColorStop(1, '#0d1b25');
+    ctx.fillStyle = metal;
     ctx.fillRect(0, 0, width, height);
+    this.paintConsole(ctx);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x, box.y, box.w, box.h);
+    ctx.clip();
+    this.paintSky(ctx);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(70, 130, 155, 0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+    this.paintCompass(ctx);
+    const { tabs, panel } = this;
+    this.paintPlate(ctx, tabs, { cut: 12, notch: 0, glow: 0.25 });
+    const { left, top, width: w, height: h } = panel.getBoundingClientRect();
+    this.paintPlate(ctx, { x: left, y: top, w, h }, { cut: 16, notch: 8, glow: 1 });
+    return back;
+  }
+  // Líneas de la consola alrededor de la ventana
+  paintConsole(ctx) {
+    const { box, width } = this;
+    ctx.strokeStyle = 'rgba(95, 165, 190, 0.32)';
+    ctx.lineWidth = 1;
+    const line = (...points) => {
+      ctx.beginPath();
+      points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+    };
+    const [left, right, top, bottom] = [box.x - 5, box.x + box.w + 5, box.y - 4, box.y + box.h + 4];
+    line([left, top + 90], [left, top + 12], [left + 10, top]);
+    line([right, top + 130], [right, top + 12], [right - 10, top], [right - 70, top]);
+    line([left, bottom - 70], [left, bottom - 10], [left + 8, bottom]);
+    line([right, bottom - 100], [right, bottom - 10], [right - 8, bottom]);
+    const end = this.compass.x - 40;
+    const start = this.tabs.x + this.tabs.w + 12;
+    if (end - start > 50) {
+      line([start, 14], [end, 14], [end + 8, 22]);
+      line([start, 20], [start + 34, 20]);
+    }
+    ctx.fillStyle = 'rgba(95, 200, 230, 0.4)';
+    for (let i = 0; i < 9; i++) ctx.fillRect(width - 5, box.y + 44 + i * 9, 3, 5);
+  }
+  // Placa de esquinas cortadas con las puntas encendidas, para las solapas y el cartel
+  paintPlate(ctx, { x, y, w, h }, { cut, notch, glow }) {
+    const middle = notch ? [
+      [x + w * 0.29, y],
+      [x + w * 0.29 + notch, y + notch],
+      [x + w * 0.71 - notch, y + notch],
+      [x + w * 0.71, y]
+    ] : [];
+    const points = [
+      [x + cut, y],
+      ...middle,
+      [x + w - (notch ? cut : 0), y],
+      [x + w, y + (notch ? cut : 0)],
+      [x + w, y + h - cut],
+      [x + w - cut, y + h],
+      [x + (notch ? cut : 0), y + h],
+      [x, y + h - (notch ? cut : 0)],
+      [x, y + cut]
+    ];
+    ctx.save();
+    ctx.beginPath();
+    points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    const fill = ctx.createLinearGradient(0, y, 0, y + h);
+    fill.addColorStop(0, '#173846');
+    fill.addColorStop(0.5, '#0e2430');
+    fill.addColorStop(1, '#0b1b25');
+    ctx.fillStyle = fill;
+    ctx.shadowColor = `rgba(80, 200, 240, ${glow * 0.6})`;
+    ctx.shadowBlur = 16;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(110, 190, 215, 0.6)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    if (notch) {
+      // Renglones muy tenues, como los de una pantalla
+      ctx.clip();
+      ctx.fillStyle = 'rgba(140, 220, 245, 0.022)';
+      for (let row = y; row < y + h; row += 4) ctx.fillRect(x, row, w, 1);
+      ctx.restore();
+      ctx.save();
+      ctx.shadowColor = '#4fd4ff';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#9beaff';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      const arm = 30;
+      [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, sx, sy]) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + sy * (cut + arm));
+        ctx.lineTo(cx, cy + sy * cut);
+        ctx.lineTo(cx + sx * cut, cy);
+        ctx.lineTo(cx + sx * (cut + arm), cy);
+        ctx.stroke();
+      });
+      ctx.fillStyle = 'rgba(80, 150, 175, 0.55)';
+      ctx.shadowBlur = 0;
+      ctx.fillRect(x + w * 0.31 + notch, y + 1, w * 0.38 - notch * 2, 3);
+    }
+    ctx.restore();
+  }
+  paintCompass(ctx) {
+    const { x, y, r } = this.compass;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = 'rgba(160, 200, 215, 0.55)';
+    ctx.fillStyle = 'rgba(10, 24, 33, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 24; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 12);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(0, -r + (i % 6 ? 3 : 6));
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Rosa de ocho puntas: las cuatro principales, más largas
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 4);
+      const reach = i % 2 ? r * 0.42 : r * 0.82;
+      [['#d5e4ea', 1], ['#5f7d8a', -1]].forEach(([tone, way]) => {
+        ctx.fillStyle = tone;
+        ctx.beginPath();
+        ctx.moveTo(0, -reach);
+        ctx.lineTo(way * r * 0.13, -r * 0.13);
+        ctx.lineTo(0, 0);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+    ctx.fillStyle = '#9fb6c1';
+    ctx.font = '600 9px Oxanium, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['O', -1, 0]].forEach(([letter, dx, dy]) => ctx.fillText(letter, dx * (r + 7), dy * (r + 7)));
+    ctx.restore();
+  }
+  // Nubes de varios colores, estrellas y algún planeta perdido
+  paintSky(ctx) {
+    const { box } = this;
+    const random = seeded(41);
+    ctx.fillStyle = '#020307';
+    ctx.fillRect(box.x, box.y, box.w, box.h);
     ctx.globalCompositeOperation = 'lighter';
-    const size = Math.min(width, height);
+    const reach = Math.sqrt(box.w * box.h);
     const cloud = (x, y, r, hex, alpha) => {
       const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
       gradient.addColorStop(0, rgba(hex, alpha));
-      gradient.addColorStop(0.5, rgba(hex, alpha * 0.4));
+      gradient.addColorStop(0.5, rgba(hex, alpha * 0.38));
       gradient.addColorStop(1, rgba(hex, 0));
       ctx.fillStyle = gradient;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    this.systems.forEach(({ x, y, sky, isOpen }) => {
-      const strength = isOpen ? 1 : 0.4; // lo que no se puede visitar se ve apagado
-      for (let i = 0; i < 80; i++) {
+    const place = (x, y) => [box.x + box.w * x, box.y + box.h * y];
+    // [x, y, color, fuerza, ancho]
+    [
+      [0.42, 0.14, 0x1450c8, 1, 0.3],
+      [0.1, 0.36, 0x127a30, 0.75, 0.22],
+      [0.84, 0.36, 0x6a28a8, 0.8, 0.26],
+      [0.94, 0.68, 0x4a22b0, 0.7, 0.2],
+      [0.64, 0.8, 0xb01410, 0.95, 0.27],
+      [0.14, 0.62, 0x8a3c0c, 0.6, 0.2],
+      [0.5, 0.45, 0x402040, 0.6, 0.3],
+      [0.2, 0.9, 0x1c4488, 0.5, 0.2]
+    ].forEach(([x, y, hex, force, spread]) => {
+      const [cx, cy] = place(x, y);
+      cloud(cx, cy, reach * spread * 1.3, hex, 0.28 * force);
+      for (let i = 0; i < 46; i++) {
         const angle = random() * Math.PI * 2;
-        const away = random() ** 0.7 * size * 0.27;
-        const hex = sky.nebula[i % 4 === 0 ? 2 : i % 4 === 1 ? 3 : 1];
-        const [cx, cy] = [x + Math.cos(angle) * away * 1.35, y + Math.sin(angle) * away * 0.8];
-        cloud(cx, cy, size * (0.025 + random() ** 2 * 0.15), hex, (0.05 + random() * 0.14) * strength);
+        const away = random() ** 0.75 * reach * spread;
+        const size = reach * (0.02 + random() ** 2 * 0.13);
+        cloud(cx + Math.cos(angle) * away * 1.15, cy + Math.sin(angle) * away * 0.85, size, hex, (0.05 + random() * 0.13) * force);
       }
     });
-    for (let i = 0; i < (width * height) / 2200; i++) {
-      const dim = 0.15 + random() ** 3 * 0.85;
-      const r = 0.4 + random() ** 6 * 1.4;
-      ctx.fillStyle = `rgba(${200 + random() * 55}, ${215 + random() * 40}, 255, ${dim})`;
+    const tints = ['200, 220, 255', '255, 214, 160', '160, 240, 255', '190, 255, 170'];
+    for (let i = 0; i < (box.w * box.h) / 1500; i++) {
+      const [x, y] = place(random(), random());
+      const tint = random() < 0.12 ? tints[Math.floor(random() * 4)] : '215, 228, 255';
+      ctx.fillStyle = `rgba(${tint}, ${0.12 + random() ** 3 * 0.88})`;
       ctx.beginPath();
-      ctx.arc(random() * width, random() * height, r, 0, Math.PI * 2);
+      ctx.arc(x, y, 0.35 + random() ** 7 * 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
-    return back;
+    ctx.globalCompositeOperation = 'source-over';
+    [[0.18, 0.31, 9, '#5d6f7c'], [0.83, 0.79, 7, '#8b8582'], [0.36, 0.035, 5, '#66727f']].forEach(([x, y, r, tone]) => {
+      const [cx, cy] = place(x, y);
+      const ball = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.4, 0, cx, cy, r * 1.15);
+      ball.addColorStop(0, tone);
+      ball.addColorStop(1, '#0b0f14');
+      ctx.fillStyle = ball;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * Math.max(0.8, this.size), 0, Math.PI * 2);
+      ctx.fill();
+    });
+    // Rutas viejas, sin destino
+    ctx.setLineDash([1, 6]);
+    ctx.strokeStyle = 'rgba(180, 205, 230, 0.22)';
+    [[0.26, 0.29, 0.44, 0.15], [0.05, 0.75, 0.3, 0.98], [0.7, 0.95, 0.99, 0.82]].forEach(([x1, y1, x2, y2]) => {
+      ctx.beginPath();
+      ctx.moveTo(...place(x1, y1));
+      ctx.lineTo(...place(x2, y2));
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
   }
+
+  // ---------- Dibujo de cada cuadro ----------
   loop() {
     if (!this.isOpen) return;
     this.draw(performance.now());
@@ -220,90 +442,137 @@ class StarMap {
   }
   draw(now) {
     const { ctx, width, height, systems, selected } = this;
+    const k = this.size;
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(this.back, 0, 0, width, height);
     const from = systems.find(({ id }) => id === this.here);
-    // Rutas conocidas y, encima, la elegida
-    ctx.lineWidth = 1;
+    // De un borde de las órbitas al otro, para que la línea no cruce los dibujos
+    const route = (a, b, grow = 1) => {
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const length = Math.hypot(dx, dy) || 1;
+      const start = 54 * k;
+      const end = Math.max(start, length - 54 * k) * grow + start * (1 - grow);
+      ctx.beginPath();
+      ctx.moveTo(a.x + (dx / length) * start, a.y + (dy / length) * start);
+      ctx.lineTo(a.x + (dx / length) * end, a.y + (dy / length) * end);
+      ctx.stroke();
+    };
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 4]);
     systems.forEach((system) =>
       system.needs.forEach(([id]) => {
-        const origin = systems.find((other) => other.id === id);
-        ctx.setLineDash(system.isOpen ? [] : [2, 7]);
-        ctx.strokeStyle = system.isOpen ? rgba(system.sky.color, 0.55) : 'rgba(190, 215, 255, 0.3)';
-        ctx.beginPath();
-        ctx.moveTo(origin.x, origin.y);
-        ctx.lineTo(system.x, system.y);
-        ctx.stroke();
+        ctx.strokeStyle = system.isOpen ? 'rgba(170, 215, 255, 0.85)' : 'rgba(190, 210, 230, 0.42)';
+        route(systems.find((other) => other.id === id), system);
       })
     );
-    ctx.globalCompositeOperation = 'lighter';
-    if (this.canReach(selected.id)) {
-      const grow = Math.min(1, (now - this.selectedAt) / 450);
-      const [dx, dy] = [(selected.x - from.x) * grow, (selected.y - from.y) * grow];
+    const canGo = this.canReach(selected.id);
+    if (canGo) {
       ctx.setLineDash([12, 8]);
       ctx.lineDashOffset = -now / 28;
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = cssColor(selected.sky.color);
-      ctx.beginPath();
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(from.x + dx, from.y + dy);
-      ctx.stroke();
+      ctx.strokeStyle = '#6fd8ff';
+      route(from, selected, Math.min(1, (now - this.selectedAt) / 450));
+      ctx.lineDashOffset = 0;
     }
     ctx.setLineDash([]);
     systems.forEach((system) => this.drawSystem(system, now));
-    ctx.globalCompositeOperation = 'source-over';
-    // La nave, sobre el sistema actual
-    const aim = !this.canReach(selected.id) ? 0 : Math.atan2(selected.y - from.y, selected.x - from.x) + Math.PI / 2;
+    // La nave, sobre el sistema actual. Apunta al destino elegido
     ctx.save();
     ctx.translate(from.x, from.y);
-    ctx.rotate(aim);
-    ctx.translate(0, -46 * this.size);
-    arrowPath(ctx, 9);
-    ctx.fillStyle = '#5ff2ff';
+    if (canGo) ctx.rotate(Math.atan2(selected.y - from.y, selected.x - from.x) + Math.PI / 2);
+    ctx.translate(0, -60 * k - 2 * Math.sin(now / 420));
+    arrowPath(ctx, 10);
+    ctx.fillStyle = '#7fd8ff';
     ctx.strokeStyle = '#04222c';
     ctx.lineWidth = 3;
+    ctx.shadowColor = '#4fc8ff';
+    ctx.shadowBlur = 10;
     ctx.stroke();
     ctx.fill();
     ctx.restore();
   }
-  drawSystem({ x, y, suns, planets, sky, id, isOpen, still }, now) {
+  drawSystem({ x, y, suns, planets, id, isOpen, still }, now) {
     const { ctx, size: k } = this;
-    ctx.globalAlpha = isOpen ? 1 : 0.45;
+    const flat = 0.63; // cuánto se achatan las órbitas
+    const disc = 50 * k;
+    ctx.save();
+    ctx.translate(x, y);
+    if (id === this.selected.id) {
+      // Paréntesis alrededor del elegido
+      ctx.strokeStyle = 'rgba(110, 175, 255, 0.95)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#4f9bff';
+      ctx.shadowBlur = 8;
+      [0, Math.PI].forEach((side) => {
+        ctx.beginPath();
+        ctx.arc(0, 0, disc * 1.2, side - 0.62, side + 0.62);
+        ctx.stroke();
+      });
+      ctx.shadowBlur = 0;
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, disc * 1.2);
+      halo.addColorStop(0, 'rgba(40, 110, 255, 0.4)');
+      halo.addColorStop(1, 'rgba(40, 110, 255, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(-disc * 1.2, -disc * 1.2, disc * 2.4, disc * 2.4);
+    }
+    ctx.globalAlpha = isOpen ? 1 : 0.8;
     const glow = (gx, gy, r, hex, alpha) => {
       const gradient = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-      gradient.addColorStop(0, rgba(0xffffff, alpha * 0.8));
-      gradient.addColorStop(0.18, rgba(hex, alpha));
-      gradient.addColorStop(0.45, rgba(hex, alpha * 0.25));
+      gradient.addColorStop(0, rgba(0xffffff, alpha));
+      gradient.addColorStop(0.3, rgba(hex, alpha));
       gradient.addColorStop(1, rgba(hex, 0));
       ctx.fillStyle = gradient;
       ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
     };
-    if (id === this.selected.id) {
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = cssColor(sky.color);
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.arc(x, y, 54 * k, now / 1600 + (i * Math.PI * 2) / 3, now / 1600 + (i * Math.PI * 2) / 3 + 1.3);
-        ctx.stroke();
-      }
-    }
+    // Órbitas: una por planeta y las que falten hasta seis, para que se lea como un sistema
+    const rings = Math.max(6, planets.length);
+    const ringAt = (i) => disc * (0.4 + (0.6 * i) / (rings - 1));
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(200, 220, 255, 0.28)';
-    planets.forEach((planet, i) => {
-      const orbit = (20 + (i * 22) / planets.length) * k;
+    for (let i = 0; i < rings; i++) {
+      ctx.strokeStyle = `rgba(205, 222, 245, ${id === this.here ? 0.55 : 0.36})`;
       ctx.beginPath();
-      ctx.ellipse(x, y, orbit, orbit * QFWorld.TILT, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, ringAt(i), ringAt(i) * flat, 0, 0, Math.PI * 2);
       ctx.stroke();
-      const angle = planet.start + now / (1500 + i * 700);
-      glow(x + Math.cos(angle) * orbit, y + Math.sin(angle) * orbit * QFWorld.TILT, 5, PLANET_LOOKS[planet.name].air, 0.9);
-    });
-    suns.forEach((sun) => {
-      const away = (still ? 15 : suns.length > 1 ? 7 + suns.length * 2.5 : 0) * k;
-      const angle = sun.start + (still ? 0 : now / 2600);
-      const size = (8 + Math.sqrt(sun.radius) * (suns.length > 1 ? 1.7 : 2.6)) * k;
-      glow(x + Math.cos(angle) * away, y + Math.sin(angle) * away * QFWorld.TILT, size, SUN_LOOKS[sun.kind].colors[1], 1);
-    });
-    ctx.globalAlpha = 1;
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    const drawPlanet = (planet, i, isFront) => {
+      const angle = planet.start + now / (2200 + i * 900);
+      if (Math.sin(angle) > 0 !== isFront) return;
+      const ring = ringAt(rings - planets.length + i);
+      glow(Math.cos(angle) * ring, Math.sin(angle) * ring * flat, 4.4 * Math.max(0.8, k), PLANET_LOOKS[planet.name].air, 1);
+    };
+    planets.forEach((planet, i) => drawPlanet(planet, i, false));
+    ctx.globalCompositeOperation = 'source-over';
+    // Soles: una bola con luz propia. De atrás hacia adelante
+    const many = suns.length > 1;
+    suns
+      .map((sun) => {
+        const away = many ? (still ? 15 : 8 + suns.length * 2) * k : 0;
+        const angle = sun.start + (still ? 0 : now / 3200);
+        const r = (many ? 4.5 + Math.sqrt(sun.radius) * 0.75 : 7 + Math.sqrt(sun.radius) * 0.8) * k;
+        return { sun, r, sx: Math.cos(angle) * away, sy: Math.sin(angle) * away * 0.75 };
+      })
+      .sort((a, b) => a.sy - b.sy)
+      .forEach(({ sun, r, sx, sy }) => {
+        const [light, body, rim] = SUN_LOOKS[sun.kind].colors;
+        const aura = ctx.createRadialGradient(sx, sy, r * 0.6, sx, sy, r * 2.3);
+        aura.addColorStop(0, rgba(body, 0.6));
+        aura.addColorStop(1, rgba(body, 0));
+        ctx.fillStyle = aura;
+        ctx.fillRect(sx - r * 2.3, sy - r * 2.3, r * 4.6, r * 4.6);
+        const ball = ctx.createRadialGradient(sx - r * 0.25, sy - r * 0.3, 0, sx, sy, r);
+        ball.addColorStop(0, rgba(light, 1));
+        ball.addColorStop(0.55, rgba(body, 1));
+        ball.addColorStop(0.9, rgba(rim, 0.9));
+        ball.addColorStop(1, rgba(rim, 0));
+        ctx.fillStyle = ball;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    ctx.globalCompositeOperation = 'lighter';
+    planets.forEach((planet, i) => drawPlanet(planet, i, true));
+    ctx.restore();
   }
 }
 

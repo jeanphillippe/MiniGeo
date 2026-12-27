@@ -1765,7 +1765,7 @@ class ShipPreview {
   render(template) {
     const ship = ShipFactory.assemble(template);
     ship.rotation.y = 0.6;
-    const half = ship.userData.size * 0.52;
+    const half = ship.userData.size * 0.64;
     Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half });
     this.camera.updateProjectionMatrix();
     this.scene.add(ship);

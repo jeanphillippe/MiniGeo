@@ -24,9 +24,19 @@ Todos los textos que se leen en el juego, copiados tal cual. En el juego se desc
 
 **Pantalla de inicio**
 
-> Compraste una nave usada, demasiado barata. De noche, algo golpea siete veces debajo de tu asiento. Libera planetas y averigua de quién era antes.
+> De noche, algo golpea siete veces debajo de tu asiento.
 
-**Prólogo** (al empezar una partida)
+**Prólogo**
+
+**En vuelo**, una frase por vez:
+
+> Compré esta nave usada. Demasiado barata.
+>
+> De noche hace ruidos.
+>
+> Siete golpes, debajo de mi asiento. *(se oyen los siete golpes)*
+
+**En el Diario**
 
 > Compré la nave porque era barata. Demasiado barata. El vendedor no quiso subir a probarla conmigo.
 >
@@ -146,7 +156,13 @@ Misiones:
 
 > Bosques de hongos y océanos sin luz.
 
-**Al llegar por primera vez**
+**En vuelo**, una frase por vez:
+
+> “Los que fueron a mirar no volvieron a contarlo.”
+>
+> La nave ya había elegido el rumbo.
+
+**En el Diario**
 
 > En la estación de Nyx compré un mapa con la mitad en blanco.
 >
@@ -226,9 +242,17 @@ Misiones:
 
 **Leyenda del mapa estelar**
 
-> Cristales que guardan sonidos y torres que responden.
+> Cristales que guardan sonidos.
 
-**Al llegar por primera vez**
+**En vuelo**, una frase por vez:
+
+> Lyra se oye antes de verse.
+>
+> Por primera vez, nada golpea debajo de mi asiento.
+>
+> También está escuchando.
+
+**En el Diario**
 
 > Lyra se oye antes de verse. Son miles de torres y todas suenan.
 >
@@ -289,9 +313,15 @@ Misiones:
 
 **Leyenda del mapa estelar**
 
-> Laboratorios abandonados donde siempre atardece.
+> Laboratorios donde siempre atardece.
 
-**Al llegar por primera vez**
+**En vuelo**, una frase por vez:
+
+> Aquí trabajaban novecientas personas.
+>
+> Alguien dejó una luz encendida.
+
+**En el Diario**
 
 > En Vesper el sol siempre está por ponerse. Hace diez años trabajaban aquí novecientas personas.
 >
@@ -354,7 +384,13 @@ Misiones:
 
 > Un cinturón de rocas y ruinas armadas.
 
-**Al llegar por primera vez**
+**En vuelo**, una frase por vez:
+
+> “No digas R.”, me advirtieron.
+>
+> “Él todavía la busca.”
+
+**En el Diario**
 
 > “Un consejo”, me dijo el encargado de la estación de Keth. “No cuentes de dónde vienes. No preguntes por nadie. Y no digas R.”
 >
@@ -430,9 +466,17 @@ Misiones:
 
 **Leyenda del mapa estelar**
 
-> Dos civilizaciones en guerra: energía al oeste, ácido al este.
+> Dos civilizaciones en guerra.
 
-**Al llegar por primera vez**
+**En vuelo**, una frase por vez:
+
+> Dos ejércitos, y una línea en el medio.
+>
+> Algo tiembla debajo de mi asiento.
+>
+> Reconoció las voces.
+
+**En el Diario**
 
 > El mapa de Vharok tiene una línea en el medio. De un lado está el Dominio Ion. Del otro, el Enjambre Sarn. Llevan diez años disparándose y la línea sigue en el mismo lugar.
 >

@@ -565,16 +565,42 @@ class Book {
   static flagOf(planet) {
     return `visited_${planet.toLowerCase().split(' ')[0]}`; // "Asteria Prime" marca visited_asteria
   }
-  // Muestra una página la primera vez. Si ya se leyó sigue de largo
+  // La primera vez: frases cortas mientras se vuela, sin frenar el juego. Solo el final ocupa la pantalla
   show(id, then = () => {}) {
-    const { pages } = this.game.progress;
-    if (pages.includes(id) || !PAGES[id]?.text) {
+    const { progress } = this.game;
+    const page = PAGES[id];
+    if (progress.pages.includes(id) || !page?.text) {
       then();
       return;
     }
-    pages.push(id);
-    this.game.progress.save();
-    this.open(id, then);
+    progress.pages.push(id);
+    progress.save();
+    if (!page.lines) {
+      this.open(id, then);
+      return;
+    }
+    then();
+    this.narrate(page.lines);
+  }
+  narrate(lines) {
+    clearTimeout(this.timer);
+    const box = document.getElementById('narration');
+    const [line, ...rest] = lines;
+    if (!line || !this.game.gameStarted) {
+      box.classList.add('hidden');
+      return;
+    }
+    const { text, knocks } = typeof line === 'string' ? { text: line } : line;
+    box.classList.add('hidden');
+    this.timer = setTimeout(() => {
+      box.textContent = text;
+      box.classList.remove('hidden');
+      if (knocks) {
+        this.game.audioManager.push(0.35, 1.6);
+        this.game.audioManager.playKnocks();
+      }
+      this.timer = setTimeout(() => this.narrate(rest), 1500 + text.length * 45);
+    }, 450);
   }
   open(id, then = () => {}) {
     const { part, title, text } = PAGES[id];

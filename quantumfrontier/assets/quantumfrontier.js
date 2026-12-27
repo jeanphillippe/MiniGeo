@@ -1,12 +1,12 @@
 /*
  * Quantum Frontier
  * Índice: CONFIG y WEAPONS (balance) · áreas del piso · PlanetFactory ·
- * NetClient (cooperativo) · MinimapManager · AudioManager · EventLogger · Enemy · PatrolShip ·
+ * NetClient (cooperativo) · MinimapManager · EventLogger · Enemy · PatrolShip ·
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
  * Los textos, misiones y tiendas de cada planeta están en story.js. Los bonus de las naves, los artefactos, las cápsulas y el
- * Diario, en gear.js. El chat y los grupos, en chat.js. El mapa estelar y el salto entre sistemas, en travel.js.
+ * Diario, en gear.js. El chat y los grupos, en chat.js. La música, en music.js, y los efectos, en sound.js. El mapa estelar y el salto entre sistemas, en travel.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
  */
 const CONFIG = {
@@ -1326,401 +1326,6 @@ class MinimapManager {
     return { width, height, scale: width / MAP_SPAN, x: playerPos.x, z: playerPos.z };
   }
 }
-class AudioManager {
-  constructor() {
-    this.initialized = false;
-    this.audioContext = null;
-    this.audioBuffer = null;
-    this.masterGain = null;
-    this.lastDamageTime = 0;
-    // Sprite definitions (start time in seconds, duration in seconds)
-    this.spriteMap = {
-      blaster: [0, 0.132],
-      enemyShot: [0.392, 0.628],
-      scatter: [0.63, 1.372],
-      shotgun: [0.242, 0.553],
-      laser: [4.252, 4.425],
-      explosion: [1.996, 2.527],
-      damage: [3.092, 3.542],
-      collision: [6.144, 6.53],
-      enemyHit: [2.538, 3.034],
-      weaponSwitch: [5.278, 5.573],
-      powerUp: [5.278, 5.573],
-      mine: [5.278, 5.573],
-      landing: [5.607, 7.007],
-      takeoff: [7.112, 8.414]
-    };
-
-    // Sound management
-    this.activeSounds = new Map();
-    this.maxConcurrentSounds = {
-      blaster: 3,
-      enemyShot: 4,
-      explosion: 2,
-      collision: 1
-    };
-
-    // Timing constraints
-    this.lastCollisionTime = 0;
-    this.lastBlasterTime = 0;
-    this.lastEnemyShotTime = 0;
-
-    // Laser state
-    this.laserActive = false;
-    this.laserSource = null;
-    this.laserGain = null;
-
-    // Volume settings
-    this.masterVolume = 0.7;
-    this.sfxVolume = 0.7;
-
-    this.setup();
-  }
-
-  async setup() {
-    try {
-      // Initialize Web Audio Context
-      this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-      // Create master gain node
-      this.masterGain = this.audioContext.createGain();
-      this.masterGain.gain.value = this.masterVolume;
-      this.masterGain.connect(this.audioContext.destination);
-
-      // Load audio file
-      await this.loadAudioFile('sfx-sprite.mp3');
-    } catch (error) {
-      console.warn('Audio setup failed:', error);
-    }
-  }
-
-  async loadAudioFile(url) {
-    try {
-      const response = await fetch(url);
-      const arrayBuffer = await response.arrayBuffer();
-      this.audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
-    } catch (error) {
-      console.warn('Failed to load audio file:', error);
-      throw error;
-    }
-  }
-
-  async start() {
-    if (!this.initialized) {
-      try {
-        // Resume context if suspended (required for mobile)
-        if (this.audioContext.state === 'suspended') {
-          await this.audioContext.resume();
-        }
-        this.initialized = true;
-      } catch (error) {
-        console.warn('Audio start failed:', error);
-      }
-    }
-  }
-
-  createSpatialAudioSource(spriteName, sourcePos = null, listenerPos = null, baseVolume = 1.0) {
-    if (!this.audioBuffer || !this.initialized) return null;
-
-    const sprite = this.spriteMap[spriteName];
-    if (!sprite) {
-      console.warn(`Sprite '${spriteName}' not found`);
-      return null;
-    }
-
-    // Create audio nodes
-    const source = this.audioContext.createBufferSource();
-    const gainNode = this.audioContext.createGain();
-    const pannerNode = this.audioContext.createPanner();
-
-    // Configure source
-    source.buffer = this.audioBuffer;
-
-    // Configure panner for 3D spatial audio
-    pannerNode.panningModel = 'HRTF';
-    pannerNode.distanceModel = 'inverse';
-    pannerNode.refDistance = 10;
-    pannerNode.maxDistance = 200;
-    pannerNode.rolloffFactor = 2;
-    pannerNode.coneInnerAngle = 360;
-    pannerNode.coneOuterAngle = 0;
-    pannerNode.coneOuterGain = 0;
-
-    // Calculate spatial positioning and volume
-    let finalVolume = baseVolume * this.sfxVolume;
-
-    if (sourcePos && listenerPos) {
-      // Set 3D position
-      pannerNode.positionX.value = sourcePos.x;
-      pannerNode.positionY.value = sourcePos.y;
-      pannerNode.positionZ.value = sourcePos.z;
-
-      // Calculate distance-based volume
-      const distance = sourcePos.distanceTo(listenerPos);
-      const maxDistance = 100;
-      if (distance >= maxDistance) {
-        finalVolume = 0;
-      } else {
-        const spatialVolume = Math.max(0, 1 - distance / maxDistance);
-        finalVolume *= spatialVolume;
-      }
-
-      // Set listener position (assuming listener is always at origin in local space)
-      if (this.audioContext.listener.positionX) {
-        this.audioContext.listener.positionX.value = listenerPos.x;
-        this.audioContext.listener.positionY.value = listenerPos.y;
-        this.audioContext.listener.positionZ.value = listenerPos.z;
-      } else {
-        // Fallback for older browsers
-        this.audioContext.listener.setPosition(listenerPos.x, listenerPos.y, listenerPos.z);
-      }
-    }
-
-    // Set volume
-    gainNode.gain.value = finalVolume;
-
-    // Connect nodes
-    if (sourcePos && listenerPos) {
-      source.connect(pannerNode);
-      pannerNode.connect(gainNode);
-    } else {
-      source.connect(gainNode);
-    }
-    gainNode.connect(this.masterGain);
-
-    return { source, gainNode, pannerNode };
-  }
-
-  playSprite(spriteName, sourcePos = null, listenerPos = null, baseVolume = 1.0, loop = false) {
-    if (!this.initialized || !this.audioBuffer) return null;
-
-    const sprite = this.spriteMap[spriteName];
-    if (!sprite) return null;
-
-    // Check concurrent sound limits
-    if (!this.canPlaySound(spriteName)) return null;
-
-    const audioNodes = this.createSpatialAudioSource(spriteName, sourcePos, listenerPos, baseVolume);
-    if (!audioNodes) return null;
-
-    const { source, gainNode } = audioNodes;
-    const [startTime, endTime] = sprite;
-    const duration = endTime - startTime;
-
-    // Configure playback
-    source.loop = loop;
-    if (loop) {
-      source.loopStart = startTime;
-      source.loopEnd = startTime + duration;
-    }
-
-    // Start playback
-    source.start(0, startTime, loop ? undefined : duration);
-
-    // Track the sound
-    const soundId = this.generateSoundId();
-    this.trackSound(spriteName, soundId);
-
-    // También en los sonidos en bucle: onended se dispara al llamar a stop()
-    source.onended = () => {
-      this.removeSoundFromTracking(spriteName, soundId);
-    };
-
-    return { source, gainNode, soundId };
-  }
-
-  generateSoundId() {
-    return Date.now() + Math.random();
-  }
-
-  canPlaySound(soundType) {
-    const maxConcurrent = this.maxConcurrentSounds[soundType] || 1;
-    const activeSoundsOfType = this.activeSounds.get(soundType) || [];
-    return activeSoundsOfType.length < maxConcurrent;
-  }
-
-  trackSound(soundType, soundId) {
-    if (!this.activeSounds.has(soundType)) {
-      this.activeSounds.set(soundType, []);
-    }
-    this.activeSounds.get(soundType).push(soundId);
-  }
-
-  removeSoundFromTracking(soundType, soundId) {
-    const sounds = this.activeSounds.get(soundType);
-    if (sounds) {
-      const index = sounds.indexOf(soundId);
-      if (index > -1) {
-        sounds.splice(index, 1);
-      }
-    }
-  }
-
-  // Public API methods (maintaining compatibility with existing code)
-  playBlaster(sourcePos = null, listenerPos = null) {
-    if (!this.initialized) return;
-
-    const currentTime = Date.now();
-    if (currentTime - this.lastBlasterTime < 50) return;
-    this.lastBlasterTime = currentTime;
-
-    this.playSprite('blaster', sourcePos, listenerPos, 0.7);
-  }
-
-  playEnemyShot(sourcePos = null, listenerPos = null) {
-    if (!this.initialized) return;
-
-    const currentTime = Date.now();
-    if (currentTime - this.lastEnemyShotTime < 30) return;
-    this.lastEnemyShotTime = currentTime;
-
-    this.playSprite('enemyShot', sourcePos, listenerPos, 0.6);
-  }
-
-  playExplosion(size = 1, sourcePos = null, listenerPos = null) {
-    if (!this.initialized) return;
-
-    const volume = Math.min(size * 0.7, 1.0);
-    this.playSprite('explosion', sourcePos, listenerPos, volume);
-  }
-
-  playCollision(sourcePos = null, listenerPos = null) {
-    if (!this.initialized) return;
-    const currentTime = Date.now();
-    if (currentTime - this.lastCollisionTime < 300) return;
-    this.lastCollisionTime = currentTime;
-    this.playSprite('collision', sourcePos, listenerPos, 0.8);
-  }
-  playDamage(sourcePos = null, listenerPos = null) {
-    if (!this.initialized) return;
-    const currentTime = Date.now();
-    if (currentTime - this.lastDamageTime < 200) return; // Changed from lastCollisionTime
-    this.lastDamageTime = currentTime; // Changed from lastCollisionTime
-    this.playSprite('damage', sourcePos, listenerPos, 0.7);
-  }
-
-  playLaser() {
-    if (!this.initialized || this.laserActive) return;
-
-    try {
-      const audioNodes = this.playSprite('laser', null, null, 0.5, true);
-      if (audioNodes) {
-        this.laserActive = true;
-        this.laserSource = audioNodes.source;
-        this.laserGain = audioNodes.gainNode;
-      }
-    } catch (e) {
-      this.laserActive = false;
-    }
-  }
-
-  stopLaser() {
-    if (!this.initialized || !this.laserActive || !this.laserSource) return;
-
-    try {
-      this.laserSource.stop();
-      this.laserActive = false;
-      this.laserSource = null;
-      this.laserGain = null;
-    } catch (e) {
-      this.laserActive = false;
-    }
-  }
-
-  playScatter() {
-    if (this.initialized) {
-      this.playSprite('scatter', null, null, 0.6);
-    }
-  }
-
-  playShotgun() {
-    if (this.initialized) {
-      this.playSprite('shotgun', null, null, 0.7);
-    }
-  }
-
-  playEnemyHit() {
-    if (this.initialized) {
-      this.playSprite('enemyHit', null, null, 0.5);
-    }
-  }
-
-  playWeaponSwitch() {
-    if (this.initialized) {
-      this.playSprite('weaponSwitch', null, null, 0.6);
-    }
-  }
-
-  playPowerUp() {
-    if (this.initialized) {
-      this.playSprite('powerUp', null, null, 0.6);
-    }
-  }
-
-  playMine() {
-    if (this.initialized) {
-      this.playSprite('mine', null, null, 0.5);
-    }
-  }
-
-  playLanding() {
-    if (this.initialized) {
-      this.playSprite('landing', null, null, 0.7);
-    }
-  }
-
-  playTakeoff() {
-    if (this.initialized) {
-      this.playSprite('takeoff', null, null, 0.7);
-    }
-  }
-
-  // Volume controls
-  setMasterVolume(volume) {
-    this.masterVolume = Math.max(0, Math.min(1, volume));
-    if (this.masterGain) {
-      this.masterGain.gain.value = this.masterVolume;
-    }
-  }
-
-  setSFXVolume(volume) {
-    this.sfxVolume = Math.max(0, Math.min(1, volume));
-  }
-
-  mute() {
-    if (this.masterGain) {
-      this.masterGain.gain.value = 0;
-    }
-  }
-
-  unmute() {
-    if (this.masterGain) {
-      this.masterGain.gain.value = this.masterVolume;
-    }
-  }
-
-  // Legacy compatibility methods (empty implementations to maintain interface)
-
-  dispose() {
-    try {
-      this.stopLaser();
-
-      // Stop all active sounds
-      this.activeSounds.clear();
-
-      if (this.audioContext && this.audioContext.state !== 'closed') {
-        this.audioContext.close();
-      }
-
-      this.audioContext = null;
-      this.audioBuffer = null;
-      this.masterGain = null;
-      this.initialized = false;
-    } catch (error) {
-      console.warn('Audio disposal error:', error);
-    }
-  }
-}
 class EventLogger {
   constructor() {
     this.events = [];
@@ -2526,7 +2131,8 @@ class SpaceShooter {
 
     this.waypointIndicator = null;
     this.waypointReachedCooldown = 0;
-    this.audioManager = new AudioManager();
+    this.audioManager = new AudioManager(this);
+    this.soundPanel = new SoundPanel(this.audioManager);
     this.minimapManager = new MinimapManager();
     this.eventLogger = new EventLogger();
     this.book = new Book(this);
@@ -2807,9 +2413,6 @@ class SpaceShooter {
           }
         : weapon;
       this.spawnShots(shot, position, rotation.y);
-      if (weapon.count === 5 && !weapon.homing) audioManager.playShotgun();
-      else if (weapon.count) audioManager.playScatter();
-      else audioManager.playBlaster(position, position);
       return true;
     }
     if (weapon.kind === 'beam') return this.fireLaser(weapon);
@@ -2818,14 +2421,12 @@ class SpaceShooter {
     if (weapon.kind === 'rail') return this.fireRail(weapon);
     if (weapon.kind === 'nova') {
       this.explodeAt(position, weapon.aoe, this.playerDamage(weapon.damage, weapon), weapon);
-      audioManager.playExplosion(1, position, position);
       return true;
     }
     if (weapon.kind === 'chain') return this.fireChain(weapon);
     if (weapon.kind === 'cloud') {
       const direction = this.getPlayerDirection();
       this.createCloud(position.clone().addScaledVector(direction, 24), weapon);
-      audioManager.playScatter();
       return true;
     }
     if (weapon.kind === 'drone') {
@@ -2861,7 +2462,6 @@ class SpaceShooter {
       const end = mesh.position.clone().add(new THREE.Vector3(Math.sin(angle) * 22, 0, Math.cos(angle) * 22));
       this.flashBolt(mesh.position, end, 0.22, 0x5a7aff, 22);
     }
-    this.audioManager.playWeaponSwitch();
     return true;
   }
 
@@ -2927,7 +2527,6 @@ class SpaceShooter {
     mesh.position.copy(this.playerShip.position);
     this.mines.push({ mesh, weapon, life: 600 });
     this.scene.add(mesh);
-    this.audioManager.playMine();
     return true;
   }
 
@@ -2948,7 +2547,7 @@ class SpaceShooter {
       this.driftCamera();
       return;
     }
-    if (this.isReading && !this.net.connected) {
+    if (this.isPaused) {
       // Jugando solo, el juego espera. Los efectos con hora de fin también
       Object.values(this.player.effects).forEach((effect) => (effect.endTime += STEP));
       return;
@@ -3003,7 +2602,7 @@ class SpaceShooter {
     this.allies = this.allies.filter((ally) => {
       if (--ally.life <= 0) ally.health = 0; // los drones duran un tiempo
       if (ally.health <= 0) {
-        this.audioManager.playDamage();
+        this.audioManager.playEnemyHit(ally.mesh.position);
         this.removeMesh(ally.mesh);
         return false;
       }
@@ -3165,7 +2764,7 @@ class SpaceShooter {
     const weapon = { type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a };
     this.spawnShots(weapon, { x, z }, angle);
     this.bullets[this.bullets.length - 1].damage = 30;
-    this.audioManager.playBlaster(ally.mesh.position, this.playerShip.position);
+    this.audioManager.playFoe('energy', ally.mesh.position);
   }
 
   createTrail() {
@@ -3240,7 +2839,7 @@ class SpaceShooter {
       source: `Disparo de ${enemy.name}`
     });
     this.scene.add(mesh);
-    this.audioManager.playEnemyShot(mesh.position, this.playerShip.position);
+    this.audioManager.playFoe(this.enemyBullets[this.enemyBullets.length - 1].type, mesh.position);
   }
 
   updateBullets() {
@@ -3278,7 +2877,7 @@ class SpaceShooter {
       if (weapon.aoe && !(enemy && weapon.sticky)) {
         if (bullet.visualOnly) this.flashArea(position, weapon.aoe, weaponColor(weapon));
         else this.explodeAt(position, weapon.aoe, bullet.damage, weapon);
-        this.audioManager.playExplosion(1, position, this.playerShip.position);
+        this.audioManager.playExplosion(1, position);
       }
       this.removeMesh(bullet.mesh);
       return false;
@@ -3304,8 +2903,6 @@ class SpaceShooter {
           this.removeMesh(bullet.mesh);
           return false;
         }
-        const sound = Math.random() < 0.5 ? 'damage' : 'enemyHit';
-        this.audioManager.playSprite(sound, this.playerShip.position, this.playerShip.position, 0.7);
         this.damagePlayer(bullet.damage, bullet.source, bullet.type);
         this.suffer(bullet.side, bullet.damage);
         this.removeMesh(bullet.mesh);
@@ -3314,11 +2911,11 @@ class SpaceShooter {
       const ally = this.allies.find((a) => a.health > 0 && position.distanceTo(a.mesh.position) < 3);
       if (ally) {
         ally.health -= bullet.damage;
-        this.audioManager.playDamage();
+        this.audioManager.playEnemyHit(ally.mesh.position);
         this.createDamageEffect(ally.mesh.position);
         if (ally.health <= 0) {
           this.createExplosion(ally.mesh.position);
-          this.audioManager.playExplosion();
+          this.audioManager.playExplosion(1, ally.mesh.position);
         }
       }
       const guard = !ally && this.patrol.find(({ mesh }) => position.distanceTo(mesh.position) < 4);
@@ -3383,7 +2980,7 @@ class SpaceShooter {
     const enemy = this.enemies.find((e) => e.health > 0 && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
     if (!enemy) return;
     this.collisionCooldown = 60;
-    this.audioManager.playCollision(enemy.mesh.position, position);
+    this.audioManager.playCollision(position);
     if (enemy.dash) {
       this.playerVelocity.copy(position).sub(enemy.mesh.position).setY(0).normalize().multiplyScalar(2);
       this.damagePlayer(enemy.data.zoneDamage, `Embestida de ${enemy.name}`);
@@ -3463,6 +3060,8 @@ class SpaceShooter {
       const total = Math.round(amount * (1 + this.stats.scrap));
       this.addScrap(total);
       this.floatText(position, `+${total} ◆`, CONFIG.artifacts.scrap.color, 'gain');
+      this.audioManager.playScrap();
+      return;
     } else if (type === 'artifact') this.gainArtifact(item, 'Artefacto');
     else if (type === 'crate') this.gainCapsule(item);
     else {
@@ -3474,7 +3073,7 @@ class SpaceShooter {
       this.floatText(position, `${isFull ? '' : '+1 '}${ITEMS[type].name}`, ITEMS[type].color, 'gain');
       this.renderItems();
     }
-    this.audioManager.playWeaponSwitch();
+    if (type !== 'artifact') this.audioManager.playPowerUp();
   }
   activateItem(type) {
     const { amount, duration } = CONFIG.artifacts[type];
@@ -3528,6 +3127,8 @@ class SpaceShooter {
     this.showNotification(`${title}: ${Artifacts.name(item)}, ${count} ${count === 1 ? 'línea' : 'líneas'}`, false, Artifacts.color(item));
     if (item.quirk) this.showNotification(`★ Cualidad: ${QUIRKS[item.quirk].name}`, true);
     this.eventLogger.logSystem(`${title}: ${Artifacts.name(item)}`);
+    // Una nota por línea: cuanto mejor es, más larga la escala
+    this.audioManager.chime([1, 3, 5, 8, 10].slice(0, count), 0.09);
     this.updateGearBadge();
   }
   gainCapsule(origin) {
@@ -3584,6 +3185,10 @@ class SpaceShooter {
     document.getElementById('starGear').hidden = count === 0;
     this.setText('starGear', count);
   }
+  // Jugando solo, el juego espera mientras se lee o se cambia el equipo
+  get isPaused() {
+    return this.isReading && !this.net.connected;
+  }
   get isReading() {
     return this.book.isOpen || this.isGearOpen;
   }
@@ -3591,6 +3196,7 @@ class SpaceShooter {
   toggleGear(open = !this.isGearOpen) {
     if (open === Boolean(this.isGearOpen) || (open && (!this.gameStarted || this.landingState !== 'none' || this.isGameOver))) return;
     this.isGearOpen = open;
+    this.audioManager.play('open', { volume: 0.7, rate: open ? 1 : 0.75 });
     this.keys = {};
     this.touchControls.firing = false;
     document.getElementById('dialogueSystem').classList.toggle('hidden', !open);
@@ -3628,7 +3234,7 @@ class SpaceShooter {
 
   explodeMine({ mesh, weapon }) {
     this.explodeAt(mesh.position, weapon.aoe, this.playerDamage(weapon.damage, weapon), weapon);
-    this.audioManager.playExplosion(1.5, mesh.position, this.playerShip.position);
+    this.audioManager.playExplosion(1, mesh.position);
   }
   updateHUD() {
     const { player, stats, progress, tick } = this;
@@ -3820,47 +3426,51 @@ class SpaceShooter {
     document.getElementById('intro').classList.add('hidden');
     this.showShipSelector();
   }
+  // Una nave grande con lo suyo, y las demás abajo para comparar
   showShipSelector() {
-    const selector = document.createElement('div');
+    const selector = node('div');
     selector.id = 'shipSelector';
-    const title = document.createElement('h2');
-    title.textContent = 'ELIGE TU NAVE';
-    const intro = node('p', '', 'Cada una tiene bonus propios que duran toda la partida.');
-    const grid = document.createElement('div');
-    grid.className = 'ship-grid';
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 420;
+    const about = node('div', 'ship-about');
+    const list = node('div', 'ship-list');
     const best = { health: 1600, shield: 500, energy: 140, speed: 1.4 };
     const labels = { health: 'Casco', shield: 'Escudo', energy: 'Energía', speed: 'Motor' };
-    Object.entries(SHIPS).forEach(([type, ship]) => {
-      const card = document.createElement('button');
-      card.className = 'ship-card';
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 200;
-      const name = document.createElement('strong');
-      name.textContent = ship.name;
-      card.append(canvas, name);
-      Object.entries(labels).forEach(([key, label]) => {
-        const row = document.createElement('div');
-        row.className = 'ship-stat';
-        const text = document.createElement('span');
-        text.textContent = label;
+    const pick = (type) => {
+      const ship = SHIPS[type];
+      const { role, tip } = perksOf(type);
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      this.renderShipPreview(canvas, type);
+      const bars = Object.entries(labels).map(([key, label]) => {
         const meter = document.createElement('meter');
         meter.max = best[key];
         meter.value = ship[key];
-        row.append(text, meter);
-        card.append(row);
+        return node('div', 'ship-stat', node('span', '', label), meter);
       });
-      const { role, tip } = perksOf(type);
-      name.append(node('span', '', role));
-      card.append(node('p', '', tip), perkList(type));
-      const weapon = document.createElement('small');
-      weapon.textContent = `Blaster + ${WEAPONS[ship.weapon].name}`;
-      card.append(weapon);
-      card.addEventListener('click', () => this.selectShip(type));
-      grid.append(card);
-      this.renderShipPreview(canvas, type);
+      const go = node('button', 'hud-btn main', `Volar con ${ship.name}`);
+      go.addEventListener('click', () => this.selectShip(type));
+      about.replaceChildren(
+        node('h2', '', ship.name, node('span', '', role)),
+        node('p', '', tip),
+        node('div', 'ship-bars', ...bars),
+        perkList(type),
+        go
+      );
+      [...list.children].forEach((button) => button.classList.toggle('active', button.dataset.ship === type));
+    };
+    Object.keys(SHIPS).forEach((type) => {
+      const thumb = document.createElement('canvas');
+      thumb.width = thumb.height = 120;
+      this.renderShipPreview(thumb, type);
+      const button = node('button', '', thumb);
+      button.dataset.ship = type;
+      button.setAttribute('aria-label', `${SHIPS[type].name}, ${perksOf(type).role}`);
+      button.addEventListener('click', () => pick(type));
+      list.append(button);
     });
-    selector.append(title, intro, grid);
+    selector.append(node('div', 'ship-stage', canvas, about), list);
     document.body.append(selector);
+    pick(SHIPS.custom ? 'custom' : 'player');
   }
   renderShipPreview(canvas, type) {
     this.previews ??= new ShipPreview();
@@ -3876,6 +3486,7 @@ class SpaceShooter {
   }
   animate(now) {
     requestAnimationFrame((t) => this.animate(t));
+    this.audioManager.update();
     let elapsed = now - this.lastFrame;
     this.lastFrame = now;
     if (Math.abs(elapsed - STEP) < 2) elapsed = STEP;
@@ -3959,6 +3570,7 @@ class SpaceShooter {
     }
     if (this.tick < (this.nextShot[id] || 0)) return;
     if (this.fireWeapon(weapon) === false) return;
+    this.audioManager.playWeapon(weapon);
     if (this.has('echo') && DOUBLE_KINDS.includes(weapon.kind) && Math.random() < 0.3) this.fireWeapon(weapon);
     this.quietTicks = 0;
     this.player.energy -= cost;
@@ -4030,7 +3642,7 @@ class SpaceShooter {
     enemy.numbers.factor = factor;
     this.afterHit(enemy, amount, factor, weapon);
     ShipFactory.flash(enemy.mesh, silent ? 0.25 : 0.7);
-    if (!silent) this.audioManager.playEnemyHit();
+    if (!silent) this.audioManager.playEnemyHit(enemy.mesh.position);
   }
 
   // Vampiro y Chispa Saltarina
@@ -4091,6 +3703,7 @@ class SpaceShooter {
     this.shieldDelay = 180;
     this.quietTicks = 0;
     const hull = rest > 0;
+    this.audioManager.playHurt(hull, amount);
     this.fx.burst(this.playerShip.position.x, this.playerShip.position.z, 8, { color: hull ? 0xff8a4a : 0x6ac8ff });
     ShipFactory.flash(this.playerShip, hull ? 0.9 : 0.4);
     if (!hull) this.playerBubble.material.opacity = 1;
@@ -4172,13 +3785,13 @@ class SpaceShooter {
     if (this[key] > 0) return;
     this[key] = 45;
     const { position } = this.playerShip;
-    this.audioManager.playSprite('collision', position, position, 0.8);
+    this.audioManager.playCollision(position);
     if (!sun) {
       this.damagePlayer(20, 'Choque con un planeta');
       return;
     }
     this.createExplosion(position, 9, SUN_LOOKS[sun.kind].light);
-    this.audioManager.playExplosion(1.5, position, position);
+    this.audioManager.playExplosion(1.5, position);
     this.damagePlayer((this.stats.health + this.stats.shield) * sun.crash, `Choque con una ${sun.name.toLowerCase()}`);
   }
   // Calor cerca de los soles: crece al acercarse. La enana blanca además atrae a la nave
@@ -4273,27 +3886,30 @@ class SpaceShooter {
     else if (event.e === 'patrol') {
       const weapon = { type: 'kinetic', damage: 0, size: event.id === 1 ? 0.45 : 0.25, life: 34, tint: 0x4dffc4 };
       this.spawnShots(weapon, event, event.a, true);
-      this.audioManager.playEnemyShot(new THREE.Vector3(event.x, 5, event.z), this.playerShip.position);
+      this.audioManager.playFoe('energy', event);
     } else if (event.e === 'zone') this.createZone(event, enemy);
     else if (event.e === 'attack') {
       enemy.attack = { kind: event.k, until: this.tick + event.t + 40 };
+      this.audioManager.play('warn', { at: event.x === undefined ? enemy.mesh.position : event, volume: 0.6, rate: event.k === 'charge' ? 0.75 : 1 });
       if (event.k === 'charge') {
         enemy.windup = event.t;
         this.createLane(enemy, event.a, event.t);
       }
     } else if (event.e === 'boss') {
       enemy.attack = null;
+      this.audioManager.play('roar', { at: enemy.mesh.position, volume: 1, room: 0.6, rate: enemy.data.titan ? 0.7 : 1 });
       if (this.world.gap(enemy.data, this.playerShip.position) < 220) {
         this.showNotification(`${enemy.data.titan ? 'Despertó' : 'Llegó el jefe'}: ${enemy.name}`, true);
       }
       this.eventLogger.logSystem(`Jefe a la vista: ${enemy.name}`);
     } else if (event.e === 'rage') {
       this.createExplosion(enemy.mesh.position, 16, enemy.mesh.userData.light);
+      this.audioManager.play('roar', { volume: 1, room: 0.5 });
       this.showNotification(`${enemy.name} está a media vida y ataca más rápido`, true);
     } else if (event.e === 'kill') {
       const position = new THREE.Vector3(event.x, 5, event.z);
       this.createExplosion(position, enemy.data.titan ? 26 : enemy.data.boss ? 14 : 5);
-      this.audioManager.playExplosion(1, position, this.playerShip.position);
+      this.audioManager.playExplosion(enemy.data.boss ? 2 : 1, position);
       if (this.isOurKill(event.who, position)) this.rewardKill(enemy, position);
     }
   }
@@ -4342,6 +3958,7 @@ class SpaceShooter {
   conquerPlanet({ name, boss }) {
     const { progress } = this;
     this.advanceMission('boss', name);
+    this.audioManager.director?.won(11);
     if (!progress.conquered.includes(name)) {
       progress.conquered.push(name);
       this.showNotification(`${name} liberado: ya puedes aterrizar`, true);
@@ -4514,7 +4131,7 @@ class SpaceShooter {
       if (isStorm) this.strikeLightning(impact, radius, zone.color, zone.origin);
       this.createExplosion(impact, radius / 2, zone.color);
       this.flashArea(impact, radius * 1.25, zone.color, 45);
-      this.audioManager.playExplosion(1.5, impact, this.playerShip.position);
+      this.audioManager.playExplosion(1.2, impact);
       // Como el degradé: daño completo en el centro y un tercio en el borde
       const damageAt = (position) => {
         const distance = Math.hypot(position.x - x, position.z - z);
@@ -4641,7 +4258,7 @@ class SpaceShooter {
     this.loadSystem(progress.system);
     this.resetPlayer();
     this.progress.save();
-    await this.audioManager.start();
+    this.audioManager.start();
     this.audioManager.playPowerUp();
     this.gameStarted = true;
     this.renderItems();
@@ -4665,6 +4282,7 @@ class SpaceShooter {
     this.keys = {};
     this.fireQueued = false;
     this.lastHit = null;
+    this.lastCombat = -Infinity;
     this.acid = 0;
     this.shieldDelay = 0;
     this.repairTicks = 0;
@@ -4939,7 +4557,7 @@ class SpaceShooter {
       if (charge.life % 12 === 0) this.createExplosion(position, 1, 0xffffff);
       if (charge.life > 0 && charge.enemy.health > 0) return true;
       this.explodeAt(position.clone(), charge.weapon.aoe, charge.damage, charge.weapon);
-      this.audioManager.playExplosion(1, position, this.playerShip.position);
+      this.audioManager.playExplosion(1, position);
       return false;
     });
   }
@@ -4989,7 +4607,6 @@ class SpaceShooter {
   fireRail(weapon) {
     const end = this.hitAlongLine(weapon, weapon.range);
     this.flashBeam(this.playerShip.position, end, 0.6 + (weapon.width || 0) * 0.5, weaponColor(weapon), 22);
-    this.audioManager.playShotgun();
     return true;
   }
 
@@ -5019,7 +4636,6 @@ class SpaceShooter {
       from = enemy.mesh.position.clone();
       range = 28;
     }
-    if (reached.size) this.audioManager.playBlaster(this.playerShip.position, this.playerShip.position);
     return reached.size > 0;
   }
 
@@ -5032,7 +4648,6 @@ class SpaceShooter {
     this.wrapAround(position);
     this.flashBeam(start, position, 0.4, 0xb9a7ff, 16);
     this.flashArea(position, 7, 0xb9a7ff);
-    this.audioManager.playWeaponSwitch();
     return true;
   }
 

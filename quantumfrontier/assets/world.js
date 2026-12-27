@@ -230,7 +230,7 @@
     },
     lyra: {
       name: 'Lyra',
-      detail: 'Cristales que guardan sonidos y torres que responden',
+      detail: 'Cristales que guardan sonidos',
       level: 7,
       half: 1500,
       chart: [[0.77, 0.59], [0.47, 0.16]],
@@ -253,7 +253,7 @@
     },
     vesper: {
       name: 'Vesper',
-      detail: 'Laboratorios abandonados donde siempre atardece',
+      detail: 'Laboratorios donde siempre atardece',
       level: 9,
       half: 1550,
       chart: [[0.86, 0.36], [0.71, 0.32]],
@@ -276,7 +276,7 @@
     },
     vharok: {
       name: 'Vharok',
-      detail: 'Dos civilizaciones en guerra: energía al oeste, ácido al este',
+      detail: 'Dos civilizaciones en guerra',
       level: 17,
       half: 2000,
       chart: [[0.58, 0.13], [0.91, 0.6]],

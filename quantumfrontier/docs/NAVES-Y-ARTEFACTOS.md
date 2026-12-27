@@ -206,8 +206,8 @@ Gatillo Loco y Triple Cañón llenan la pantalla de balas. Reactor Infinito es l
 
 | | Sin nada | Con todo |
 |---|---|---|
-| Daño por segundo | 206 | 4.331 |
-| Disparos por segundo | 18,5 | 78,9 |
+| Daño por segundo | 206 | 4.283 |
+| Disparos por segundo | 18,5 | 77 |
 | Casco | 900 | 1.089 |
 | Escudo | 250 | 1.241 |
 | Escudo de cero a lleno | 5 s | 2,9 s |
@@ -252,8 +252,8 @@ El arma del último jefe Sarn, con menos de medio segundo entre disparos. Cada e
 
 | | Sin nada | Con todo |
 |---|---|---|
-| Daño por segundo | 783 | 16.266 |
-| Disparos por segundo | 0,8 | 4,2 |
+| Daño por segundo | 799 | 14.600 |
+| Disparos por segundo | 0,8 | 3,5 |
 | Casco | 800 | 480 |
 | Escudo | 300 | 1.255 |
 | Escudo de cero a lleno | 5 s | 5 s |
@@ -298,8 +298,8 @@ Juicio Ion tarda más de un segundo y medio en recargar. Aquí dispara casi tres
 
 | | Sin nada | Con todo |
 |---|---|---|
-| Daño por segundo | 507 | 14.636 |
-| Disparos por segundo | 0,6 | 3 |
+| Daño por segundo | 592 | 13.505 |
+| Disparos por segundo | 0,7 | 2,7 |
 | Casco | 630 | 350 |
 | Escudo | 350 | 1.190 |
 | Escudo de cero a lleno | 5 s | 5 s |

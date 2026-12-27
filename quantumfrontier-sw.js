@@ -4,9 +4,9 @@
  * La página y el código se piden siempre a internet y la copia se usa solo si no hay señal, así nadie queda con una versión vieja.
  * Imágenes, sonido, letra y three.js salen de la copia. Si se reemplaza uno con el mismo nombre, hay que cambiar CACHE.
  */
-const CACHE = 'quantumfrontier-1';
+const CACHE = 'quantumfrontier-2';
 const PAGE = new URL('./quantumfrontier.html', self.location).href;
-const FIXED = /\.(png|jpe?g|webp|woff2|mp3)$|\/three\.min\.js$/;
+const FIXED = /\.(png|jpe?g|webp|woff2|mp3|bin)$|\/three\.min\.js$/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(saveAll());
@@ -37,7 +37,9 @@ async function saveAll() {
   const files = [...html.matchAll(/(?:src|href)="((?:\.\/quantumfrontier\/|https:\/\/cdnjs)[^"]+)"/g)].map(
     ([, file]) => file
   );
-  files.push('./quantumfrontier/assets/fonts/oxanium-latin-wght-normal.woff2', './sfx-sprite.mp3');
+  files.push('./quantumfrontier/assets/fonts/oxanium-latin-wght-normal.woff2');
+  // La música: los instrumentos comunes y el primer sistema. Los demás se guardan al visitarlos
+  ['core.bin', 'helios.bin', 'helios.txt'].forEach((name) => files.push(`./quantumfrontier/assets/music/${name}`));
   // Si alguno falla no impide instalar: se guarda la próxima vez que se use
   await Promise.allSettled(files.map((file) => save(cache, new Request(new URL(file, PAGE), { mode: 'cors' }))));
 }

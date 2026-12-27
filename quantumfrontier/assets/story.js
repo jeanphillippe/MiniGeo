@@ -1,6 +1,7 @@
 /*
  * Quantum Frontier: la novela y los servicios de cada planeta
- * PAGES: prólogo, apertura de cada parte y final. Se leen a pantalla completa, una sola vez, y quedan en el Diario.
+ * PAGES: prólogo, apertura de cada parte y final. lines: lo que aparece mientras se vuela, una frase por vez y una sola
+ *   vez ({ text, knocks } suma los siete golpes). text: el capítulo completo, que queda en el Diario. El final sí se lee a pantalla completa.
  * STORIES: un capítulo por planeta. title: nombre del capítulo. image: ilustración (sin ella se usa una vista del planeta).
  *   next: destino que marca al despegar. later: párrafo que se agrega para quien ya visitó otro planeta, { planeta: texto }.
  * PLANET_SERVICES: taller, tienda y misiones.
@@ -19,6 +20,7 @@ const BOOK = 'Siete golpes';
 const PAGES = {
   prologue: {
     title: 'Prólogo',
+    lines: ['Compré esta nave usada. Demasiado barata.', 'De noche hace ruidos.', { text: 'Siete golpes, debajo de mi asiento.', knocks: true }],
     text: [
       'Compré la nave porque era barata. Demasiado barata. El vendedor no quiso subir a probarla conmigo.',
       '“Vuela bien”, dijo, mirando el piso. “Pero de noche hace ruidos.”',
@@ -30,6 +32,7 @@ const PAGES = {
   nyx: {
     part: 2,
     title: 'Lo que crece en la oscuridad',
+    lines: ['“Los que fueron a mirar no volvieron a contarlo.”', 'La nave ya había elegido el rumbo.'],
     text: [
       'En la estación de Nyx compré un mapa con la mitad en blanco.',
       '“Es que ahí no hay luz”, se disculpó el vendedor. “Los que fueron a mirar no volvieron a contarlo.”',
@@ -39,6 +42,7 @@ const PAGES = {
   lyra: {
     part: 3,
     title: 'Alguien contesta',
+    lines: ['Lyra se oye antes de verse.', 'Por primera vez, nada golpea debajo de mi asiento.', 'También está escuchando.'],
     text: [
       'Lyra se oye antes de verse. Son miles de torres y todas suenan.',
       'Apagué el motor para escuchar mejor. Entonces noté lo que faltaba: por primera vez en semanas, nada golpeaba debajo de mi asiento.',
@@ -48,6 +52,7 @@ const PAGES = {
   vesper: {
     part: 4,
     title: 'La mujer que renunció',
+    lines: ['Aquí trabajaban novecientas personas.', 'Alguien dejó una luz encendida.'],
     text: [
       'En Vesper el sol siempre está por ponerse. Hace diez años trabajaban aquí novecientas personas.',
       'Quedaron los abrigos en los percheros y las tazas en los escritorios. Los edificios están vacíos y a oscuras.',
@@ -57,6 +62,7 @@ const PAGES = {
   keth: {
     part: 5,
     title: 'El hombre que les vendía a los dos',
+    lines: ['“No digas R.”, me advirtieron.', '“Él todavía la busca.”'],
     text: [
       '“Un consejo”, me dijo el encargado de la estación de Keth. “No cuentes de dónde vienes. No preguntes por nadie. Y no digas R.”',
       '¿Por qué? Miró por la ventana. Detrás de las rocas había una flota entera, estacionada en fila.',
@@ -66,6 +72,7 @@ const PAGES = {
   vharok: {
     part: 6,
     title: 'Los hermanos',
+    lines: ['Dos ejércitos, y una línea en el medio.', 'Algo tiembla debajo de mi asiento.', 'Reconoció las voces.'],
     text: [
       'El mapa de Vharok tiene una línea en el medio. De un lado está el Dominio Ion. Del otro, el Enjambre Sarn. Llevan diez años disparándose y la línea sigue en el mismo lugar.',
       'Apenas llegamos, algo empezó a temblar debajo de mi asiento. Creí que era miedo.',

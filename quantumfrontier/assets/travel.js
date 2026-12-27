@@ -98,8 +98,6 @@ class StarMap {
     button.disabled = !canGo;
     button.classList.toggle('go', canGo);
     button.textContent = id === this.here ? 'Estás aquí' : canGo ? 'Saltar' : isOpen ? 'Fuera de alcance' : 'Ruta cerrada';
-    // El cartel cambia de alto según el sistema: el mapa se acomoda para que no tape ninguno
-    if (this.back && this.panel.offsetHeight !== this.panelHeight) this.layout();
   }
   // Armas que solo se consiguen en ese sistema. Las que ya se tienen, con borde entero
   showWeapons(id) {
@@ -125,28 +123,30 @@ class StarMap {
   showFire() {
     const { fire } = this.selected;
     const types = fire ? [fire] : Object.values(QFWorld.SIDES).map(({ type }) => type);
-    const parts = types.flatMap((type, i) => {
-      const word = document.createElement('b');
-      word.textContent = QFWorld.DAMAGE_TYPES[type].name.toLowerCase();
-      word.style.setProperty('--fire', cssColor(QFWorld.DAMAGE_TYPES[type].color));
-      return i ? [' y ', word] : [word];
+    const names = types.map((type) => QFWorld.DAMAGE_TYPES[type].name.toLowerCase());
+    const icons = types.map((type) => {
+      const icon = pathIcon(FAMILY_ICONS[type]);
+      icon.style.setProperty('--type', cssColor(QFWorld.DAMAGE_TYPES[type].color));
+      return icon;
     });
-    document.getElementById('starFire').replaceChildren('Daño enemigo: ', ...parts);
+    const box = document.getElementById('starFire');
+    box.title = `Los enemigos hacen daño ${names.join(' y ')}`;
+    box.replaceChildren('Daño:', ...icons);
   }
   // Qué falta para abrir la ruta
   showLock() {
     const { id, isOpen } = this.selected;
     const { conquered } = this.game.progress;
     const { SYSTEMS } = QFWorld;
-    const lock = document.getElementById('starLock');
+    // Un solo renglón: qué hay en el sistema o, si no se puede ir, qué falta para llegar
+    const line = document.getElementById('starDetail');
     const steps = QFWorld.missingFor(id, conquered).map(([from, count]) => {
-      return `${count} planetas de ${SYSTEMS[from].name} (llevas ${QFWorld.freedIn(from, conquered)})`;
+      return `${QFWorld.freedIn(from, conquered)}/${count} de ${SYSTEMS[from].name}`;
     });
-    if (!isOpen) lock.textContent = `Para abrir la ruta libera ${steps.join(' y ')}.`;
-    else if (id !== this.here && this.isFar(id, this.here)) {
-      const gates = SYSTEMS[id].needs.map(([from]) => SYSTEMS[from].name);
-      lock.textContent = `Solo se salta desde ${gates.join(' o ')}.`;
-    } else lock.textContent = '';
+    const isOut = isOpen && id !== this.here && this.isFar(id, this.here);
+    line.classList.toggle('lock', !isOpen || isOut);
+    if (!isOpen) line.textContent = `Libera planetas: ${steps.join(' y ')}`;
+    else if (isOut) line.textContent = `Solo se salta desde ${SYSTEMS[id].needs.map(([from]) => SYSTEMS[from].name).join(' o ')}`;
   }
   jump() {
     const { id } = this.selected;
@@ -171,7 +171,6 @@ class StarMap {
     const isTall = height > width;
     this.screen.classList.toggle('is-low', !isTall && height <= 500);
     const isLow = !isTall && height <= 500;
-    this.panelHeight = panel.offsetHeight;
     const tabs = document.getElementById('starTabs');
     this.tabs = { x: tabs.offsetLeft - 4, y: tabs.offsetTop - 4, w: tabs.offsetWidth + 8, h: tabs.offsetHeight + 6 };
     const edge = isTall ? Math.max(10, Math.min(22, width * 0.035)) : 14;
@@ -659,7 +658,7 @@ class Warp {
     document.getElementById('warp').style.setProperty('--sky', cssColor(this.to.color));
     game.setText('warpDanger', `Dificultad ${this.to.name.toLowerCase()}`);
     document.getElementById('gameContainer').classList.add('warping');
-    game.audioManager.playTakeoff();
+    game.audioManager.play('charge', { volume: 0.8, room: 0.4 });
   }
   // Devuelve falso cuando terminó
   update() {
@@ -688,7 +687,7 @@ class Warp {
     } else if (t < jumpAt) {
       const k = (t - launchAt) / WARP.launch;
       if (t === launchAt) {
-        game.audioManager.playExplosion(1.5, ship.position, ship.position);
+        game.audioManager.playExplosion(1.6);
         game.flashArea(ship.position, 24, this.to.color, 30);
       }
       energy = k * k;
@@ -706,7 +705,7 @@ class Warp {
       const k = (t - arriveAt) / WARP.arrive;
       if (t === arriveAt) {
         game.jumpSky(ship.position, this.goal.clone().addScaledVector(way, -760));
-        game.audioManager.playLanding();
+        game.audioManager.play('arrive', { volume: 0.9, room: 0.5 });
       }
       energy = Math.max(0, 1 - k * 1.7) ** 2;
       zoom = 0.85 + 0.15 * game.easeInOutCubic(k);

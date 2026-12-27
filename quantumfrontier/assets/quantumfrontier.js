@@ -1,11 +1,11 @@
 /*
  * Quantum Frontier
- * Índice: CONFIG y WEAPONS (balance) · áreas del piso · PlanetFactory (historias) ·
+ * Índice: CONFIG y WEAPONS (balance) · áreas del piso · PlanetFactory ·
  * NetClient (cooperativo) · MinimapManager · AudioManager · EventLogger · Enemy · PatrolShip ·
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
- * El chat y los grupos están en chat.js. El mapa estelar y el salto entre sistemas, en travel.js.
+ * Los textos, misiones y tiendas de cada planeta están en story.js. El chat y los grupos, en chat.js. El mapa estelar y el salto entre sistemas, en travel.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
  */
 const CONFIG = {
@@ -359,6 +359,173 @@ const WEAPONS = {
     energy: 45,
     price: 700,
     detail: 'Invisible 6 segundos o hasta disparar'
+  },
+  // Lyra
+  26: {
+    name: 'Astillas',
+    kind: 'shots',
+    type: 'kinetic',
+    damage: 15,
+    count: 4,
+    spread: 0.24,
+    pierce: true,
+    speed: 2.4,
+    life: 60,
+    size: 0.3,
+    cooldown: 17,
+    energy: 7,
+    detail: 'Cuatro agujas de cristal que atraviesan naves'
+  },
+  27: {
+    name: 'Prisma',
+    kind: 'shots',
+    type: 'energy',
+    damage: 24,
+    dot: 14,
+    count: 3,
+    spread: 1.1,
+    speed: 1.7,
+    life: 110,
+    size: 0.4,
+    homing: { turn: 0.13, delay: 12 },
+    cooldown: 34,
+    energy: 13,
+    tint: 0xff9ae0,
+    detail: 'Tres rayos que doblan hacia el blanco y queman'
+  },
+  28: {
+    name: 'Diapasón',
+    kind: 'nova',
+    type: 'kinetic',
+    damage: 95,
+    aoe: 32,
+    cooldown: 105,
+    energy: 28,
+    detail: 'Onda de choque amplia alrededor de la nave'
+  },
+  // Vesper
+  29: {
+    name: 'Lluvia ácida',
+    kind: 'cloud',
+    type: 'corrosive',
+    damage: 9,
+    dot: 26,
+    aoe: 25,
+    cooldown: 165,
+    energy: 34,
+    detail: 'Una nube enorme que disuelve lo que toca'
+  },
+  30: {
+    name: 'Lanza de vacío',
+    kind: 'rail',
+    type: 'corrosive',
+    damage: 85,
+    dot: 130,
+    range: 130,
+    cooldown: 58,
+    energy: 24,
+    detail: 'Atraviesa todo y deja ácido en cada nave'
+  },
+  31: {
+    name: 'Enjambre',
+    kind: 'shots',
+    type: 'corrosive',
+    damage: 7,
+    dot: 26,
+    count: 8,
+    spread: 2.4,
+    speed: 1.3,
+    life: 150,
+    size: 0.35,
+    homing: { turn: 0.1, delay: 10 },
+    cooldown: 62,
+    energy: 22,
+    detail: 'Ocho larvas que buscan al enemigo'
+  },
+  // Vharok
+  32: {
+    name: 'Centella',
+    kind: 'chain',
+    type: 'energy',
+    damage: 60,
+    range: 55,
+    jumps: 9,
+    cooldown: 24,
+    energy: 13,
+    detail: 'Un rayo que salta entre nueve enemigos'
+  },
+  33: {
+    name: 'Mortero biliar',
+    kind: 'shots',
+    type: 'corrosive',
+    damage: 45,
+    dot: 55,
+    count: 3,
+    spread: 0.5,
+    aoe: 13,
+    speed: 1.4,
+    life: 75,
+    size: 0.7,
+    cooldown: 56,
+    energy: 22,
+    detail: 'Tres bombas de ácido en abanico'
+  },
+  34: {
+    name: 'Repetidor iónico',
+    kind: 'shots',
+    type: 'energy',
+    damage: 15,
+    dot: 4,
+    jitter: 0.06,
+    speed: 2.6,
+    life: 62,
+    size: 0.22,
+    cooldown: 4,
+    energy: 1.7,
+    detail: 'Ráfaga continua de energía'
+  },
+  35: {
+    name: 'Sierra biliar',
+    kind: 'shots',
+    type: 'corrosive',
+    damage: 38,
+    dot: 42,
+    pierce: true,
+    boomerang: true,
+    speed: 1.8,
+    life: 84,
+    size: 0.9,
+    reach: 2,
+    cooldown: 36,
+    energy: 12,
+    detail: 'Va, vuelve y corta dos veces con ácido'
+  },
+  36: {
+    name: 'Juicio Ion',
+    kind: 'rail',
+    type: 'energy',
+    damage: 420,
+    dot: 180,
+    range: 160,
+    width: 4,
+    cooldown: 95,
+    energy: 42,
+    detail: 'Un haz ancho que cruza toda la pantalla'
+  },
+  37: {
+    name: 'Corazón de Sarn',
+    kind: 'shots',
+    type: 'corrosive',
+    damage: 150,
+    dot: 320,
+    aoe: 22,
+    speed: 1.5,
+    life: 130,
+    size: 1.1,
+    homing: { turn: 0.09, delay: 12 },
+    cooldown: 80,
+    energy: 36,
+    detail: 'Persigue, explota y disuelve todo alrededor'
   }
 };
 const LOADOUT_SIZE = 5;
@@ -372,10 +539,27 @@ function weaponTags({ type, aoe, dot, homing }) {
   return tags.join(' · ');
 }
 
-// Armas que vende la estación de cada sistema y las que pueden salir de una cápsula
-const STATION_WEAPONS = { helios: [18, 20, 23, 12], nyx: [16, 24, 25], keth: [21, 15] };
+// Armas que vende la estación de cada sistema. Las cápsulas sueltan estas mismas, según dónde se esté
+const STATION_WEAPONS = {
+  helios: [18, 20, 23, 12],
+  nyx: [16, 24, 25],
+  lyra: [20, 23],
+  vesper: [24, 25],
+  keth: [21, 15],
+  vharok: [21, 24]
+};
 const SHOP_WEAPONS = [2, 3, 4, 5, 6, 7, 8];
-const CRATE_WEAPONS = [12, 13, 15, 16, 17, 18, 20, 21];
+// Las que se consiguen en un solo sistema, comprándolas o venciendo a sus jefes
+const EXCLUSIVE_WEAPONS = (() => {
+  const sources = Object.entries(QFWorld.SYSTEMS).map(([id, { planets }]) => [
+    id,
+    [...new Set([...planets.map(({ boss }) => boss.reward), ...STATION_WEAPONS[id]])]
+  ]);
+  const times = (weapon) => sources.filter(([, list]) => list.includes(weapon)).length;
+  return Object.fromEntries(
+    sources.map(([id, list]) => [id, list.filter((w) => times(w) === 1 && !SHOP_WEAPONS.includes(w))])
+  );
+})();
 
 const STEP = 1000 / 60;
 // Celular: el chat y el mapa ampliado usan el mismo lugar
@@ -386,48 +570,45 @@ function hashStringToHue(str) {
   return (((hash % 360) + 360) % 360) / 360;
 }
 
-// Texturas suaves para marcar áreas: blancas, el color lo pone cada material
+// Texturas suaves para marcar áreas: blancas, el color lo pone cada material. Se calculan número por número:
+// pintadas en un canvas transparente, en iPhone quedaban píxeles sueltos de otro color
 const softTextures = {};
 function softTexture(kind) {
   if (softTextures[kind]) return softTextures[kind];
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  const stops = {
-    area: [
-      [0, 1],
-      [0.35, 0.72],
-      [0.7, 0.3],
-      [0.9, 0.08],
-      [1, 0]
-    ] // intenso en el centro, se desvanece
+  const size = 128;
+  const ramp = (stops, at) => {
+    const next = stops.findIndex(([place]) => place >= at);
+    if (next <= 0) return next ? stops[stops.length - 1][1] : stops[0][1];
+    const [[a, from], [b, to]] = [stops[next - 1], stops[next]];
+    const k = (at - a) / (b - a);
+    return from + (to - from) * k * k * (3 - 2 * k);
   };
-  let gradient;
-  if (kind === 'lane') {
+  // Intensa en el centro, se desvanece hacia el borde
+  const area = [
+    [0, 1],
+    [0.35, 0.72],
+    [0.7, 0.3],
+    [0.9, 0.08],
+    [1, 0]
+  ];
+  const shapes = {
+    area: (x, y) => ramp(area, Math.hypot(x, y)),
     // Franja: difusa a los costados y hacia la punta
-    gradient = ctx.createLinearGradient(0, 0, 256, 0);
-    [
-      [0, 0],
-      [0.5, 1],
-      [1, 0]
-    ].forEach(([at, alpha]) => gradient.addColorStop(at, `rgba(255,255,255,${alpha})`));
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.globalCompositeOperation = 'destination-in';
-    gradient = ctx.createLinearGradient(0, 0, 0, 256);
-    [
-      [0, 0],
-      [0.4, 0.8],
-      [1, 1]
-    ].forEach(([at, alpha]) => gradient.addColorStop(at, `rgba(255,255,255,${alpha})`));
-  } else {
-    gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    stops[kind].forEach(([at, alpha]) => gradient.addColorStop(at, `rgba(255,255,255,${alpha})`));
+    lane: (x, y) => (1 - Math.abs(x)) * Math.min(1, (y + 1) * 0.8)
+  };
+  const data = new Uint8Array(size * size * 4).fill(255);
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      const [x, y] = [((column + 0.5) / size) * 2 - 1, 1 - ((row + 0.5) / size) * 2];
+      const alpha = Math.max(0, Math.min(1, shapes[kind](x, -y)));
+      data[(row * size + column) * 4 + 3] = Math.round(alpha * 255);
+    }
   }
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 256, 256);
-  softTextures[kind] = new THREE.CanvasTexture(canvas);
-  return softTextures[kind];
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  softTextures[kind] = texture;
+  return texture;
 }
 const unitPlane = new THREE.PlaneGeometry(2, 2);
 unitPlane.userData.shared = true;
@@ -449,181 +630,16 @@ function createArea(radius, color, opacity, kind = 'area') {
 }
 
 class PlanetFactory {
-  static configs = [
-    {
-      dialogue: {
-        name: 'Asteria Prime',
-        image: './quantumfrontier/assets/images/planets.jpeg',
-        setStoryWaypoint: 'Helion IV',
-        baseText:
-          'Asteria Prime fue una vez el mayor exportador de minerales raros del sector, con flotas de cargueros despegando diariamente hacia los mundos centrales. Ahora solo quedan torres de perforación oxidadas y pueblos fantasma barridos por tormentas de polvo. Entre los datos fragmentados de las últimas semanas antes del abandono, algo no encaja. Transferencias nocturnas, códigos de embarque alterados, y un patrón que solo alguien con tu experiencia podría reconocer: contrabando a gran escala. El rastro apunta hacia los cañones rocosos de Helion IV, donde los mercenarios no hacen preguntas.',
-        flagTexts: {
-          visited_proxima:
-            'Energy readings from Proxima Centauri b indicate this planet was part of an interconnected network.',
-          visited_trappist:
-            'The quantum signatures resonate with TRAPPIST-1e readings - confirming the ancient network theory.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Pyrrhos',
-        setStoryWaypoint: 'Helion IV',
-        image: './quantumfrontier/assets/images/planets44.jpeg',
-        baseText:
-          'Pyrrhos es un infierno de lava y roca fundida donde los ríos de magma serpentean entre picos de basalto negro. El calor es tan intenso que incluso los drones más resistentes fallan después de pocas horas de exposición. Aquí, la supervivencia se mide en minutos. Enterrada en las profundidades rocosas, una forja milenaria late con el resplandor de cristales semi-formados. Los grabados en las paredes hablan de una civilización que dominaba energías capaces de abrir puertas entre mundos. Pero también advierten sobre el precio de tal poder. Las inscripciones apuntan hacia los cañones rocosos de Helion IV: la fortaleza de los mercenarios se levantó sobre las ruinas de sus antiguos guardianes.',
-        flagTexts: {
-          visited_kepler:
-            'The crystalline formations here match those found on Kepler-442b - part of the same stellar engineering project.',
-          visited_trappist:
-            'Cross-referencing with TRAPPIST-1e data reveals this is a mining outpost for the ancient network.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Helion IV',
-        image: 'quantumfrontier/assets/images/planets3.jpeg',
-        baseText:
-          'Los cañones de arenisca roja de Helion IV ocultan una de las fortalezas mercenarias más temidas del sector exterior. Durante décadas, estas paredes rocosas han protegido operaciones que los mundos centrales prefieren ignorar: tráfico de armas, información clasificada, y cargamentos que oficialmente nunca existieron. Las patrullas aéreas que surcan los desfiladeros son solo la primera advertencia. Aquí, la lealtad se compra con créditos y las preguntas equivocadas pueden costarte más que tu nave. Pero los registros de Asteria Prime no mienten: algo importante pasó por esta fortaleza. Un contacto en las cantinas subterráneas menciona algo perturbador: el FSA intentó un asalto reciente que terminó en desastre. Los mercenarios hablan de "fragmentos cristalinos" y una guerra que apenas está comenzando.',
-        flagTexts: {
-          visited_kepler:
-            'The quantum signatures here resonate with similar readings from Kepler-442b. This confirms the ancient network theory.',
-          visited_proxima:
-            'Data correlation with Proxima Centauri b suggests this was the central hub of an ancient civilization.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Glacialis',
-        image: './quantumfrontier/assets/images/planets.jpeg',
-        setStoryWaypoint: 'Asteria Prime',
-        baseText:
-          'Glacialis es un mundo de hielo eterno donde las temperaturas nunca superan los -200°C. Vastas llanuras de hielo azul se extienden hasta el horizonte, interrumpidas por imponentes cordilleras cristalinas que brillan bajo la luz de estrellas distantes. Bajo la superficie helada, antiguos complejos de investigación permanecen preservados en el tiempo. Los laboratorios criogénicos aún funcionan con energía geotérmica, manteniendo muestras de civilizaciones perdidas y experimentos que desafían la comprensión actual. Los registros hablan de "muestras de Asteria Prime" almacenadas en las bóvedas más profundas.',
-        flagTexts: {
-          visited_asteria:
-            'Los registros criogénicos confirman que acá se guardaron muestras minerales de Asteria Prime antes de la evacuación.',
-          visited_pyrrhos:
-            'Los estudios térmicos entre este mundo de hielo y Pyrrhos revelan proyectos de investigación conectados.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Tempest Major',
-        image: './quantumfrontier/assets/images/planets44.jpeg',
-        setStoryWaypoint: 'Pyrrhos',
-        baseText:
-          'Tempest Major es un gigante gaseoso de tormentas perpetuas donde vientos de 2000 km/h crean un ballet caótico de nubes violetas y relámpagos plasmáticos. Sus tres lunas principales orbitan en formación, cada una equipada con estaciones de investigación atmosférica abandonadas. En las capas superiores de la atmósfera, plataformas flotantes extraen gases raros utilizados en la fabricación de cristales de energía. Los trabajadores que sobrevivieron al abandono masivo hablan de extrañas resonancias que emergían desde las profundidades del planeta. Las frecuencias registradas coinciden con las emanaciones cristalinas de Pyrrhos.',
-        flagTexts: {
-          visited_pyrrhos:
-            'Los patrones de resonancia atmosférica coinciden con las formaciones de cristal de Pyrrhos.',
-          visited_helion: 'Los registros de extracción de gas muestran envíos a las bases mercenarias de Helion IV.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Aridus',
-        image: './quantumfrontier/assets/images/planets3.jpeg',
-        setStoryWaypoint: 'Glacialis',
-        baseText:
-          'Aridus es un desierto sin fin de dunas doradas que cambian con los vientos solares. Dos soles gemelos baten este mundo durante 30 horas al día, creando un paisaje de espejismos y oasis efímeros donde la realidad se distorsiona. Ocultas entre las dunas, estructuras piramidales de metal oxidado emergen ocasionalmente después de las tormentas. Estas ruinas contienen archivos holográficos de una civilización nómada que dominaba la navegación interdimensional. Los archivos mencionan "refugios de hielo" donde guardaban sus descubrimientos más valiosos.',
-        flagTexts: {
-          visited_glacialis:
-            'Los archivos confirman que se ocultaron depósitos de investigación en el mundo helado de Glacialis.',
-          visited_tempest:
-            'Los registros de navegación muestran que esta civilización usaba la gravedad de los gigantes gaseosos para viajar entre dimensiones.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Micelia',
-        image: './quantumfrontier/assets/images/planetsplanets2.jpeg',
-        setStoryWaypoint: 'Fungaria',
-        baseText:
-          'En Micelia los hongos crecen hasta la altura de un edificio. Sus habitantes viven entre las raíces, junto a lagos tibios, y usan las esporas secas como combustible. Hace dos años aparecieron naves automáticas que atacan todo lo que despega. Un piloto local siguió su rumbo hasta Fungaria, el mundo seco de al lado, y no volvió.'
-      }
-    },
-    {
-      dialogue: {
-        name: 'Fungaria',
-        image: './quantumfrontier/assets/images/planetsplanets22.jpeg',
-        setStoryWaypoint: 'Nidaria',
-        baseText:
-          'Fungaria tiene la misma vida que Micelia, pero sin agua. En las llanuras de ocre hay plataformas de aterrizaje nuevas y contenedores vacíos con sellos de Helion IV: alguien trajo mercenarios desde Helios. Los registros de carga nombran un solo destino, Nidaria, y un producto que no figura en ningún catálogo.',
-        flagTexts: {
-          visited_helion: 'Reconoces los sellos: son los mismos que viste en la fortaleza de Helion IV.'
-        }
-      }
-    },
-    {
-      dialogue: {
-        name: 'Nidaria',
-        image: './quantumfrontier/assets/images/planetsplanets3%202.jpeg',
-        setStoryWaypoint: 'Abisal',
-        baseText:
-          'Bajo los hongos de Nidaria los recolectores guardan huevos luminosos en canastos. Cada uno emite tanta energía como un reactor pequeño. Los mercenarios se llevaban cientos por mes. Los recolectores marcaron las naves de carga con pintura y saben adónde iban: a las plataformas submarinas de Abisal.'
-      }
-    },
-    {
-      dialogue: {
-        name: 'Abisal',
-        image: './quantumfrontier/assets/images/planets7.jpeg',
-        baseText:
-          'Las plataformas de Abisal están a dos kilómetros de profundidad, iluminadas de rojo. Aquí convertían los huevos de Nidaria en núcleos para naves de guerra. La última orden de compra viene de otro sistema: Keth. Está firmada por el almirante Draxis. Para seguir la pista hay que viajar desde la estación.'
-      }
-    },
-    {
-      dialogue: {
-        name: 'Keth Menor',
-        image: './quantumfrontier/assets/images/planetsplanets3.jpeg',
-        setStoryWaypoint: 'Obelia',
-        baseText:
-          'Keth Menor es una base tallada en la roca, rodeada de asteroides. Los mecánicos trabajan para quien pague y hoy reparan naves de Draxis. Uno de ellos habla a cambio de repuestos: el almirante no fabrica los núcleos, los copia. El diseño original está en Obelia, y es mucho más viejo que cualquier flota.'
-      }
-    },
-    {
-      dialogue: {
-        name: 'Obelia',
-        image: './quantumfrontier/assets/images/planetsplanetsplanets2.jpeg',
-        setStoryWaypoint: 'Ankhara',
-        baseText:
-          'En Obelia hay pirámides que flotan sobre los cráteres. Sus cuidadores llevan generaciones encendiendo faros y anotando qué naves pasan. Según sus libros, Draxis vino tres veces: la primera midió las pirámides, la segunda se llevó una, y la tercera pidió el mapa de Ankhara.'
-      }
-    },
-    {
-      dialogue: {
-        name: 'Ankhara',
-        image: './quantumfrontier/assets/images/planetsplanetsplanetsplanets2.jpeg',
-        setStoryWaypoint: 'Draxis',
-        baseText:
-          'La pirámide que falta en Obelia está en Ankhara, abierta y conectada a cables. Los técnicos la usan como molde: de ahí salen los núcleos de toda la flota. Los planos indican que el molde se apaga desde la nave insignia, estacionada en Draxis.'
-      }
-    },
-    {
-      dialogue: {
-        name: 'Draxis',
-        image: './quantumfrontier/assets/images/planets6.jpeg',
-        baseText:
-          'Sin su almirante, la guarnición de Draxis se rinde en pocas horas. El molde de Ankhara queda apagado y las naves automáticas de Micelia dejan de despegar. En el puente encuentras una lista de compradores con sistemas que no figuran en tu mapa. La guerra terminó aquí, pero el negocio sigue.'
-      }
-    }
-  ];
-
-  static create(body, clouds) {
+  static create(body, clouds, pivot) {
     const { name, radius } = body.config;
     const { kind, colors, glow } = PLANET_LOOKS[name];
-    const config = this.configs.find((item) => item.dialogue.name === name);
     const center = new THREE.Vector3(body.x, 0, body.z);
     return {
       mesh: createPlanetMesh(name, radius, clouds),
-      air: createAtmosphere(radius, name, center),
+      air: createAtmosphere(radius, name, center, pivot),
       body,
       center,
-      config: { ...config, radius, color: kind === 1 ? glow : colors[2] }
+      config: { radius, color: kind === 1 ? glow : colors[2] }
     };
   }
 }
@@ -1091,7 +1107,7 @@ class MinimapManager {
       if (!body) return;
       const orbit = body.config.distance * scale;
       ctx.beginPath();
-      ctx.ellipse(0, 0, orbit, orbit * MAP_TILT, 0, 0, Math.PI * 2);
+      ctx.ellipse(...at(world.pivot(body)), orbit, orbit * MAP_TILT, 0, 0, Math.PI * 2);
       ctx.stroke();
     });
     area(station.center, QFWorld.SAFE_RADIUS * 1.2, look.safe, 0.7);
@@ -1125,6 +1141,16 @@ class MinimapManager {
       ctx.fillText(label, labelX, labelY);
     });
 
+    // De quién es cada mitad del mapa
+    if (labels && world.system.still) {
+      ctx.font = '700 11px Oxanium, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      world.suns.forEach((sun, i) => {
+        const side = QFWorld.SIDES[planets.find(({ body }) => body?.config.around === i).body.config.side];
+        ctx.fillStyle = cssColor(QFWorld.DAMAGE_TYPES[side.type].color);
+        ctx.fillText(side.name.toUpperCase(), at(sun)[0], 16 - this.height / 2);
+      });
+    }
     // Estación: rombo, con su patrulla
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -1142,9 +1168,9 @@ class MinimapManager {
       if (!expanded || ship.state !== 0) circle(ship, 1.5, '#8dffd8');
     });
     // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
-    enemies.forEach(({ health, data, attacking, mesh }) => {
+    enemies.forEach(({ health, data, attacking }) => {
       if (health <= 0 || (!data.boss && data.state === 0)) return;
-      circle(mesh.position, data.boss ? 4 : 1.8, data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
+      circle(data, data.titan ? 6 : data.boss ? 4 : 1.8, data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
     });
   }
   clearWaypoint() {
@@ -1668,173 +1694,8 @@ const UPGRADES = {
   shield: { name: 'Escudo', step: 0.2, detail: '+20% de escudo' },
   engine: { name: 'Motor', step: 0.06, detail: '+6% de velocidad' }
 };
-const UPGRADE_COSTS = [40, 80, 150, 260, 420, 700, 1100, 1700];
+const UPGRADE_COSTS = [40, 80, 150, 260, 420, 700, 1100, 1700, 2600, 3900, 5600, 8000];
 const WEAPON_PRICE = 350;
-
-// Qué ofrece cada planeta al aterrizar. Misiones: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)
-const PLANET_SERVICES = {
-  'Asteria Prime': {
-    workshop: true,
-    missions: [
-      { id: 'asteria-1', text: 'Derriba 8 naves enemigas.', type: 'kill', count: 8, reward: 80 },
-      {
-        id: 'asteria-2',
-        text: 'Sigue el rastro del contrabando: aterriza en Helion IV.',
-        type: 'visit',
-        target: 'Helion IV',
-        reward: 120
-      }
-    ]
-  },
-  'Helion IV': {
-    shop: true,
-    missions: [
-      { id: 'helion-1', text: 'Derriba 12 naves enemigas.', type: 'kill', count: 12, reward: 150 },
-      {
-        id: 'helion-2',
-        text: 'Vence al Centinela de Hielo, en Glacialis.',
-        type: 'boss',
-        target: 'Glacialis',
-        reward: 260
-      }
-    ]
-  },
-  Glacialis: {
-    workshop: true,
-    missions: [
-      {
-        id: 'glacialis-1',
-        text: 'Lleva las muestras criogénicas a Pyrrhos.',
-        type: 'visit',
-        target: 'Pyrrhos',
-        reward: 240
-      },
-      { id: 'glacialis-2', text: 'Derriba 15 naves enemigas.', type: 'kill', count: 15, reward: 240 }
-    ]
-  },
-  Pyrrhos: {
-    workshop: true,
-    missions: [
-      {
-        id: 'pyrrhos-1',
-        text: 'Vence al Cazador de las Dunas, en Aridus.',
-        type: 'boss',
-        target: 'Aridus',
-        reward: 480
-      },
-      { id: 'pyrrhos-2', text: 'Derriba 18 naves enemigas.', type: 'kill', count: 18, reward: 340 }
-    ]
-  },
-  Aridus: {
-    shop: true,
-    missions: [
-      {
-        id: 'aridus-1',
-        text: 'Explora la tormenta: aterriza en Tempest Major.',
-        type: 'visit',
-        target: 'Tempest Major',
-        reward: 420
-      },
-      { id: 'aridus-2', text: 'Derriba 20 naves enemigas.', type: 'kill', count: 20, reward: 450 }
-    ]
-  },
-  'Tempest Major': {
-    workshop: true,
-    shop: true,
-    missions: [
-      { id: 'tempest-1', text: 'Derriba 25 naves enemigas.', type: 'kill', count: 25, reward: 650 },
-      {
-        id: 'tempest-2',
-        text: 'Lleva los registros de gas a Asteria Prime.',
-        type: 'visit',
-        target: 'Asteria Prime',
-        reward: 400
-      }
-    ]
-  },
-  Micelia: {
-    shop: true,
-    missions: [
-      { id: 'micelia-1', text: 'Derriba 20 naves enemigas.', type: 'kill', count: 20, reward: 500 },
-      {
-        id: 'micelia-2',
-        text: 'Busca al piloto perdido: aterriza en Fungaria.',
-        type: 'visit',
-        target: 'Fungaria',
-        reward: 550
-      }
-    ]
-  },
-  Fungaria: {
-    workshop: true,
-    missions: [
-      {
-        id: 'fungaria-1',
-        text: 'Vence a la Madre del Nido, en Nidaria.',
-        type: 'boss',
-        target: 'Nidaria',
-        reward: 800
-      },
-      { id: 'fungaria-2', text: 'Derriba 22 naves enemigas.', type: 'kill', count: 22, reward: 600 }
-    ]
-  },
-  Nidaria: {
-    workshop: true,
-    missions: [
-      { id: 'nidaria-1', text: 'Sigue la carga: aterriza en Abisal.', type: 'visit', target: 'Abisal', reward: 700 },
-      { id: 'nidaria-2', text: 'Derriba 25 naves enemigas.', type: 'kill', count: 25, reward: 750 }
-    ]
-  },
-  Abisal: {
-    workshop: true,
-    shop: true,
-    missions: [
-      {
-        id: 'abisal-1',
-        text: 'Sigue la pista hasta Keth: aterriza en Keth Menor.',
-        type: 'visit',
-        target: 'Keth Menor',
-        reward: 900
-      },
-      { id: 'abisal-2', text: 'Derriba 28 naves enemigas.', type: 'kill', count: 28, reward: 900 }
-    ]
-  },
-  'Keth Menor': {
-    shop: true,
-    missions: [
-      { id: 'keth-1', text: 'Derriba 25 naves enemigas.', type: 'kill', count: 25, reward: 1000 },
-      {
-        id: 'keth-2',
-        text: 'Encuentra el diseño original: aterriza en Obelia.',
-        type: 'visit',
-        target: 'Obelia',
-        reward: 1000
-      }
-    ]
-  },
-  Obelia: {
-    workshop: true,
-    missions: [
-      { id: 'obelia-1', text: 'Vence al Arquitecto, en Ankhara.', type: 'boss', target: 'Ankhara', reward: 1400 },
-      { id: 'obelia-2', text: 'Derriba 28 naves enemigas.', type: 'kill', count: 28, reward: 1200 }
-    ]
-  },
-  Ankhara: {
-    workshop: true,
-    missions: [
-      { id: 'ankhara-1', text: 'Vence al almirante, en Draxis.', type: 'boss', target: 'Draxis', reward: 2000 },
-      { id: 'ankhara-2', text: 'Derriba 30 naves enemigas.', type: 'kill', count: 30, reward: 1400 }
-    ]
-  },
-  Draxis: {
-    workshop: true,
-    shop: true,
-    missions: [
-      { id: 'draxis-1', text: 'Derriba 40 naves enemigas.', type: 'kill', count: 40, reward: 2200 },
-      { id: 'draxis-2', text: 'Lleva la noticia a Micelia, en Nyx.', type: 'visit', target: 'Micelia', reward: 1800 }
-    ]
-  }
-};
 
 // Progreso del jugador, guardado en este navegador
 class Progress {
@@ -1934,6 +1795,10 @@ class PlanetMenu {
     this.setTabs(tabs);
   }
   show(tab) {
+    if (tab === 'map') {
+      this.game.openStarMap();
+      return;
+    }
     this.tab = tab;
     [...this.tabs.children].forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
     this.story.hidden = tab !== 'story';
@@ -1948,8 +1813,7 @@ class PlanetMenu {
       shop: () => [this.repairRow(), ...this.weaponRows(SHOP_WEAPONS)],
       armory: () => [this.repairRow(), ...this.weaponRows(STATION_WEAPONS[progress.system])],
       missions: () => this.missionRows(),
-      loadout: () => this.loadoutRows(),
-      travel: () => this.travelRows()
+      loadout: () => this.loadoutRows()
     }[this.tab];
     if (rows) this.panel.replaceChildren(...rows());
   }
@@ -2003,13 +1867,14 @@ class PlanetMenu {
     return rows;
   }
 
-  openStation() {
+  openStation(tab = 'armory') {
     this.setTabs([
-      ['travel', 'Viajar'],
       ['armory', 'Armería'],
       ['workshop', 'Taller'],
-      ['loadout', 'Equipo']
+      ['loadout', 'Equipo'],
+      ['map', 'Mapa estelar']
     ]);
+    this.show(tab);
   }
 
   setTabs(tabs) {
@@ -2082,13 +1947,6 @@ class PlanetMenu {
     });
     return rows;
   }
-
-  travelRows() {
-    const { game } = this;
-    const { name } = game.world.system;
-    const detail = `Estás en ${name}. El color de cada sistema indica su dificultad: de azul, el más fácil, a rojo.`;
-    return [this.row('Mapa estelar', detail, 'Abrir mapa', () => game.starMap.open())];
-  }
 }
 
 // Lo que se ve de un enemigo. La vida, la posición y la conducta están en world.js (data)
@@ -2096,15 +1954,15 @@ class Enemy {
   constructor(data, system) {
     this.data = data;
     this.id = data.id;
-    // Las guardias de Nyx y Keth tienen aspecto y nombre propios
-    this.name = (!data.boss && ENEMY_TEMPLATES[system]?.[data.cls].name) || data.name;
-    this.hitRadius = data.boss ? 8 : 3;
+    // Fuera de Helios las guardias tienen aspecto y nombre propios
+    this.name = (!data.boss && ENEMY_TEMPLATES[data.side || system]?.[data.cls].name) || data.name;
+    this.hitRadius = data.titan ? 15 : data.boss ? 8 : 3;
     this.windup = 0; // pasos que faltan para que el jefe embista
     this.dash = 0; // pasos que le quedan de embestida
     this.numbers = null; // daño acumulado que todavía no se mostró
     this.mesh = ShipFactory.createEnemy(data, system);
     this.mesh.position.set(data.x, 5, data.z);
-    if (data.boss) this.mesh.scale.setScalar(BOSS_SCALE);
+    if (data.boss) this.mesh.scale.setScalar(data.titan ? TITAN_SCALE : BOSS_SCALE);
   }
   get health() {
     return this.data.hp;
@@ -2113,7 +1971,8 @@ class Enemy {
     return this.data.state === 1;
   }
   // smooth: en cooperativo las posiciones llegan 10 veces por segundo y hay que suavizarlas
-  update(smooth) {
+  // near: lleva una posición del mapa al lado más cercano a la nave propia
+  update(smooth, near) {
     const { data, mesh } = this;
     const appeared = !mesh.visible && data.hp > 0;
     mesh.visible = data.hp > 0;
@@ -2121,10 +1980,11 @@ class Enemy {
       this.windup = this.dash = 0;
       return;
     }
-    const distance = Math.hypot(data.x - mesh.position.x, data.z - mesh.position.z);
+    const { x, z } = near(data);
+    const distance = Math.hypot(x - mesh.position.x, z - mesh.position.z);
     const factor = smooth && !appeared && distance < 30 ? 0.2 : 1;
-    mesh.position.x += (data.x - mesh.position.x) * factor;
-    mesh.position.z += (data.z - mesh.position.z) * factor;
+    mesh.position.x += (x - mesh.position.x) * factor;
+    mesh.position.z += (z - mesh.position.z) * factor;
     const turn = data.r - mesh.rotation.y;
     mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.25;
     if (this.windup > 0 && --this.windup === 0) this.dash = 35;
@@ -2153,12 +2013,13 @@ class PatrolShip {
     this.mesh.userData.halo.material.opacity = 0.5;
     this.mesh.position.set(data.x, 5, data.z);
   }
-  update(smooth) {
+  update(smooth, near) {
     const { data, mesh } = this;
-    const distance = Math.hypot(data.x - mesh.position.x, data.z - mesh.position.z);
+    const { x, z } = near(data);
+    const distance = Math.hypot(x - mesh.position.x, z - mesh.position.z);
     const factor = smooth && distance < 30 ? 0.2 : 1;
-    mesh.position.x += (data.x - mesh.position.x) * factor;
-    mesh.position.z += (data.z - mesh.position.z) * factor;
+    mesh.position.x += (x - mesh.position.x) * factor;
+    mesh.position.z += (z - mesh.position.z) * factor;
     const turn = data.r - mesh.rotation.y;
     mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.15;
     ShipFactory.setThrust(mesh, data.state ? 0.9 : 0.4);
@@ -2395,6 +2256,8 @@ class SpaceShooter {
     this.collisionCooldown = 0;
     this.planetHitCooldown = 0;
     this.sunHitCooldown = 0;
+    this.acid = 0; // daño que le queda por hacer al ácido de los Sarn
+    this.pools = []; // charcos que deja la marea ácida
     this.heatCooldown = 0; // pasos hasta repetir el aviso de calor
     this.cruise = 0; // 0 a 1: velocidad de crucero
     this.quietTicks = 0; // pasos sin disparar ni recibir daño
@@ -2579,6 +2442,8 @@ class SpaceShooter {
     this.landingTarget = planet;
     this.landingStartPos = this.playerShip.position.clone();
     this.landingStartTime = Date.now();
+    this.landingZoom = this.camera.zoom;
+    this.cruise = 0;
     this.playerVelocity.set(0, 0, 0);
     this.audioManager.playLanding();
   }
@@ -2598,12 +2463,14 @@ class SpaceShooter {
     const duration = isStation ? this.landingDuration * 0.3 : this.landingDuration;
     this.landingProgress = Math.min((Date.now() - this.landingStartTime) / duration, 1);
     const progress = this.easeInOutCubic(this.landingProgress);
-    const zoom = isStation ? 0.35 : 0.8;
+    ship.rotation.z *= 0.9;
+    // Se acerca hasta que el planeta llena la pantalla: a los chicos más, a los grandes menos
+    const close = isStation ? 1.35 : Math.max(1, Math.min(1.8, 72 / config.radius));
     if (this.landingState === 'landing') {
       ship.position.lerpVectors(this.landingStartPos, center, progress);
       ship.scale.setScalar(Math.max(0.05, 1 - this.landingProgress * 0.95));
       ship.rotation.y = Math.atan2(center.x - this.landingStartPos.x, center.z - this.landingStartPos.z);
-      this.setZoom(1 + zoom * progress);
+      this.setZoom(this.landingZoom + (close - this.landingZoom) * progress);
       if (this.landingProgress >= 1) {
         this.landingState = 'landed';
         this.showDialogue();
@@ -2616,7 +2483,7 @@ class SpaceShooter {
       ship.position.lerpVectors(center, end, progress);
       ship.scale.setScalar(0.05 + this.landingProgress * 0.95);
       ship.rotation.y = Math.atan2(this.takeoffDirection.x, this.takeoffDirection.z);
-      this.setZoom(1 + zoom * (1 - progress));
+      this.setZoom(close + (1 - close) * progress);
       if (this.landingProgress >= 1) {
         this.landingState = 'none';
         this.landingTarget = null;
@@ -2631,9 +2498,10 @@ class SpaceShooter {
     this.followPlayer();
     if (this.tick % 2 === 0) this.createTrail();
   }
-  findSafeTakeoffDirection(planetCenter) {
+  findSafeTakeoffDirection({ center, body }) {
     // Hacia afuera de los soles: los planetas no comparten órbita, así que ese lado está libre
-    return planetCenter.clone().setY(0).normalize();
+    const { x, z } = body ? this.world.pivot(body) : { x: 0, z: 0 };
+    return new THREE.Vector3(center.x - x, 0, center.z - z).normalize();
   }
 
   easeInOutCubic(t) {
@@ -2646,10 +2514,23 @@ class SpaceShooter {
     document.getElementById('dialogueBox').classList.toggle('station', Boolean(isStation));
     this.setText('dialogueTitle', name);
     this.setText('takeOffBtn', isStation ? 'Salir' : 'Despegar');
-    if (isStation) this.planetMenu.openStation();
-    else this.showPlanetStory(name);
-    document.getElementById('dialogueSystem').classList.remove('hidden');
     this.progress.save();
+    if (isStation) {
+      this.openStarMap();
+      return;
+    }
+    this.showPlanetStory(name);
+    document.getElementById('dialogueSystem').classList.remove('hidden');
+  }
+  // La estación abre en el mapa estelar. Desde ahí se pasa a la armería, el taller o el equipo
+  openStarMap() {
+    document.getElementById('dialogueSystem').classList.add('hidden');
+    this.starMap.open();
+  }
+  openStationServices(tab) {
+    this.starMap.close();
+    this.planetMenu.openStation(tab);
+    document.getElementById('dialogueSystem').classList.remove('hidden');
   }
   typeWriter(text, elementId) {
     const element = document.getElementById(elementId);
@@ -2669,13 +2550,13 @@ class SpaceShooter {
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.landingState = 'taking_off';
     this.landingStartTime = Date.now();
-    this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget.center);
+    this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget);
     this.audioManager.playTakeoff();
     if (this.landingTarget.isStation) return;
     // La misión en curso tiene prioridad sobre el destino de la historia
     const { mission } = this.progress;
     const target = mission && Progress.findMission(mission).target;
-    this.setStoryWaypoint(target || this.landingTarget.config.dialogue.setStoryWaypoint);
+    this.setStoryWaypoint(target || STORIES[this.getPlanetName(this.landingTarget)].next);
   }
   getPlanetName(planet) {
     return planet.isStation ? planet.name : planet.body.config.name;
@@ -2835,17 +2716,20 @@ class SpaceShooter {
       this.world.takeEvents().forEach((event) => this.handleWorldEvent(event));
     }
     this.updatePlanets();
-    this.enemies.forEach((enemy) => enemy.update(this.net.connected));
-    this.patrol.forEach((ship) => ship.update(this.net.connected));
+    const near = (spot) => this.near(spot);
+    this.enemies.forEach((enemy) => enemy.update(this.net.connected, near));
+    this.patrol.forEach((ship) => ship.update(this.net.connected, near));
     if (this.warp && !this.warp.update()) this.arrive();
     this.updateLanding();
     if (this.landingState === 'none') this.updatePlayer();
     this.updateRecovery();
+    this.updateAcid();
     this.fx.update();
     this.updateAllies();
     this.updateBullets();
     this.updateEnemyBullets();
     this.updateZones();
+    this.updatePools();
     this.updateLanes();
     this.updateArtifacts();
     this.updateMines();
@@ -3095,11 +2979,12 @@ class SpaceShooter {
 
   createEnemyBullet({ id, x, z, a, d }) {
     const enemy = this.enemies[id];
-    const mesh = createEnemyShot(enemy.data.boss);
+    const { boss, side } = enemy.data;
+    const mesh = createEnemyShot(boss, side);
     mesh.position.set(x, 5, z);
     const velocity = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(CONFIG.bullet.enemySpeed);
     faceStrip(mesh, velocity);
-    this.enemyBullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: d, source: `Disparo de ${enemy.name}` });
+    this.enemyBullets.push({ mesh, velocity, life: CONFIG.bullet.life, damage: d, side, source: `Disparo de ${enemy.name}` });
     this.scene.add(mesh);
     this.audioManager.playEnemyShot(mesh.position, this.playerShip.position);
   }
@@ -3154,6 +3039,7 @@ class SpaceShooter {
         const sound = Math.random() < 0.5 ? 'damage' : 'enemyHit';
         this.audioManager.playSprite(sound, this.playerShip.position, this.playerShip.position, 0.7);
         this.damagePlayer(bullet.damage, bullet.source);
+        this.suffer(bullet.side, bullet.damage);
         this.removeMesh(bullet.mesh);
         return false;
       }
@@ -3265,6 +3151,7 @@ class SpaceShooter {
       if (effect.active && remaining <= 0) effect.active = false;
       if (effect.active) chips.push(`${label} ${remaining} s`);
     });
+    if (this.acid > 0) chips.push('Ácido en el casco');
     if (this.cloakTicks > 0) chips.push(`Invisible ${Math.ceil(this.cloakTicks / 60)} s`);
     this.setText('effects', chips.join('\n'));
   }
@@ -3602,7 +3489,7 @@ class SpaceShooter {
       if (name) this.setPlanetWaypoint(name);
       else {
         this.setStationWaypoint();
-        this.showNotification('Sistema liberado: viaja a otro desde la estación');
+        this.showNotification('Sistema liberado: elige otro en el mapa estelar de la estación');
       }
     }, 500);
   }
@@ -3664,6 +3551,27 @@ class SpaceShooter {
     if (!silent) this.audioManager.playEnemyHit();
   }
 
+  // Lo que agrega cada civilización: los Ion descargan escudo y energía, los Sarn dejan ácido en el casco
+  suffer(side, damage) {
+    const { player } = this;
+    if (side === 'ion') {
+      player.shield = Math.max(0, player.shield - damage * 0.5);
+      player.energy = Math.max(0, player.energy - 5);
+    } else if (side === 'sarn') this.acid = Math.min(this.acid + damage * 0.6, this.stats.health * 0.3);
+  }
+  updateAcid() {
+    if (this.acid <= 0 || this.tick % 20) return;
+    const bite = Math.min(this.acid, Math.max(4, this.acid * 0.16));
+    this.acid = this.acid - bite < 1 ? 0 : this.acid - bite;
+    if (this.landingState !== 'none') return;
+    this.player.health = Math.max(0, Math.round(this.player.health - bite));
+    this.quietTicks = 0;
+    this.lastHit = { source: 'Ácido Sarn', amount: Math.round(bite), tick: this.tick };
+    const { x, z } = this.playerShip.position;
+    this.fx.burst(x, z, 5, { color: 0xa8ff3a });
+    if (this.player.health === 0) this.gameOver();
+  }
+
   damagePlayer(amount, source) {
     if (this.isGameOver) return;
     amount = Math.round(amount);
@@ -3711,11 +3619,20 @@ class SpaceShooter {
     this.showNavigationNotification(`Coordenadas (${target.x}, ${target.z})`);
   }
 
+  // Al aterrizar la nave sube por la cara del planeta. La cámara mira en diagonal: lo que sube se ve más arriba,
+  // y sin descontarlo el planeta quedaba corrido hacia abajo, más cuanto más grande
   followPlayer() {
-    const { x, z } = this.playerShip.position;
-    this.lookAtGround(x, z);
+    const { x, y, z } = this.playerShip.position;
+    const isLanding = this.landingState !== 'none' && this.landingState !== 'warp';
+    this.lookAtGround(x, isLanding ? z - (y - 5) : z);
   }
 
+  // El mapa da la vuelta: lleva una posición al lado que queda más cerca de la nave
+  near({ x, z }) {
+    if (this.warp) return { x, z }; // durante el salto la nave está fuera del mapa
+    const { position } = this.playerShip;
+    return { x: position.x + this.world.wrap(x - position.x), z: position.z + this.world.wrap(z - position.z) };
+  }
   // Distancia a la superficie de un planeta, un sol o la estación, medida como se la ve en la pantalla
   gapTo({ center, config }, { x, z } = this.playerShip.position) {
     return QFWorld.seen(this.world.wrap(x - center.x), this.world.wrap(z - center.z)) - config.radius;
@@ -3785,7 +3702,10 @@ class SpaceShooter {
       this.quietTicks < 90 ||
       this.planets.some((planet) => this.gapTo(planet) < 45) ||
       this.gapTo(this.station) < 20 ||
-      this.enemies.some((enemy) => enemy.health > 0 && enemy.mesh.position.distanceTo(position) < 95);
+      // Con alguien detrás no hay crucero: primero hay que sacárselo de encima
+      this.enemies.some(
+        ({ health, attacking, mesh }) => health > 0 && mesh.position.distanceTo(position) < (attacking ? 150 : 95)
+      );
     this.cruise = Math.max(0, Math.min(1, this.cruise + (isBusy ? -0.035 : 0.014)));
     const zoom = 1 - 0.13 * this.cruise;
     if (Math.abs(zoom - this.camera.zoom) > 0.0005) this.setZoom(zoom);
@@ -3837,6 +3757,7 @@ class SpaceShooter {
   }
 
   handleWorldEvent(event) {
+    if (event.x !== undefined) event = { ...event, ...this.near(event) };
     const enemy = this.enemies[event.id];
     if (event.e === 'shot') this.createEnemyBullet(event);
     else if (event.e === 'patrol') {
@@ -3852,12 +3773,16 @@ class SpaceShooter {
       }
     } else if (event.e === 'boss') {
       enemy.attack = null;
-      const distance = Math.hypot(enemy.data.x - this.playerShip.position.x, enemy.data.z - this.playerShip.position.z);
-      if (distance < 200) this.showNotification(`Llegó el jefe: ${enemy.name}`, true);
+      if (this.world.gap(enemy.data, this.playerShip.position) < 220) {
+        this.showNotification(`${enemy.data.titan ? 'Despertó' : 'Llegó el jefe'}: ${enemy.name}`, true);
+      }
       this.eventLogger.logSystem(`Jefe a la vista: ${enemy.name}`);
+    } else if (event.e === 'rage') {
+      this.createExplosion(enemy.mesh.position, 16, enemy.mesh.userData.light);
+      this.showNotification(`${enemy.name} está a media vida y ataca más rápido`, true);
     } else if (event.e === 'kill') {
       const position = new THREE.Vector3(event.x, 5, event.z);
-      this.createExplosion(position, enemy.data.boss ? 14 : 5);
+      this.createExplosion(position, enemy.data.titan ? 26 : enemy.data.boss ? 14 : 5);
       this.audioManager.playExplosion(1, position, this.playerShip.position);
       if (this.isOurKill(event.who, position)) this.rewardKill(enemy, position);
     }
@@ -3983,8 +3908,8 @@ class SpaceShooter {
   }
 
   createZone({ k, x, z, r, t, d }, enemy) {
-    const isStorm = k === 'storm';
-    const color = isStorm ? 0xe69aff : 0xff8a2a;
+    const isStorm = k === 'storm' || k === 'grid'; // cae como rayo, no como proyectil
+    const color = { storm: 0xe69aff, grid: 0x5cd4ff, flood: 0xa8ff2e }[k] ?? 0xff8a2a;
     const mark = createArea(r * 1.25, color, 0.1);
     mark.position.set(x, 1, z);
     mark.renderOrder = -200;
@@ -3992,7 +3917,7 @@ class SpaceShooter {
     this.scene.add(mark, body);
     const origin = enemy.mesh.position.clone();
     const source = `${QFWorld.ATTACKS[k].name} de ${enemy.name}`;
-    this.zones.push({ mark, body, isStorm, color, x, z, radius: r, life: t, total: t, damage: d, origin, source });
+    this.zones.push({ k, side: enemy.data.side, mark, body, isStorm, color, x, z, radius: r, life: t, total: t, damage: d, origin, source });
     if (isStorm) this.flashBolt(origin, { x, y: STORM_HEIGHT, z }, 0.2, color, 22);
   }
 
@@ -4036,9 +3961,44 @@ class SpaceShooter {
         return distance < radius ? zone.damage * (1 - 0.67 * (distance / radius)) : 0;
       };
       const damage = this.landingState === 'none' ? damageAt(this.playerShip.position) : 0;
-      if (damage) this.damagePlayer(damage, zone.source);
+      if (damage) {
+        this.damagePlayer(damage, zone.source);
+        this.suffer(zone.side, damage * 0.4);
+      }
+      if (zone.k === 'flood') this.createPool(zone);
       this.allies.forEach((ally) => (ally.health -= damageAt(ally.mesh.position)));
       this.removeZone(zone);
+      return false;
+    });
+  }
+
+  // Charco de ácido: quema mientras se está encima
+  createPool({ x, z, radius, damage }) {
+    const mesh = createArea(radius * 1.5, 0x9aff2a, 0.75);
+    mesh.position.set(x, 1, z);
+    mesh.renderOrder = -190;
+    this.scene.add(mesh);
+    this.pools.push({ mesh, radius: radius * 1.15, damage: damage * 0.12, life: 420 });
+  }
+  updatePools() {
+    this.pools = this.pools.filter((pool) => {
+      pool.life--;
+      const { position, material } = pool.mesh;
+      material.opacity = Math.min(0.75, pool.life / 80) * (0.85 + 0.15 * Math.sin(pool.life * 0.09));
+      if (pool.life % 6 === 0) {
+        const angle = Math.random() * Math.PI * 2;
+        const away = Math.random() * pool.radius;
+        this.addSmoke({ x: position.x + Math.sin(angle) * away, y: 2, z: position.z + Math.cos(angle) * away }, 0xa8ff3a, 1.4);
+      }
+      if (pool.life % 20 === 0 && this.landingState === 'none') {
+        const { x, z } = this.playerShip.position;
+        if (Math.hypot(x - position.x, z - position.z) < pool.radius) {
+          this.damagePlayer(pool.damage, 'Charco de ácido');
+          this.suffer('sarn', pool.damage);
+        }
+      }
+      if (pool.life > 0) return true;
+      this.removeMesh(pool.mesh);
       return false;
     });
   }
@@ -4069,6 +4029,7 @@ class SpaceShooter {
     const { x, z } = position;
     const isNear = ({ mesh }) => Math.hypot(mesh.position.x - x, mesh.position.z - z) < 400;
     const lists = ['allies', 'bullets', 'enemyBullets', 'artifacts', 'mines', 'clouds', 'empBursts', 'explosions'];
+    lists.push('enemies', 'patrol', 'lanes', 'pools');
     const moved = lists.flatMap((list) => this[list].filter(isNear)).concat(this.flashes);
     moved.forEach(({ mesh }) => {
       mesh.position.x += dx;
@@ -4133,6 +4094,7 @@ class SpaceShooter {
     this.keys = {};
     this.fireQueued = false;
     this.lastHit = null;
+    this.acid = 0;
     this.shieldDelay = 0;
     this.repairTicks = 0;
     this.collisionCooldown = 0;
@@ -4183,7 +4145,7 @@ class SpaceShooter {
         center: new THREE.Vector3(),
         config: { radius: sun.radius, color: SUN_LOOKS[sun.kind].light }
       })),
-      ...this.world.planets.map((body) => PlanetFactory.create(body, clouds))
+      ...this.world.planets.map((body) => PlanetFactory.create(body, clouds, this.world.pivot(body)))
     ];
     // Cuánta luz da cada uno, según su tamaño
     const power = suns.reduce((sum, sun) => sum + sun.radius, 0);
@@ -4232,7 +4194,7 @@ class SpaceShooter {
 
   // dx, dy: hacia dónde queda el sistema en el mapa estelar. La animación está en travel.js
   travel(id, dx, dy) {
-    if (this.warp || this.landingState !== 'landed' || id === this.world.id) return;
+    if (this.warp || this.landingState !== 'landed' || !this.starMap.canReach(id)) return;
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.net.disconnect();
     this.landingState = 'warp';
@@ -4259,23 +4221,55 @@ class SpaceShooter {
   }
 
   showPlanetStory(name) {
-    const { dialogue } = this.landingTarget.config;
-    const image = document.getElementById('planetImage');
-    const img = document.createElement('img');
-    img.src = dialogue.image;
-    img.alt = name;
-    img.onerror = () => (image.textContent = '🪐');
-    image.replaceChildren(img);
-    // "Asteria Prime" marca visited_asteria, que es como lo nombran los flagTexts
+    const { image, text: base, later } = STORIES[name];
+    const frame = document.getElementById('planetImage');
+    if (image) {
+      const img = document.createElement('img');
+      img.src = IMAGES + image;
+      img.alt = name;
+      img.onerror = () => frame.replaceChildren(this.takePortrait());
+      frame.replaceChildren(img);
+    } else frame.replaceChildren(this.takePortrait());
+    // Se guarda la primera palabra: "Asteria Prime" marca visited_asteria
     const { visited } = this.progress;
-    let text = dialogue.baseText;
-    const extra = Object.entries(dialogue.flagTexts || {}).find(([flag]) => visited.includes(flag));
-    if (extra) text += ' ' + extra[1];
-    const flag = `visited_${name.toLowerCase().split(' ')[0]}`;
-    if (!visited.includes(flag)) visited.push(flag);
+    const flagOf = (planet) => `visited_${planet.toLowerCase().split(' ')[0]}`;
+    const extra = Object.entries(later || {}).find(([planet]) => visited.includes(flagOf(planet)));
+    const text = extra ? `${base} ${extra[1]}` : base;
+    if (!visited.includes(flagOf(name))) visited.push(flagOf(name));
     this.advanceMission('visit', name);
     this.planetMenu.open(name);
     this.typeWriter(text, 'dialogueText');
+  }
+
+  // Retrato del planeta en el que se aterrizó, para los que no tienen ilustración
+  takePortrait() {
+    const { center, config } = this.landingTarget;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 440;
+    canvas.className = 'portrait';
+    const { camera, renderer, scene, ground } = this;
+    const { left, right, top, bottom, zoom } = camera;
+    const half = config.radius * 0.95;
+    // Mismo recorte que la imagen: la pantalla se ajusta para que entre completo a lo ancho
+    const screen = renderer.domElement;
+    const shape = screen.width / screen.height;
+    const wide = Math.max(half * (canvas.width / canvas.height), half * shape);
+    Object.assign(camera, { left: -wide, right: wide, top: wide / shape, bottom: -wide / shape, zoom: 1 });
+    camera.updateProjectionMatrix();
+    this.lookAtGround(center.x + config.radius * 0.75, center.z - config.radius * 0.35);
+    this.backdrop.update(this.ground.x + this.sky.x, this.ground.z + this.sky.z, camera);
+    const hidden = [this.playerShip, this.playerHalo, this.fx.points].filter((item) => item.visible);
+    hidden.forEach((item) => (item.visible = false));
+    renderer.render(scene, camera);
+    const height = (screen.width / canvas.width) * canvas.height;
+    const from = [0, Math.max(0, (screen.height - height) / 2), screen.width, Math.min(screen.height, height)];
+    canvas.getContext('2d').drawImage(screen, ...from, 0, 0, canvas.width, canvas.height);
+    hidden.forEach((item) => (item.visible = true));
+    Object.assign(camera, { left, right, top, bottom, zoom });
+    camera.updateProjectionMatrix();
+    this.lookAtGround(ground.x, ground.z);
+    return canvas;
   }
 
   toggleWeapon(id) {
@@ -4422,7 +4416,7 @@ class SpaceShooter {
 
   fireRail(weapon) {
     const end = this.hitAlongLine(weapon, weapon.range);
-    this.flashBeam(this.playerShip.position, end, 0.6, weaponColor(weapon), 22);
+    this.flashBeam(this.playerShip.position, end, 0.6 + (weapon.width || 0) * 0.5, weaponColor(weapon), 22);
     this.audioManager.playShotgun();
     return true;
   }
@@ -4433,7 +4427,7 @@ class SpaceShooter {
     const damage = this.playerDamage(weapon.damage);
     this.enemies.forEach((enemy) => {
       if (enemy.health <= 0) return;
-      if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius) {
+      if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius + (weapon.width || 0)) {
         this.damageEnemy(enemy, damage, weapon);
       }
     });
@@ -4614,7 +4608,7 @@ class SpaceShooter {
   }
 
   openCrate() {
-    const missing = CRATE_WEAPONS.filter((id) => !this.progress.weapons.includes(id));
+    const missing = STATION_WEAPONS[this.world.id].filter((id) => !this.progress.weapons.includes(id));
     if (missing.length) this.unlockWeapon(missing[Math.floor(Math.random() * missing.length)]);
     else {
       this.addScrap(150);
@@ -4624,7 +4618,7 @@ class SpaceShooter {
   }
 
   updateBossHUD(x, z) {
-    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && Math.hypot(e.data.x - x, e.data.z - z) < 150);
+    const boss = this.enemies.find((e) => e.data.boss && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : 150));
     document.getElementById('bossHud').classList.toggle('hidden', !boss);
     document.getElementById('gameContainer').classList.toggle('in-boss', Boolean(boss));
     if (!boss) return;
@@ -4659,7 +4653,7 @@ class SpaceShooter {
     this.charges = [];
     this.fx.clear();
     this.setZoom(1);
-    const lists = ['allies', 'bullets', 'enemyBullets', 'lanes', 'artifacts', 'mines', 'clouds'];
+    const lists = ['allies', 'bullets', 'enemyBullets', 'lanes', 'pools', 'artifacts', 'mines', 'clouds'];
     [...lists, 'empBursts', 'explosions', 'flashes'].forEach((list) => {
       this[list].forEach((item) => this.removeMesh(item.mesh));
       this[list] = [];
@@ -4689,7 +4683,7 @@ class SpaceShooter {
     this.world.ticks++;
     this.world.updateOrbits();
     this.updatePlanets();
-    this.patrol.forEach((ship) => ship.update(false));
+    this.patrol.forEach((ship) => ship.update(false, (spot) => spot));
     this.lookAtGround(x + Math.sin(angle) * 26, z + 34 + Math.cos(angle) * 14);
     this.sky.x += 0.045;
     this.backdrop.update(this.ground.x + this.sky.x, this.ground.z + this.sky.z, this.camera);

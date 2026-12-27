@@ -7,17 +7,20 @@
  * estación y objetos · disparos y rayos · Particles · íconos de armas
  */
 
-// El fondo de un sistema sale de su nivel de peligro: azul y celeste los fáciles, después verde, amarillo y rojo.
+// El fondo de un sistema sale de su nivel de peligro: azul y celeste los fáciles, después verde, rosa,
+// púrpura claro, naranja y rojo.
 // Un sistema nuevo en world.js toma su color solo. nebula: vacío, media, brillo y color secundario.
 // safe y threat: áreas del piso y del mapa
 const DANGER_SKIES = [
-  { upTo: 2, name: 'Inicial', color: 0x4f9bff, nebula: [0x01030c, 0x0b3186, 0x3d8dff, 0x2a1c78], threat: 0xff4038 },
-  { upTo: 5, name: 'Fácil', color: 0x4fdcff, nebula: [0x00060a, 0x07506e, 0x58d8ec, 0x123a86], threat: 0xff4038 },
-  { upTo: 7, name: 'Media', color: 0x6fdc3a, nebula: [0x000602, 0x0d4d12, 0x62c41e, 0x07656e], threat: 0xff4038 },
-  { upTo: 8, name: 'Difícil', color: 0xffc83a, nebula: [0x070400, 0x6a4206, 0xf0a828, 0x5a2408], threat: 0xff4038 },
-  { upTo: Infinity, name: 'Extrema', color: 0xff4a38, nebula: [0x060001, 0x7d0706, 0xff3020, 0x35082c], threat: 0xffc02e }
+  { upTo: 2, name: 'Inicial', color: 0x4f9bff, nebula: [0x01030c, 0x0b3186, 0x3d8dff, 0x2a1c78] },
+  { upTo: 5, name: 'Fácil', color: 0x4fdcff, nebula: [0x00060a, 0x07506e, 0x58d8ec, 0x123a86] },
+  { upTo: 6, name: 'Media', color: 0x6fdc3a, nebula: [0x000602, 0x0d4d12, 0x62c41e, 0x07656e] },
+  { upTo: 8, name: 'Exigente', color: 0xff86c8, nebula: [0x06010a, 0x5e1c54, 0xf078bc, 0x222e78] },
+  { upTo: 9, name: 'Alta', color: 0xc4a0ff, nebula: [0x04020c, 0x4c38a0, 0xbf9cff, 0x8a3a92] },
+  { upTo: 13, name: 'Difícil', color: 0xffa040, nebula: [0x060200, 0x7a3208, 0xff9030, 0x4a0c22], threat: 0xffe23a },
+  { upTo: Infinity, name: 'Extrema', color: 0xff4038, nebula: [0x050001, 0x7d0608, 0xff2c20, 0x30082e], threat: 0xffc02e }
 ];
-const skyFor = (level) => ({ safe: 0x2dffc0, ...DANGER_SKIES.find(({ upTo }) => level <= upTo) });
+const skyFor = (level) => ({ safe: 0x2dffc0, threat: 0xff4038, ...DANGER_SKIES.find(({ upTo }) => level <= upTo) });
 
 // Soles: núcleo, cuerpo y borde. light: color con el que iluminan. spots: manchas. rays: destellos
 const SUN_LOOKS = {
@@ -25,7 +28,8 @@ const SUN_LOOKS = {
   orange: { colors: [0xffe6a8, 0xff7e1e, 0xd42c08], light: 0xffa864, spots: 0.75, rays: 0 },
   blue: { colors: [0xffffff, 0x86dcff, 0x1f6ce8], light: 0xa4dcff, spots: 0.3, rays: 0.25 },
   red: { colors: [0xffc890, 0xf0401a, 0x8a0c06], light: 0xff7a52, spots: 1, rays: 0 },
-  white: { colors: [0xffffff, 0xf2f6ff, 0xa8c4ff], light: 0xffffff, spots: 0, rays: 1 }
+  white: { colors: [0xffffff, 0xf2f6ff, 0xa8c4ff], light: 0xffffff, spots: 0, rays: 1 },
+  green: { colors: [0xf6ffd0, 0xa4ec2c, 0x2c7a0c], light: 0xc4ff7a, spots: 0.85, rays: 0.15 }
 };
 
 // ---------- Texturas de ruido, calculadas una vez en la placa de video ----------
@@ -283,7 +287,19 @@ const PLANET_LOOKS = {
   'Keth Menor': { kind: 0, colors: [0x1c1f22, 0x59605f, 0xaab4aa], glow: 0xffc04a, air: 0xb8c8c0 },
   Obelia: { kind: 7, colors: [0x3c352a, 0x8f836a, 0xe0d4b4], glow: 0x5affe0, air: 0xe8dcb8 },
   Ankhara: { kind: 7, colors: [0x10261e, 0x3e6e58, 0x9fd0ac], glow: 0x6affa0, air: 0x8affc0 },
-  Draxis: { kind: 6, colors: [0x06200e, 0x14642e, 0x6ac860], glow: 0xff3a2a, air: 0x6aff9a }
+  Draxis: { kind: 6, colors: [0x06200e, 0x14642e, 0x6ac860], glow: 0xff3a2a, air: 0x6aff9a },
+  Coralia: { kind: 6, colors: [0x0a2a40, 0x1a8a92, 0xff8ab0], glow: 0x7affea, air: 0x7ae8e0 },
+  Sonara: { kind: 2, colors: [0x5a1c5a, 0xe07ac0, 0xffe8f8], glow: 0x000000, air: 0xffa8e0 },
+  Vitrea: { kind: 7, colors: [0x2a2450, 0x9a7ac8, 0xffd8f4], glow: 0xff9ae8, air: 0xf0b0ff },
+  Castra: { kind: 4, colors: [0x2c1c10, 0x8a6a3a, 0xe0c88a], glow: 0x000000, air: 0xe8c890 },
+  Nimbra: { kind: 3, colors: [0x3a2a78, 0x9a84e0, 0xf0e8ff], glow: 0x000000, air: 0xc8b0ff },
+  Ocaso: { kind: 5, colors: [0x120a24, 0x4a2a5e, 0xc87a8a], glow: 0xb48aff, air: 0xd890c0 },
+  Voltaria: { kind: 7, colors: [0x141a34, 0x4a68a8, 0xcfe4ff], glow: 0x5cd4ff, air: 0x8ac8ff },
+  Galvan: { kind: 1, colors: [0x0a1020, 0x1c2c54, 0x4a6aa8], glow: 0x4ac8ff, air: 0x5aa8ff },
+  'Trono Ion': { kind: 3, colors: [0x0c2a7a, 0x4a9cf0, 0xf0faff], glow: 0x000000, air: 0x8adcff },
+  Marjal: { kind: 6, colors: [0x2a3a08, 0x5a7a14, 0x8a6a2a], glow: 0xc8ff3a, air: 0xb0e84a },
+  Bilis: { kind: 1, colors: [0x14140a, 0x34381a, 0x6a6a30], glow: 0xa8ff1a, air: 0xa0e83a },
+  'Matriz Sarn': { kind: 5, colors: [0x1c2408, 0x4e6a18, 0xc0b050], glow: 0xd0ff3a, air: 0xb8f04a }
 };
 // Soles, planetas y atmósferas van al fondo: las naves se dibujan siempre delante
 const PLANET_VERTEX = `varying vec2 vUv; varying vec3 normal_; varying vec3 world; varying vec3 local;
@@ -393,10 +409,14 @@ function createPlanetMesh(name, radius, clouds) {
         void main() {
           vec3 n = normalize(normal_);
           vec3 day = vec3(0.0);
+          float total = 0.0;
+          for (int i = 0; i < 3; i++) total += suns[i].z / (1.0 + dot(suns[i].xy - world.xz, suns[i].xy - world.xz));
           for (int i = 0; i < 3; i++) {
+            vec2 away = suns[i].xy - world.xz;
+            float share = suns[i].z / (1.0 + dot(away, away)) / max(total, 1e-9);
             vec3 toSun = normalize(vec3(suns[i].x - world.x, 0.001, suns[i].y - world.z));
             float light = dot(n, normalize(toSun + vec3(0.0, 0.62, 0.30)));
-            day += smoothstep(-0.15, 0.95, light) * suns[i].z * mix(vec3(1.0), tints[i], 0.4);
+            day += smoothstep(-0.15, 0.95, light) * share * mix(vec3(1.0), tints[i], 0.4);
           }
           float lit = max(day.r, max(day.g, day.b));
           vec4 surface = texture2D(map, vUv);
@@ -419,23 +439,24 @@ function createPlanetMesh(name, radius, clouds) {
   return mesh;
 }
 // Resplandor de la atmósfera, por fuera del planeta y más fuerte del lado del sol
-function createAtmosphere(radius, name, center) {
+// pivot: el punto alrededor del que gira el planeta, donde está su sol
+function createAtmosphere(radius, name, center, pivot) {
   const size = radius * 1.24; // delgada: así el planeta se siente grande
   const mesh = new THREE.Mesh(
     facePlane,
     new THREE.ShaderMaterial({
-      uniforms: { air: { value: color3(PLANET_LOOKS[name].air) }, center: { value: center } },
+      uniforms: { air: { value: color3(PLANET_LOOKS[name].air) }, center: { value: center }, pivot: { value: pivot } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: PLANET_VERTEX,
       fragmentShader: `precision highp float;
         varying vec2 vUv; varying vec3 world; varying vec3 normal_;
-        uniform vec3 air, center;
+        uniform vec3 air, center, pivot;
         void main() {
           vec2 p = vUv * 2.0 - 1.0;
           float d = length(p) * 1.24;
-          vec2 toSun = normalize(vec2(-center.x, center.z * 0.7071));
+          vec2 toSun = normalize(vec2(pivot.x - center.x, (center.z - pivot.z) * 0.7071));
           float side = 0.45 + 0.55 * dot(normalize(p + 0.0001), toSun);
           float halo = d < 1.0 ? 1.0 : pow(max(0.0, 1.0 - (d - 1.0) / 0.24), 3.0);
           gl_FragColor = vec4(air * halo * (0.18 + 0.56 * side), 1.0);
@@ -698,39 +719,46 @@ const arrowPath = (ctx, size) => {
   ctx.quadraticCurveTo(-size * 0.7, size * 0.86, -size * 0.78, size * 0.72);
   ctx.closePath();
 };
-const arrowTexture = () =>
-  cached('arrow', () =>
-    paint(256, 256, (ctx, w) => {
-      ctx.translate(w / 2, w / 2);
-      arrowPath(ctx, 82);
-      ctx.shadowColor = 'rgba(255, 190, 40, 0.9)';
-      ctx.shadowBlur = 34;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 20;
-      ctx.strokeStyle = '#2a1a02';
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      const fill = ctx.createLinearGradient(0, -82, 0, 66);
-      fill.addColorStop(0, '#fff4c4');
-      fill.addColorStop(0.45, '#ffd35c');
-      fill.addColorStop(1, '#f09a1c');
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.stroke();
-    })
-  );
+// La misma punta como figura, con la forma hacia +z
+const arrowGeometry = (size, grow) =>
+  cached(`arrow/${size}/${grow}`, () => {
+    const shape = new THREE.Shape();
+    const outline = [
+      [0, -1],
+      [0.78, 0.74],
+      [0.62, 0.84],
+      [0, 0.44],
+      [-0.62, 0.84],
+      [-0.78, 0.74]
+    ];
+    outline.forEach(([x, y], i) => {
+      // grow: borde parejo hacia afuera
+      const length = Math.hypot(x, y - 0.1) || 1;
+      const point = [(x + (x / length) * grow) * size, -(y + ((y - 0.1) / length) * grow) * size];
+      if (i) shape.lineTo(...point);
+      else shape.moveTo(...point);
+    });
+    const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+    geometry.userData.shared = true;
+    return geometry;
+  });
 function createWaypointArrow() {
-  const arrow = createSprite(arrowTexture(), 6.4, { order: 60 });
-  arrow.material.depthTest = false;
+  const layer = (grow, color, order) => {
+    const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthTest: false });
+    const mesh = new THREE.Mesh(arrowGeometry(2.1, grow), material);
+    mesh.renderOrder = order;
+    return mesh;
+  };
+  const arrow = new THREE.Group();
+  const halo = createSprite(glowTexture(), 9, { color: 0xffb020, opacity: 0.45, additive: true, order: 58 });
+  arrow.add(halo, layer(0.2, 0x2a1a02, 59), layer(0, 0xffcf4a, 60));
   return arrow;
 }
 
 // ---------- Disparos ----------
 const orbTexture = (hex) =>
   cached(`orb/${hex}`, () =>
-    paint(128, 128, (ctx, w) => {
+    paintLight(128, 128, (ctx, w) => {
       const gradient = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
       gradient.addColorStop(0, 'rgba(255,255,255,1)');
       gradient.addColorStop(0.2, 'rgba(255,255,255,0.9)');
@@ -744,7 +772,7 @@ const orbTexture = (hex) =>
 // Cono del rayo tractor: nace en la nave y se abre hacia adelante
 const coneTexture = () =>
   cached('cone', () =>
-    paint(128, 256, (ctx, w, h) => {
+    paintLight(128, 256, (ctx, w, h) => {
       for (let i = 1; i <= 12; i++) {
         const gradient = ctx.createLinearGradient(0, h, 0, 0);
         gradient.addColorStop(0, 'rgba(255,255,255,0.12)');
@@ -762,7 +790,7 @@ const coneTexture = () =>
 // Bocanada irregular, para fuego y ácido
 const puffTexture = () =>
   cached('puff', () =>
-    paint(128, 128, (ctx, w) => {
+    paintLight(128, 128, (ctx, w) => {
       const random = seeded(23);
       for (let i = 0; i < 26; i++) {
         const angle = random() * 6.3;
@@ -791,8 +819,10 @@ function createShot(weapon, color) {
   if (size >= 0.5) return createSprite(orbTexture(color), size * 7, { ...glowing, face: true });
   return createSprite(streakTexture(color), [1.1 + size * 2.2, 6 + size * 6], glowing);
 }
-const createEnemyShot = (boss) =>
-  createSprite(streakTexture(boss ? 0xff2a6a : 0xff3a22), boss ? [2.8, 9] : [2.1, 6.5], { additive: true, order: 60 });
+const createEnemyShot = (boss, side) => {
+  const color = { ion: 0x3cc0ff, sarn: 0x9aff2a }[side] ?? (boss ? 0xff2a6a : 0xff3a22);
+  return createSprite(streakTexture(color), boss ? [2.8, 9] : [2.1, 6.5], { additive: true, order: 60 });
+};
 // Orienta una tira en una dirección, de frente a la cámara para que no se vea angosta
 const VIEW = new THREE.Vector3(0, Math.SQRT1_2, Math.SQRT1_2);
 function faceStrip(mesh, direction) {
@@ -804,7 +834,7 @@ function faceStrip(mesh, direction) {
 // Rayo recto: tira con el centro blanco. Se ubica con placeBeam
 const beamTexture = (hex) =>
   cached(`beam/${hex}`, () =>
-    paint(64, 4, (ctx, w, h) => {
+    paintLight(64, 4, (ctx, w, h) => {
       const gradient = ctx.createLinearGradient(0, 0, w, 0);
       [
         [0, 0],
@@ -1015,6 +1045,18 @@ const WEAPON_ICONS = {
   22: 'M12 10a2 2 0 1 0 0 4a2 2 0 0 0 0-4M9 8 6.5 4a10 10 0 0 1 11 0L15 8M8 13H2a10 10 0 0 0 5.5 8l2.5-4.5M16 13h6a10 10 0 0 1-5.5 8L14 16.5',
   23: 'M3 12h5M12 12h9M17 8l4 4-4 4M8 5v14M12 5v14',
   24: 'M12 2l9 5v10l-9 5-9-5V7zM12 8v8M8 12h8',
+  26: 'M12 3v18M7 6l2 12M17 6l-2 12M3 11l3 8M21 11l-3 8',
+  27: 'M12 3 4 17h16zM12 3v14M2 10l6 2M16 12l6-3M17 14l5 1',
+  28: 'M12 10v4M9 7v10M15 7v10M6 4v16M18 4v16M3 9v6M21 9v6',
+  29: 'M7 12a4 4 0 0 1 0-8 5 5 0 0 1 10-1 4.5 4.5 0 0 1 0 9zM8 15l-1 4M12 15l-1 6M16 15l-1 4',
+  30: 'M12 2v20M12 2l4 7h-8zM7 15c3 3 7 3 10 0M9 21h6',
+  31: 'M12 11a2 2 0 1 0 0 4a2 2 0 0 0 0-4M5 5l3 3M19 5l-3 3M3 13h4M21 13h-4M6 20l3-3M18 20l-3-3M12 3v4',
+  32: 'M12 2v7M12 15v7M8 9h8l-2 6h-4zM4 4l4 5M20 4l-4 5M4 20l5-5M20 20l-5-5',
+  33: 'M12 21c-6-4-9-7-9-11a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 4-3 7-9 11zM9 12l3 2 3-2',
+  34: 'M4 3l5 6-3 2 6 3-2 3 8 4M9 9l7-5M12 14l8-4M16 4l4 1',
+  35: 'M8 4a3 3 0 1 0 0 6a3 3 0 0 0 0-6M16 7a3 3 0 1 0 0 6a3 3 0 0 0 0-6M10 14a3.500 3.500 0 1 0 0 7a3.500 3.500 0 0 0 0-7',
+  36: 'M6 3v5M6 11v5M12 2v6M12 11v6M18 3v5M18 11v5M6 19v2M12 20v2M18 19v2',
+  37: 'M12 4a8 8 0 1 0 8 8M12 9a3 3 0 1 0 3 3M12 4l3-2M20 12l2 3M12 20l-3 2M4 12l-2-3',
   25: 'M2 12c4-7 16-7 20 0-4 7-16 7-20 0zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M4 4l16 16'
 };
 function weaponIcon(id) {

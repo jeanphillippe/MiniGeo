@@ -189,12 +189,19 @@ async function handleArchive(r,env){if(r.method!=='GET')return res({error:'Metho
 
 /*
  * Chat y grupos de Quantum Frontier (rutas /api/game/...)
- * Global es la sala "global" del chat, y cada sistema solar tiene su sala local (qf-helios, qf-nyx, qf-keth).
+ * Global es la sala "global" del chat, y cada sistema solar tiene su sala local (qf-helios, qf-nyx, qf-lyra...).
  * Los grupos son privados: se guardan en tablas aparte y solo los leen sus miembros.
  * Cada jugador recibe una sesión firmada con TOKEN_SECRET: nadie puede escribir ni aceptar invitaciones por otro.
  * Las tablas se crean solas la primera vez.
  */
-const GAME_ROOMS = { helios: '🚀 Helios', nyx: '🚀 Nyx', keth: '🚀 Keth' };
+const GAME_ROOMS = {
+  helios: '🚀 Helios',
+  nyx: '🚀 Nyx',
+  lyra: '🚀 Lyra',
+  vesper: '🚀 Vesper',
+  keth: '🚀 Keth',
+  vharok: '🚀 Vharok'
+};
 const GAME_SESSION_MS = 90 * 24 * 60 * 60 * 1000;
 const GROUP_MAX = 6;
 const INVITE_MS = 5 * 60 * 1000;

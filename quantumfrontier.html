@@ -235,7 +235,7 @@
         width: 130px;
         height: 7px;
         border-radius: 4px;
-        background: linear-gradient(90deg, #4f9bff, #4fdcff, #6fdc3a, #ffc83a, #ff4a38);
+        background: linear-gradient(90deg, #4f9bff, #4fdcff, #6fdc3a, #ff86c8, #c4a0ff, #ffa040, #ff4038);
       }
       .star-node {
         position: absolute;
@@ -245,8 +245,8 @@
         flex-direction: column;
         align-items: center;
         justify-content: flex-end;
-        width: 150px;
-        height: 190px; /* incluye los soles: se toca el sistema, no solo el nombre */
+        width: calc(80px + 70px * var(--node, 1));
+        height: calc(108px * var(--node, 1) + 76px); /* incluye los soles: se toca el sistema, no solo el nombre */
         padding: 0;
         border: 0;
         border-radius: 12px;
@@ -262,6 +262,59 @@
         font-size: 0.76rem;
         font-weight: 600;
         color: var(--sky);
+      }
+      .star-node.locked {
+        opacity: 0.62;
+      }
+      .star-node.locked span {
+        color: #c3cedd;
+      }
+      #starTabs {
+        display: flex;
+        gap: 6px;
+        margin-right: auto;
+      }
+      #starTabs button {
+        padding: 8px 12px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: rgb(20 24 30 / 0.8);
+      }
+      #starArms {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+      }
+      #starArms span {
+        margin-right: 3px;
+      }
+      #starArms svg {
+        width: 25px;
+        height: 25px;
+        padding: 3px;
+        fill: none;
+        stroke: var(--type);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: 0.5;
+        border: 1px dashed currentColor;
+        border-radius: 4px;
+      }
+      #starArms svg.owned {
+        opacity: 1;
+        border-style: solid;
+        border-color: var(--type);
+      }
+      #starLock {
+        font-weight: 600;
+        color: #ffd98a;
+      }
+      #starLock:empty {
+        display: none;
       }
       .star-node:hover strong,
       .star-node.active strong {
@@ -291,6 +344,11 @@
         font-size: 0.82rem;
         font-weight: 700;
         color: var(--sky);
+      }
+      #starFreed {
+        margin-left: 6px;
+        font-size: 0.78rem;
+        color: var(--muted);
       }
       #starPanel p {
         max-width: none;
@@ -1208,7 +1266,7 @@
         font-size: 4rem;
         text-align: center;
       }
-      #planetImage img {
+      #planetImage :is(img, .portrait) {
         display: block;
         width: 100%;
         height: min(28vh, 240px);
@@ -1411,6 +1469,41 @@
       }
       /* Celular: barras finas sin nombres, y todo lo del jefe entre la nave y el mapa */
       @media (max-width: 600px), (max-height: 500px) {
+        /* Mapa estelar: lo justo, para que entren todos los sistemas */
+        #starHead :is(h2, #starScale),
+        #starSuns {
+          display: none;
+        }
+        .is-locked #starDetail {
+          display: none;
+        }
+        #starHead {
+          top: max(10px, env(safe-area-inset-top));
+          left: 12px;
+        }
+        #starPanel {
+          bottom: max(8px, env(safe-area-inset-bottom));
+          gap: 8px 14px;
+          padding: 9px 12px;
+        }
+        #starPanel > div:first-child {
+          flex-basis: 230px;
+        }
+        #starPanel p {
+          font-size: 0.76rem;
+          line-height: 1.3;
+        }
+        #starFreed,
+        #starDanger {
+          margin-left: 3px;
+          font-size: 0.7rem;
+        }
+        .star-node strong {
+          font-size: 0.92rem;
+        }
+        .star-node span {
+          font-size: 0.68rem;
+        }
         :root {
           --edge: max(10px, env(safe-area-inset-left));
         }
@@ -1588,7 +1681,8 @@
           right: 108px;
           transform: none;
         }
-        #planetImage {
+        #planetImage,
+        #starDetail {
           display: none;
         }
         #dialogueText,
@@ -1618,8 +1712,8 @@
       <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
         <p>
-          Elige una nave, libera planetas y sigue el rastro de los mercenarios por tres sistemas. Empiezas junto a la
-          estación, en zona segura: cuanto más te alejas del centro, más difícil es.
+          Elige una nave, libera planetas y averigua a quién perteneció tu nave. Empiezas junto a la estación, en zona
+          segura: cuanto más te alejas del centro, más difícil es.
         </p>
         <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
         <button id="startBtn" class="big-btn">PLAY</button>
@@ -1765,17 +1859,24 @@
         <canvas id="starCanvas"></canvas>
         <div id="starHead">
           <h2>Mapa estelar</h2>
+          <div id="starTabs">
+            <button data-tab="armory">Armería</button>
+            <button data-tab="workshop">Taller</button>
+            <button data-tab="loadout">Equipo</button>
+          </div>
           <div id="starScale"><span>Fácil</span><i></i><span>Difícil</span></div>
         </div>
         <div id="starNodes"></div>
         <div id="starPanel" class="panel">
           <div>
-            <strong id="starName"></strong> <span id="starDanger"></span>
+            <strong id="starName"></strong> <span id="starDanger"></span> <span id="starFreed"></span>
             <p id="starDetail"></p>
             <p id="starSuns"></p>
+            <p id="starArms"></p>
+            <p id="starLock" role="status"></p>
           </div>
           <div id="starButtons">
-            <button id="starClose" class="dialogue-btn">Volver</button>
+            <button id="starClose" class="dialogue-btn">Salir</button>
             <button id="starJump" class="dialogue-btn"></button>
           </div>
         </div>
@@ -1789,11 +1890,12 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=7"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=7"></script>
-    <script src="./quantumfrontier/assets/art.js?v=7"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=7"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=7"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=7"></script>
+    <script src="./quantumfrontier/assets/world.js?v=8"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=8"></script>
+    <script src="./quantumfrontier/assets/art.js?v=8"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=8"></script>
+    <script src="./quantumfrontier/assets/story.js?v=8"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=8"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=8"></script>
   </body>
 </html>

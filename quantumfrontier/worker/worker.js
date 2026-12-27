@@ -118,7 +118,7 @@ export class Room extends DurableObject {
     const list = (value) => (Array.isArray(value) ? value.slice(0, 60) : []);
     const reachable = (id) => {
       const enemy = this.world.enemies[id];
-      return enemy && enemy.hp > 0 && Math.hypot(enemy.x - x, enemy.z - z) < HIT_RANGE;
+      return enemy && enemy.hp > 0 && this.world.gap(enemy, { x, z }) < HIT_RANGE;
     };
     list(m).forEach((id) => {
       if (reachable(id)) this.world.disable(id, 300);

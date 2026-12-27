@@ -24,6 +24,14 @@ function paint(width, height, draw) {
   draw(canvas.getContext('2d'), width, height);
   return new THREE.CanvasTexture(canvas);
 }
+// Para luces, que se suman al fondo: se pinta sobre negro opaco y no sobre transparente. El resultado es el mismo,
+// pero en iPhone los degradés transparentes pierden un color en píxeles sueltos y se ven puntos
+const paintLight = (width, height, draw) =>
+  paint(width, height, (ctx, w, h) => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    draw(ctx, w, h);
+  });
 // Números al azar pero siempre iguales, para que las texturas no cambien entre partidas
 function seeded(seed) {
   return () => {
@@ -83,7 +91,7 @@ const platingTexture = () =>
 // Estela afinada con la cabeza blanca: motores y disparos
 const streakTexture = (hex) =>
   cached(`streak/${hex}`, () =>
-    paint(64, 256, (ctx, w, h) => {
+    paintLight(64, 256, (ctx, w, h) => {
       const tail = ctx.createLinearGradient(0, 0, 0, h);
       tail.addColorStop(0, rgba(hex, 0));
       tail.addColorStop(0.1, rgba(hex, 0.95));
@@ -107,7 +115,7 @@ const streakTexture = (hex) =>
   );
 const glowTexture = () =>
   cached('glow', () =>
-    paint(128, 128, (ctx, w) => {
+    paintLight(128, 128, (ctx, w) => {
       const gradient = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
       [
         [0, 1],
@@ -139,7 +147,14 @@ function createSprite(
       opacity,
       transparent: true,
       depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+      // Suma la luz sin tocar la transparencia, que importa en las vistas previas de las naves
+      ...(additive && {
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.SrcAlphaFactor,
+        blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor
+      })
     })
   );
   if (typeof size === 'number') mesh.scale.setScalar(size / 2);
@@ -375,7 +390,7 @@ const SHIP_TEMPLATES = {
 };
 // Guardia de Helios: las mismas naves en gris oxidado, para no confundirlas con la propia
 const MERCENARY = { primaryColor: 0x8c6a5c, secondaryColor: 0x3c3a3c, accentColor: 0xff4a2a, cockpitColor: 0x5a1c14 };
-// Guardias de Nyx y Keth, una por clase
+// Guardias de los demás sistemas, una por clase. En Vharok dependen del bando: ion y sarn
 const ENEMY_TEMPLATES = {
   nyx: {
     light: {
@@ -520,7 +535,144 @@ const ENEMY_TEMPLATES = {
     }
   }
 };
-// Jefes. Se dibujan 2,8 veces más grandes
+const restyle = (base, changes) => ({ ...base, ...changes });
+Object.assign(ENEMY_TEMPLATES, {
+  // Lyra: cristal rosa y agujas
+  lyra: {
+    light: restyle(ENEMY_TEMPLATES.keth.light, {
+      name: 'Aguja',
+      bodyLength: 6.4,
+      bodyWidth: 1.1,
+      wingSpan: 4.2,
+      wingSweep: 1.8,
+      spikes: 4,
+      spikeLength: 1.6,
+      spikeDist: 0.5,
+      primaryColor: 0xff9ad0,
+      secondaryColor: 0x7a2c62,
+      accentColor: 0xffe0f4,
+      cockpitColor: 0xffffff
+    }),
+    shielded: restyle(ENEMY_TEMPLATES.keth.shielded, {
+      name: 'Prisma',
+      cockpitScale: 1.9,
+      panelCount: 3,
+      panelSize: 2,
+      panelRotX: 70,
+      ringPods: 0,
+      primaryColor: 0xf0b8e8,
+      secondaryColor: 0x5a3078,
+      accentColor: 0x8affe8,
+      cockpitColor: 0xff7ac8
+    }),
+    armored: restyle(ENEMY_TEMPLATES.nyx.armored, {
+      name: 'Geoda',
+      spikes: 9,
+      spikeLength: 2.6,
+      guns: 0,
+      turrets: 2,
+      turretDist: 1.2,
+      primaryColor: 0x8a4a80,
+      secondaryColor: 0xff9ad8,
+      accentColor: 0xff7ac0,
+      cockpitColor: 0xffd0f0
+    })
+  },
+  // Vesper: laboratorio, blanco y violeta
+  vesper: {
+    light: restyle(SHIP_TEMPLATES.scout, {
+      name: 'Bisturí',
+      primaryColor: 0xe6dcff,
+      secondaryColor: 0x6a4ab0,
+      accentColor: 0xc49aff,
+      cockpitColor: 0x2a1a4a
+    }),
+    shielded: restyle(ENEMY_TEMPLATES.nyx.shielded, {
+      name: 'Ampolla',
+      panelCount: 4,
+      panelShape: 'circle',
+      panelSize: 1.2,
+      primaryColor: 0xd8c8ff,
+      secondaryColor: 0x54388c,
+      accentColor: 0xb48aff,
+      cockpitColor: 0xe8d8ff
+    }),
+    armored: restyle(ENEMY_TEMPLATES.keth.armored, {
+      name: 'Autoclave',
+      primaryColor: 0xb8b0cc,
+      secondaryColor: 0x4a3c66,
+      accentColor: 0xd09aff,
+      cockpitColor: 0x9a6aff
+    })
+  },
+  // Dominio Ion: placas blancas, anillos y luz celeste
+  ion: {
+    light: restyle(SHIP_TEMPLATES.fighter, {
+      name: 'Chispa Ion',
+      primaryColor: 0xeaf4ff,
+      secondaryColor: 0x1f4a9a,
+      accentColor: 0x5cd0ff,
+      cockpitColor: 0x0c2a5a
+    }),
+    shielded: restyle(ENEMY_TEMPLATES.keth.shielded, {
+      name: 'Custodio Ion',
+      scale: 1,
+      cockpit: 'sphere',
+      cockpitScale: 1.5,
+      panelCount: 4,
+      panelShape: 'hexagon',
+      panelSize: 1.5,
+      ring: 2.8,
+      ringPods: 8,
+      core: 1,
+      primaryColor: 0xe4f0ff,
+      secondaryColor: 0x2a5ab8,
+      accentColor: 0x6ae0ff,
+      cockpitColor: 0x9af0ff
+    }),
+    armored: restyle(ENEMY_TEMPLATES.keth.armored, {
+      name: 'Batería Ion',
+      ring: 2.6,
+      ringThick: 0.3,
+      guns: 2,
+      turrets: 4,
+      turretDist: 1.8,
+      primaryColor: 0xcfe0f4,
+      secondaryColor: 0x1c3c80,
+      accentColor: 0x4ab8ff,
+      cockpitColor: 0x7ae8ff
+    })
+  },
+  // Enjambre Sarn: caparazones oscuros, púas y luz ácida
+  sarn: {
+    light: restyle(ENEMY_TEMPLATES.nyx.light, {
+      name: 'Larva Sarn',
+      wingSpan: 6,
+      spikes: 8,
+      primaryColor: 0x5a7a1a,
+      secondaryColor: 0x2a2410,
+      accentColor: 0xb8ff3a,
+      cockpitColor: 0xd8ff5a
+    }),
+    shielded: restyle(ENEMY_TEMPLATES.nyx.shielded, {
+      name: 'Quiste Sarn',
+      primaryColor: 0x6a9a2a,
+      secondaryColor: 0x33401a,
+      accentColor: 0xc8ff4a,
+      cockpitColor: 0x9aff3a
+    }),
+    armored: restyle(ENEMY_TEMPLATES.nyx.armored, {
+      name: 'Coraza Sarn',
+      spikes: 10,
+      spikeLength: 2.8,
+      primaryColor: 0x3f4a1e,
+      secondaryColor: 0x7a8a2a,
+      accentColor: 0xa8ff2a,
+      cockpitColor: 0xff7a2a
+    })
+  }
+});
+// Jefes. Se dibujan 2,8 veces más grandes, y los superjefes 5
 const BOSS_TEMPLATES = {
   'Capataz Oxidado': {
     type: 'tie',
@@ -845,7 +997,117 @@ const BOSS_TEMPLATES = {
     cockpitColor: 0xffb03a
   }
 };
+const ION_COLORS = { primaryColor: 0xeef6ff, secondaryColor: 0x2450b0, accentColor: 0x5cd4ff, cockpitColor: 0x9af4ff };
+const SARN_COLORS = { primaryColor: 0x4e6420, secondaryColor: 0x241f10, accentColor: 0xb4ff2e, cockpitColor: 0xe0ff5a };
+const variant = (name, changes) => ({ ...BOSS_TEMPLATES[name], ...changes });
+Object.assign(BOSS_TEMPLATES, {
+  'Farera Coral': variant('Portadora del Faro', {
+    panelCount: 6,
+    panelShape: 'triangle',
+    panelSize: 1.5,
+    spikes: 6,
+    spikeLength: 3,
+    primaryColor: 0xff9ac8,
+    secondaryColor: 0x8a2c66,
+    accentColor: 0x7affea,
+    cockpitColor: 0xffe0f0
+  }),
+  'Eco Mayor': variant('Centinela de Hielo', {
+    ring: 3.4,
+    ringThick: 0.3,
+    ringPods: 7,
+    spikes: 7,
+    primaryColor: 0xe88ad8,
+    secondaryColor: 0xffd8f4,
+    accentColor: 0xff8ad0,
+    cockpitColor: 0xc060ff
+  }),
+  'Cartógrafo de Vidrio': variant('Señor de la Tormenta', {
+    panelShape: 'diamond',
+    panelSize: 1.7,
+    panelRotX: 50,
+    primaryColor: 0xf8c0e8,
+    secondaryColor: 0x9a4a90,
+    accentColor: 0xffffff,
+    cockpitColor: 0xff9ae0
+  }),
+  'Custodio de Castra': variant('Contramaestre Keth', {
+    primaryColor: 0xcfc4ea,
+    secondaryColor: 0x4c3a78,
+    accentColor: 0xb88aff,
+    cockpitColor: 0xe8dcff
+  }),
+  'Doctora Nimbra': variant('Tejedora de Esporas', {
+    panelCount: 5,
+    panelSize: 2.6,
+    ring: 3.2,
+    ringThick: 0.25,
+    primaryColor: 0xeae2ff,
+    secondaryColor: 0x8a6ad0,
+    accentColor: 0xd0a0ff,
+    cockpitColor: 0x9a5aff
+  }),
+  // La misma silueta que la nave de R.
+  'Sombra de R.': {
+    ...SHIP_TEMPLATES.interceptor,
+    scale: 1,
+    core: 0.8,
+    primaryColor: 0x2a2038,
+    secondaryColor: 0x5a3a90,
+    accentColor: 0xb06aff,
+    cockpitColor: 0xe0c0ff
+  },
+  'Heraldo Ion': variant('Comandante Mercenario', { ...ION_COLORS, ring: 2.4, ringThick: 0.25, core: 0.7 }),
+  'Rastrero Sarn': variant('Coloso de Ocre', { ...SARN_COLORS, spikes: 12 }),
+  'Carcelera Galvan': variant('Arquitecto', { ...ION_COLORS, panelCount: 8, panelShape: 'square', panelSize: 1 }),
+  'Nodriza Bilis': variant('Madre del Nido', { ...SARN_COLORS, bodyWidth: 3.4, bodyHeight: 2.8, spikes: 12 }),
+  'Arconte Ion': {
+    type: 'tie',
+    cockpit: 'dodecahedron',
+    cockpitScale: 1.7,
+    panelCount: 8,
+    panelShape: 'triangle',
+    panelSize: 1.5,
+    panelDist: 3.4,
+    panelThick: 0.4,
+    panelRotX: 35,
+    hasStruts: true,
+    strutThick: 0.2,
+    ring: 2.5,
+    ringThick: 0.28,
+    ringPods: 12,
+    turrets: 8,
+    turretDist: 2.6,
+    core: 1.9,
+    ...ION_COLORS
+  },
+  'Reina Sarn': {
+    body: 'organic',
+    bodyWidth: 3.8,
+    bodyHeight: 3,
+    bodyLength: 9,
+    wingSpan: 11,
+    wingThick: 0.1,
+    wingPos: 0.8,
+    wingLength: 3.2,
+    wingSweep: 1.8,
+    wingTip: 0.7,
+    wingGlass: true,
+    engineCount: 0,
+    spikes: 14,
+    spikeLength: 2.8,
+    spikeDist: 1.4,
+    turrets: 4,
+    turretDist: 1.9,
+    cockpitScale: 1,
+    cockpitY: 0.6,
+    cockpitZ: 3.4,
+    core: 1,
+    ...SARN_COLORS
+  }
+});
 const BOSS_SCALE = 2.8;
+const TITAN_SCALE = 5;
 // Naves de la patrulla de la estación, en el orden de PATROL (world.js): blanco y verde agua, como la zona segura
 const PATROL_COLORS = { primaryColor: 0xe8eef4, secondaryColor: 0x1f7a68, accentColor: 0x3dffc0, cockpitColor: 0x0e3a40 };
 const PATROL_TEMPLATES = [
@@ -1317,9 +1579,9 @@ class ShipFactory {
   static create(type) {
     return this.assemble(SHIP_TEMPLATES[type] || SHIP_TEMPLATES.fighter);
   }
-  static createEnemy({ ship, cls, boss, name }, system) {
+  static createEnemy({ ship, cls, boss, name, side }, system) {
     if (boss) return this.assemble(BOSS_TEMPLATES[name] || SHIP_TEMPLATES[ship]);
-    const own = ENEMY_TEMPLATES[system]?.[cls];
+    const own = ENEMY_TEMPLATES[side || system]?.[cls];
     const mesh = this.assemble(own || { ...SHIP_TEMPLATES[ship], ...MERCENARY });
     // Las naves escudadas se reconocen por la burbuja
     if (cls === 'shielded') {
@@ -1368,7 +1630,7 @@ class ShipFactory {
 // Aro difuso: ondas expansivas y escudos
 const ringTexture = () =>
   cached('ring', () =>
-    paint(256, 256, (ctx, w) => {
+    paintLight(256, 256, (ctx, w) => {
       const gradient = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
       [
         [0, 0],

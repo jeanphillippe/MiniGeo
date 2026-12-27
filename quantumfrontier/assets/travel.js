@@ -14,14 +14,26 @@ class StarMap {
     this.ctx = this.canvas.getContext('2d');
     this.isOpen = false;
     this.selected = null;
-    document.getElementById('starClose').addEventListener('click', () => this.close());
+    document.getElementById('starClose').addEventListener('click', () => this.leave());
+    document.querySelectorAll('#starTabs button').forEach((button) => {
+      button.addEventListener('click', () => game.openStationServices(button.dataset.tab));
+    });
     document.getElementById('starJump').addEventListener('click', () => this.jump());
     window.addEventListener('resize', () => {
       if (this.isOpen) this.layout();
     });
     document.addEventListener('keydown', (e) => {
-      if (this.isOpen && e.code === 'Escape') this.close();
+      if (this.isOpen && e.code === 'Escape') this.leave();
     });
+  }
+  // Solo se salta por rutas abiertas. A los sistemas gated se entra únicamente desde los que piden en needs
+  canReach(id) {
+    const here = this.game.world.id;
+    return id !== here && QFWorld.isOpen(id, this.game.progress.conquered) && !this.isFar(id, here);
+  }
+  isFar(id, here) {
+    const { gated, needs } = QFWorld.SYSTEMS[id];
+    return Boolean(gated) && !needs.some(([from]) => from === here);
   }
   open() {
     const { conquered } = this.game.progress;
@@ -29,23 +41,29 @@ class StarMap {
     this.systems = Object.entries(QFWorld.SYSTEMS).map(([id, system]) => {
       const node = document.createElement('button');
       node.className = 'star-node';
+      const sky = skyFor(system.level);
+      const isOpen = id === this.here || QFWorld.isOpen(id, conquered);
+      const free = QFWorld.freedIn(id, conquered);
       const name = document.createElement('strong');
       name.textContent = system.name;
       const note = document.createElement('span');
-      note.textContent = id === this.here ? 'Estás aquí' : `Dificultad ${skyFor(system.level).name.toLowerCase()}`;
+      if (id === this.here) note.textContent = 'Estás aquí';
+      else if (!isOpen) note.textContent = 'Ruta cerrada';
+      else note.textContent = free === system.planets.length ? 'Liberado' : `Dificultad ${sky.name.toLowerCase()}`;
       node.append(name, note);
-      node.style.setProperty('--sky', cssColor(skyFor(system.level).color));
+      node.classList.toggle('locked', !isOpen);
+      node.style.setProperty('--sky', cssColor(sky.color));
       node.addEventListener('click', () => this.select(id));
-      const free = system.planets.filter((planet) => conquered.includes(planet.name)).length;
-      return { id, ...system, sky: skyFor(system.level), node, free };
+      return { id, ...system, sky, node, free, isOpen };
     });
     document.getElementById('starNodes').replaceChildren(...this.systems.map(({ node }) => node));
     this.isOpen = true;
     this.screen.classList.remove('hidden');
-    // Ya elegido: el sistema siguiente en dificultad
-    const others = this.systems.filter(({ id }) => id !== this.here);
-    const { level } = this.systems.find(({ id }) => id === this.here);
-    this.select((others.find((system) => system.level > level) || others[0]).id);
+    // Ya elegido: el más fácil de los que se pueden visitar y todavía no se empezaron
+    const next = this.systems
+      .filter(({ id, free, planets }) => this.canReach(id) && free < planets.length)
+      .sort((a, b) => Math.sign(a.free) - Math.sign(b.free) || a.level - b.level)[0];
+    this.select(next ? next.id : this.here);
     this.layout();
     this.loop();
   }
@@ -53,26 +71,73 @@ class StarMap {
     this.isOpen = false;
     this.screen.classList.add('hidden');
   }
+  leave() {
+    this.close();
+    this.game.closeDialogue();
+  }
   select(id) {
     this.selected = this.systems.find((system) => system.id === id);
     this.selectedAt = performance.now();
-    const { name, detail, level, planets, suns, sky, free } = this.selected;
+    const { name, detail, planets, suns, sky, free, isOpen } = this.selected;
     this.systems.forEach((system) => system.node.classList.toggle('active', system.id === id));
     const set = (key, text) => (document.getElementById(key).textContent = text);
     set('starName', name);
-    set('starDanger', `Peligro ${level} a ${level + planets.length - 1}`);
+    const levels = planets.map((_, i) => QFWorld.planetLevel(this.selected, i));
+    set('starDanger', `Peligro ${Math.min(...levels)} a ${Math.max(...levels)}`);
+    set('starFreed', `${free} de ${planets.length} liberados`);
     document.getElementById('starPanel').style.setProperty('--sky', cssColor(sky.color));
-    set('starDetail', `${detail}. Planetas liberados: ${free} de ${planets.length}.`);
+    set('starDetail', `${detail}.`);
     const names = suns.map(({ kind }) => QFWorld.SUNS[kind].name.toLowerCase());
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0];
     set('starSuns', `${suns.length === 1 ? 'Un sol' : `${suns.length} soles`}: ${list}.`);
+    this.showWeapons(id);
+    this.showLock();
     const button = document.getElementById('starJump');
-    button.disabled = id === this.here;
-    button.textContent = id === this.here ? 'Estás aquí' : `Saltar a ${name}`;
+    button.disabled = !this.canReach(id);
+    button.textContent = id === this.here ? 'Estás aquí' : isOpen ? `Saltar a ${name}` : 'Ruta cerrada';
+    // El cartel cambia de alto según el sistema: el mapa se acomoda para que no tape ninguno
+    if (this.back && document.getElementById('starPanel').offsetHeight !== this.panelHeight) this.layout();
+  }
+  // Armas que solo se consiguen en ese sistema. Las que faltan se ven apagadas
+  showWeapons(id) {
+    const { weapons } = this.game.progress;
+    const list = document.getElementById('starArms');
+    const label = document.createElement('span');
+    label.textContent = 'Solo aquí:';
+    const icons = EXCLUSIVE_WEAPONS[id].map((weapon) => {
+      const icon = weaponIcon(weapon);
+      icon.style.setProperty('--type', cssColor(weaponColor(WEAPONS[weapon])));
+      icon.classList.toggle('owned', weapons.includes(weapon));
+      icon.setAttribute('aria-hidden', 'false');
+      icon.setAttribute('role', 'img');
+      const owned = weapons.includes(weapon) ? ' (ya la tienes)' : '';
+      icon.setAttribute('aria-label', WEAPONS[weapon].name + owned);
+      const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      title.textContent = `${WEAPONS[weapon].name}: ${WEAPONS[weapon].detail}${owned}`;
+      icon.prepend(title);
+      return icon;
+    });
+    list.replaceChildren(label, ...icons);
+  }
+  // Qué falta para abrir la ruta
+  showLock() {
+    const { id, isOpen } = this.selected;
+    const { conquered } = this.game.progress;
+    const { SYSTEMS } = QFWorld;
+    const lock = document.getElementById('starLock');
+    const steps = QFWorld.missingFor(id, conquered).map(([from, count]) => {
+      return `${count} planetas de ${SYSTEMS[from].name} (llevas ${QFWorld.freedIn(from, conquered)})`;
+    });
+    this.screen.classList.toggle('is-locked', !isOpen);
+    if (!isOpen) lock.textContent = `Para abrir la ruta libera ${steps.join(' y ')}.`;
+    else if (id !== this.here && this.isFar(id, this.here)) {
+      const gates = SYSTEMS[id].needs.map(([from]) => SYSTEMS[from].name);
+      lock.textContent = `Está fuera de alcance: solo se salta desde ${gates.join(' o ')}.`;
+    } else lock.textContent = '';
   }
   jump() {
     const { id } = this.selected;
-    if (id === this.here) return;
+    if (!this.canReach(id)) return;
     const from = this.systems.find((system) => system.id === this.here);
     const [dx, dy] = [this.selected.x - from.x, this.selected.y - from.y];
     this.close();
@@ -87,13 +152,22 @@ class StarMap {
     this.canvas.width = this.width * ratio;
     this.canvas.height = this.height * ratio;
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const top = Math.min(90, this.height * 0.16);
-    const room = this.height - top - document.getElementById('starPanel').offsetHeight - 66;
+    this.panelHeight = document.getElementById('starPanel').offsetHeight;
+    const top = document.getElementById('starHead').offsetHeight + 18;
+    const room = this.height - top - this.panelHeight - 16;
     const vertical = this.height > this.width;
+    const rows = this.systems.map(({ chart }) => chart[vertical ? 0 : 1]);
+    const [first, last] = [Math.min(...rows), Math.max(...rows)];
+    // Lo más grande que entre sin que un nombre pise al sistema de abajo. Vertical: cuatro filas; horizontal: dos
+    const span = (size) => room - (44 * size + 8) - (54 * size + 42);
+    let size = 1;
+    while (size > 0.4 && span(size) * (vertical ? 0.32 : 1) < 84 * size + 38) size -= 0.02;
+    this.size = size;
+    this.screen.style.setProperty('--node', this.size);
     this.systems.forEach((system) => {
       const [x, y] = vertical ? [system.chart[1], system.chart[0]] : system.chart;
       system.x = this.width * x;
-      system.y = top + room * y;
+      system.y = top + 44 * size + 8 + (span(size) * (y - first)) / (last - first);
       system.node.style.transform = `translate(${system.x}px, ${system.y}px) translate(-50%, -50%)`;
     });
     this.back = this.paintSky(ratio);
@@ -119,13 +193,14 @@ class StarMap {
       ctx.fillStyle = gradient;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    this.systems.forEach(({ x, y, sky }) => {
-      for (let i = 0; i < 90; i++) {
+    this.systems.forEach(({ x, y, sky, isOpen }) => {
+      const strength = isOpen ? 1 : 0.4; // lo que no se puede visitar se ve apagado
+      for (let i = 0; i < 80; i++) {
         const angle = random() * Math.PI * 2;
-        const away = random() ** 0.7 * size * 0.36;
+        const away = random() ** 0.7 * size * 0.27;
         const hex = sky.nebula[i % 4 === 0 ? 2 : i % 4 === 1 ? 3 : 1];
         const [cx, cy] = [x + Math.cos(angle) * away * 1.35, y + Math.sin(angle) * away * 0.8];
-        cloud(cx, cy, size * (0.025 + random() ** 2 * 0.2), hex, 0.05 + random() * 0.14);
+        cloud(cx, cy, size * (0.025 + random() ** 2 * 0.15), hex, (0.05 + random() * 0.14) * strength);
       }
     });
     for (let i = 0; i < (width * height) / 2200; i++) {
@@ -150,18 +225,19 @@ class StarMap {
     const from = systems.find(({ id }) => id === this.here);
     // Rutas conocidas y, encima, la elegida
     ctx.lineWidth = 1;
-    ctx.setLineDash([2, 7]);
-    ctx.strokeStyle = 'rgba(190, 215, 255, 0.35)';
-    systems.forEach((a, i) =>
-      systems.slice(i + 1).forEach((b) => {
+    systems.forEach((system) =>
+      system.needs.forEach(([id]) => {
+        const origin = systems.find((other) => other.id === id);
+        ctx.setLineDash(system.isOpen ? [] : [2, 7]);
+        ctx.strokeStyle = system.isOpen ? rgba(system.sky.color, 0.55) : 'rgba(190, 215, 255, 0.3)';
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(system.x, system.y);
         ctx.stroke();
       })
     );
     ctx.globalCompositeOperation = 'lighter';
-    if (selected !== from) {
+    if (this.canReach(selected.id)) {
       const grow = Math.min(1, (now - this.selectedAt) / 450);
       const [dx, dy] = [(selected.x - from.x) * grow, (selected.y - from.y) * grow];
       ctx.setLineDash([12, 8]);
@@ -177,11 +253,11 @@ class StarMap {
     systems.forEach((system) => this.drawSystem(system, now));
     ctx.globalCompositeOperation = 'source-over';
     // La nave, sobre el sistema actual
-    const aim = selected === from ? 0 : Math.atan2(selected.y - from.y, selected.x - from.x) + Math.PI / 2;
+    const aim = !this.canReach(selected.id) ? 0 : Math.atan2(selected.y - from.y, selected.x - from.x) + Math.PI / 2;
     ctx.save();
     ctx.translate(from.x, from.y);
     ctx.rotate(aim);
-    ctx.translate(0, -44);
+    ctx.translate(0, -46 * this.size);
     arrowPath(ctx, 9);
     ctx.fillStyle = '#5ff2ff';
     ctx.strokeStyle = '#04222c';
@@ -190,8 +266,9 @@ class StarMap {
     ctx.fill();
     ctx.restore();
   }
-  drawSystem({ x, y, suns, planets, sky, id }, now) {
-    const { ctx } = this;
+  drawSystem({ x, y, suns, planets, sky, id, isOpen, still }, now) {
+    const { ctx, size: k } = this;
+    ctx.globalAlpha = isOpen ? 1 : 0.45;
     const glow = (gx, gy, r, hex, alpha) => {
       const gradient = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
       gradient.addColorStop(0, rgba(0xffffff, alpha * 0.8));
@@ -206,14 +283,14 @@ class StarMap {
       ctx.strokeStyle = cssColor(sky.color);
       for (let i = 0; i < 3; i++) {
         ctx.beginPath();
-        ctx.arc(x, y, 54, now / 1600 + (i * Math.PI * 2) / 3, now / 1600 + (i * Math.PI * 2) / 3 + 1.3);
+        ctx.arc(x, y, 54 * k, now / 1600 + (i * Math.PI * 2) / 3, now / 1600 + (i * Math.PI * 2) / 3 + 1.3);
         ctx.stroke();
       }
     }
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(200, 220, 255, 0.28)';
     planets.forEach((planet, i) => {
-      const orbit = 20 + (i * 22) / planets.length;
+      const orbit = (20 + (i * 22) / planets.length) * k;
       ctx.beginPath();
       ctx.ellipse(x, y, orbit, orbit * QFWorld.TILT, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -221,11 +298,12 @@ class StarMap {
       glow(x + Math.cos(angle) * orbit, y + Math.sin(angle) * orbit * QFWorld.TILT, 5, PLANET_LOOKS[planet.name].air, 0.9);
     });
     suns.forEach((sun) => {
-      const away = suns.length > 1 ? 7 + suns.length * 2.5 : 0;
-      const angle = sun.start + now / 2600;
-      const size = 8 + Math.sqrt(sun.radius) * (suns.length > 1 ? 1.7 : 2.6);
+      const away = (still ? 15 : suns.length > 1 ? 7 + suns.length * 2.5 : 0) * k;
+      const angle = sun.start + (still ? 0 : now / 2600);
+      const size = (8 + Math.sqrt(sun.radius) * (suns.length > 1 ? 1.7 : 2.6)) * k;
       glow(x + Math.cos(angle) * away, y + Math.sin(angle) * away * QFWorld.TILT, size, SUN_LOOKS[sun.kind].colors[1], 1);
     });
+    ctx.globalAlpha = 1;
   }
 }
 

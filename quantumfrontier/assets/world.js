@@ -18,8 +18,7 @@
   // El jefe de un planeta persigue a quien lo provoca por todo el mapa: se lo puede llevar hasta la estación.
   // home: hasta dónde pelea en su casa. Más lejos corre más, para no quedarse atrás. calm: pasos sin pelea antes de repararse
   const BOSS_HUNT = { home: 240, chase: 280, haste: 1.75, linger: 900, calm: 60 * 60 };
-  // Cerca de una zona segura pesan menos los niveles de diferencia (quantumfrontier.js) y ayuda la patrulla, que no remata a los jefes
-  const COVER_RADIUS = 340;
+  // Con cuánta vida deja la patrulla de dispararle al jefe de un planeta: ayuda, pero no lo remata
   const PATROL_STOP = 0.35;
   const CHASE_SPEED = 1.35; // cuánto más rápido va mientras corre detrás de alguien
   const ORBIT = 0;
@@ -619,10 +618,6 @@
 
     isSafe(x, z) {
       return this.havens.some((base) => this.gap(base, { x, z }) < SAFE_RADIUS);
-    }
-    // Lo bastante cerca de la estación o de un refugio como para pelear con su ayuda
-    isCovered(x, z) {
-      return this.havens.some((base) => this.gap(base, { x, z }) < COVER_RADIUS);
     }
     // Distancia por el camino más corto, que puede cruzar el borde del mapa
     gap(a, b) {

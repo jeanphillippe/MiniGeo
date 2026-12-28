@@ -844,7 +844,7 @@ const MAPS = {
     brief: 'Bosques de hongos. Hay un refugio y un Tanker',
     intro: [
       ['Estación', 'Hay un refugio en una esquina del mapa. Venden artefactos mejores que los de aquí.'],
-      ['Estación', 'Un Tanker da vueltas alrededor del refugio. Si te supera, entra al refugio a recargar y vuelve a salir: él no se repara.']
+      ['Estación', 'Un Tanker da vueltas alrededor del refugio. Aguanta y pega mucho más que un jefe.']
     ]
   },
   lyra: {
@@ -861,7 +861,7 @@ const MAPS = {
   keth: {
     brief: 'Hangares. Hay un refugio y un Tanker con escolta',
     intro: [
-      ['Rhea', 'El Tanker de Keth pide refuerzos cuando lo atacan. Llévalo hasta el refugio y pelea ahí.'],
+      ['Rhea', 'El Tanker de Keth no pelea solo: cuando lo atacan, pide refuerzos.'],
       ['Rhea', 'También hay un agujero negro, en la esquina opuesta al refugio.']
     ]
   },

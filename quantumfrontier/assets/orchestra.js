@@ -3,7 +3,7 @@
  * Acá están las melodías, los acordes y quién toca qué en cada momento. La banda (batería, bajo, guitarra) sigue en los .txt de PAMPAD.
  * Índice: TUNES (melodías) · SCORES (cada sistema) · CUES (arreglo de cada momento) · SECTIONS (instrumentos) · Orchestra (lo toca)
  *
- * Tres melodías cuentan la historia. La del viaje (hero, los siete golpes) vuelve en la portada, en las peleas y en cada victoria.
+ * Tres melodías cuentan la historia. La del viaje (hero, siete notas) vuelve en la portada, en las peleas y en cada victoria.
  * La del enemigo (enemy) entra con los jefes. Y cada sistema tiene la suya. En la furia, la del enemigo y la del viaje se turnan.
  *
  * Melodías: nota:tiempos. Las notas son grados de la escala mayor: 1 a 7, con b o # adelante, ' una octava arriba y , una abajo.

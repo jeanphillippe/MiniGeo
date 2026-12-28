@@ -553,15 +553,16 @@ const STATION_WEAPONS = {
   nyx: [16, 24, 25],
   lyra: [20, 23],
   vesper: [24, 25],
-  keth: [21, 15],
-  vharok: [21, 24]
+  keth: [15, 18],
+  vharok: [24, 25]
 };
 const SHOP_WEAPONS = [2, 3, 4, 5, 6, 7, 8];
+const STORY_WEAPONS = { lyra: [21] }; // las que da la historia
 // Las que se consiguen en un solo sistema, comprándolas o venciendo a sus jefes
 const EXCLUSIVE_WEAPONS = (() => {
   const sources = Object.entries(QFWorld.SYSTEMS).map(([id, { planets }]) => [
     id,
-    [...new Set([...planets.map(({ boss }) => boss.reward), ...STATION_WEAPONS[id]])]
+    [...new Set([...planets.map(({ boss }) => boss.reward), ...STATION_WEAPONS[id], ...(STORY_WEAPONS[id] ?? [])])]
   ]);
   const times = (weapon) => sources.filter(([, list]) => list.includes(weapon)).length;
   return Object.fromEntries(
@@ -719,7 +720,7 @@ class NetClient {
       return;
     }
     if (this.ws || this.idle || this.retryTimer) return;
-    if (!isNeeded) {
+    if (!isNeeded || this.game.saga.isPrivate || this.game.saga.isBusy) {
       this.waitingSince = null;
       this.isDown = false;
       return;
@@ -1306,9 +1307,11 @@ class MinimapManager {
     world.patrol.forEach((ship) => {
       if (!expanded || ship.state !== 0) circle(ship, 1.5, '#8dffd8');
     });
+    game.saga.actors.forEach((actor) => actor.mark && circle(actor, 3.4, actor.mark));
     // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
     enemies.forEach(({ health, data, attacking }) => {
       if (health <= 0 || (!data.boss && data.state === 0)) return;
+      if (data.stealth) return; // no figura en el radar
       circle(data, data.titan ? 6 : data.boss ? 4 : 1.8, data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
     });
   }
@@ -1461,10 +1464,10 @@ class Progress {
     this.dryKills = 0; // derribos seguidos sin encontrar un artefacto
     this.capsules = []; // cápsulas selladas: { danger, system } de donde salieron
     this.items = { health: 0, speed: 0, damage: 0 }; // cápsulas de uso guardadas
-    this.pages = []; // páginas de la novela ya mostradas
     this.visited = []; // planetas visitados, para los textos de la historia
     this.conquered = []; // planetas con el jefe vencido: se puede aterrizar aunque vuelva la guardia
-    this.mission = null; // { id, planet, done }
+    this.mission = null; // trabajo en curso: { id, planet, done }
+    this.saga = { chapter: 0, step: 0 }; // por dónde va la historia (SAGA, en story.js)
   }
   static load() {
     let data;
@@ -1505,9 +1508,11 @@ class Progress {
       .map(({ system, danger }) => ({ system, danger: Math.max(1, number(isOld ? danger * 4.5 : danger, QFWorld.TOP_FOE)) }))
       .slice(0, CARGO.capsules);
     Object.keys(ITEMS).forEach((key) => (progress.items[key] = number(data.items?.[key], ITEM_MAX)));
-    progress.pages = names(data.pages);
     progress.visited = names(data.visited);
     progress.conquered = names(data.conquered);
+    // Las partidas anteriores empiezan la historia nueva desde el principio, con todo lo que ya tenían
+    const chapter = number(data.saga?.chapter, SAGA.length);
+    progress.saga = { chapter, step: number(data.saga?.step, (SAGA[chapter]?.steps.length ?? 1) - 1) };
     if (data.mission && Progress.findMission(data.mission)) {
       progress.mission = { id: data.mission.id, planet: data.mission.planet, done: number(data.mission.done, 1000) };
     }
@@ -1584,7 +1589,7 @@ class Progress {
   }
 }
 
-// Pestañas que aparecen al aterrizar: Historia, Taller, Tienda y Misiones
+// Pestañas que aparecen al aterrizar: Historia, Taller, Tienda y Trabajos
 class PlanetMenu {
   constructor(game) {
     this.game = game;
@@ -1601,7 +1606,7 @@ class PlanetMenu {
     const tabs = [['story', 'Historia']];
     if (this.services.workshop) tabs.push(['workshop', 'Taller']);
     if (this.services.shop) tabs.push(['shop', 'Tienda']);
-    tabs.push(['missions', 'Misiones'], ['loadout', 'Equipo']);
+    tabs.push(['missions', 'Trabajos'], ['loadout', 'Equipo']);
     this.setTabs(tabs);
   }
   show(tab) {
@@ -1677,7 +1682,7 @@ class PlanetMenu {
     if (mission) {
       const active = Progress.findMission(mission);
       const count = active.type === 'kill' ? ` (${mission.done}/${active.count})` : '';
-      rows.push(this.row('Misión en curso', active.text + count, 'Dejar', () => game.dropMission()));
+      rows.push(this.row('Trabajo en curso', active.text + count, 'Dejar', () => game.dropMission()));
     }
     this.services.missions.forEach((item) => {
       if (mission?.id === item.id) return;
@@ -2016,6 +2021,7 @@ class SpaceShooter {
   }
 
   showWaypointReachedNotification(waypoint) {
+    if (waypoint.actor) return;
     if (waypoint.type === 'static') this.showNotification('Llegaste al destino', true);
     this.audioManager.playWeaponSwitch();
   }
@@ -2148,6 +2154,7 @@ class SpaceShooter {
     this.book = new Book(this);
     this.planetMenu = new PlanetMenu(this);
     this.starMap = new StarMap(this);
+    this.saga = new Saga(this);
     this.net = new NetClient(this);
     this.chat = new GameChat(this);
   }
@@ -2194,7 +2201,9 @@ class SpaceShooter {
     this.audioManager.playWeaponSwitch();
     this.renderWeaponBar();
   }
-  isPlanetLandable({ body, isStation }) {
+  isPlanetLandable(planet) {
+    const { body, isStation } = planet;
+    if (!this.saga.canLand(planet)) return false;
     if (isStation) return true;
     if (!body) return false;
     if (this.progress.conquered.includes(body.config.name)) return true;
@@ -2277,6 +2286,7 @@ class SpaceShooter {
     if (!planet) return;
     this.stopBeams();
     this.endCloak();
+    this.saga.finishTutorial();
     this.landingState = 'landing';
     this.landingTarget = planet;
     this.landingStartPos = this.playerShip.position.clone();
@@ -2395,16 +2405,14 @@ class SpaceShooter {
     document.getElementById('dialogueSystem').classList.add('hidden');
     this.planetMenu.gear.leave();
     this.updateGearBadge();
+    this.setAction(null);
     this.landingState = 'taking_off';
     this.landingStartTime = Date.now();
     this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget);
     this.audioManager.playTakeoff();
     if (this.landingTarget.isStation) return;
-    if (this.book.isFinished) this.book.show('ending', () => (this.landingStartTime = Date.now()));
-    // La misión en curso tiene prioridad sobre el destino de la historia
-    const { mission } = this.progress;
-    const target = mission && Progress.findMission(mission).target;
-    this.setStoryWaypoint(target || STORIES[this.getPlanetName(this.landingTarget)].next);
+    this.saga.tookOff();
+    this.setInitialWaypoint(0);
   }
   getPlanetName(planet) {
     return planet.isStation ? planet.name : planet.body.config.name;
@@ -2490,7 +2498,8 @@ class SpaceShooter {
         if (enemy.health <= 0 || emp.reached.has(enemy.id)) return;
         if (enemy.mesh.position.distanceTo(emp.mesh.position) >= emp.radius) return;
         emp.reached.add(enemy.id);
-        if (this.net.connected) this.net.disabled.add(enemy.id);
+        if (enemy.data.local) this.saga.pulse(enemy);
+        if (this.net.connected && !enemy.data.local) this.net.disabled.add(enemy.id);
         else this.world.disable(enemy.id, 300);
       });
       if (emp.life > 0) return true;
@@ -2526,7 +2535,7 @@ class SpaceShooter {
       // Cono de 22,5 grados hacia adelante
       if (distance >= 40 || direction.angleTo(toEnemy) >= Math.PI / 8) return;
       const amount = Math.max(0.5, ((40 - distance) / 40) * 2);
-      if (this.net.connected) this.net.pull(enemy.id, amount);
+      if (this.net.connected && !enemy.data.local) this.net.pull(enemy.id, amount);
       else this.world.pull(enemy.id, position.x, position.z, amount);
       this.damageEnemy(enemy, this.playerDamage(WEAPONS[8].damage, WEAPONS[8]), WEAPONS[8], true);
     });
@@ -2563,13 +2572,13 @@ class SpaceShooter {
       return;
     }
     this.tick++;
+    this.saga.update();
     if (this.net.connected) {
       this.world.ticks = this.net.worldTicks();
       this.world.updateOrbits();
-    } else {
-      this.world.step(this.getTargets());
-      this.world.takeEvents().forEach((event) => this.handleWorldEvent(event));
-    }
+    } else this.world.step(this.getTargets());
+    // En una sala solo quedan los hechos de los enemigos propios de la historia: los demás los manda el servidor
+    this.world.takeEvents().forEach((event) => this.handleWorldEvent(event));
     this.updatePlanets();
     const near = (spot) => this.near(spot);
     this.enemies.forEach((enemy) => enemy.update(this.net.connected, near));
@@ -2882,6 +2891,7 @@ class SpaceShooter {
         if (weapon.sticky) this.charges.push({ enemy, weapon, damage: bullet.damage, life: weapon.sticky });
         else if (!weapon.aoe) this.damageEnemy(enemy, bullet.damage, weapon);
       }
+      if (!enemy && !bullet.visualOnly && this.saga.deflect(position)) bullet.life = 0;
       const crashed = !weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0);
       if (!crashed && bullet.life > 0 && (!enemy || weapon.pierce)) return true;
       if (weapon.aoe && !(enemy && weapon.sticky)) {
@@ -2930,7 +2940,8 @@ class SpaceShooter {
       }
       const guard = !ally && this.patrol.find(({ mesh }) => position.distanceTo(mesh.position) < 4);
       if (guard) ShipFactory.flash(guard.mesh, 0.5);
-      if (!ally && !guard && bullet.life > 0) return true;
+      const isBlocked = !ally && !guard && this.saga.strike(bullet);
+      if (!ally && !guard && !isBlocked && bullet.life > 0) return true;
       this.removeMesh(bullet.mesh);
       return false;
     });
@@ -3307,12 +3318,30 @@ class SpaceShooter {
     this.stopBeams();
     this.updateHUD();
     this.net.flush(); // avisa que la vida llegó a cero, para que los enemigos dejen de atacar
-    const lost = Math.floor(this.progress.scrap * 0.2);
+    const lost = this.saga.isPrologue ? 0 : Math.floor(this.progress.scrap * 0.2);
     this.progress.scrap -= lost;
     this.progress.save();
     setTimeout(() => this.showGameOverScreen(lost), 500);
   }
+  // Se perdió la misión de la historia, no la nave: no cuesta nada y se reintenta desde ahí
+  loseMission(reason) {
+    if (this.isGameOver) return;
+    this.toggleGear(false);
+    this.isGameOver = true;
+    this.gameStarted = false;
+    this.stopBeams();
+    setTimeout(() => {
+      this.setText('gameOverTitle', 'Misión perdida');
+      this.setText('deathCause', reason);
+      this.setText('finalScore', '');
+      this.setText('lostScrap', '');
+      this.setText('playAgainBtn', 'Intentar de nuevo');
+      document.getElementById('gameOver').classList.remove('hidden');
+    }, 900);
+  }
   showGameOverScreen(lost) {
+    this.setText('gameOverTitle', 'Game Over');
+    this.setText('playAgainBtn', 'Reaparecer');
     this.setText('finalScore', `Puntaje: ${this.progress.score}`);
     this.setText('deathCause', `Te destruyó: ${this.lastHit?.source ?? 'causa desconocida'}`);
     this.setText('lostScrap', lost ? `Perdiste ${lost} de chatarra. Tus mejoras y armas siguen a salvo.` : '');
@@ -3334,15 +3363,17 @@ class SpaceShooter {
     });
     on('playAgainBtn', () => {
       document.getElementById('gameOver').classList.add('hidden');
-      this.resetPlayer();
-      this.setInitialWaypoint();
       this.gameStarted = true;
+      this.saga.retry();
+      this.setInitialWaypoint();
     });
     on('backToMenuBtn', () => {
       document.getElementById('gameOver').classList.add('hidden');
       document.getElementById('intro').classList.remove('hidden');
       this.net.disconnect();
       this.chat.stop();
+      this.saga.clear();
+      this.saga.radio.clear();
       this.updateMenu();
     });
     document.addEventListener('keydown', (e) => {
@@ -3548,18 +3579,17 @@ class SpaceShooter {
     setTimeout(() => notification.remove(), 3000);
   }
 
-  setInitialWaypoint() {
+  // Con la historia en curso, el destino lo marca saga.js. Terminada, el trabajo aceptado o el planeta que falte
+  setInitialWaypoint(wait = 500) {
+    if (!this.saga.isOver) return;
     const { mission, conquered } = this.progress;
     const target = mission && Progress.findMission(mission).target;
     const next = this.world.system.planets.find(({ name }) => !conquered.includes(name));
     const name = target || next?.name;
     setTimeout(() => {
       if (name) this.setPlanetWaypoint(name);
-      else {
-        this.setStationWaypoint();
-        this.showNotification('Sistema liberado: elige otro en el mapa estelar de la estación');
-      }
-    }, 500);
+      else this.setStationWaypoint();
+    }, wait);
   }
 
   updateWeapons() {
@@ -3644,7 +3674,7 @@ class SpaceShooter {
     if (this.playerShip.position.distanceTo(enemy.mesh.position) < 26 + enemy.hitRadius) edge += stats.close;
     amount *= edge;
     const dotDamage = dot && this.playerDamage(dot, weapon) * (1 + stats.dot);
-    if (this.net.connected) this.net.hit(enemy.id, amount, type, dotDamage);
+    if (this.net.connected && !enemy.data.local) this.net.hit(enemy.id, amount, type, dotDamage);
     else this.world.hit(enemy.id, amount, 'me', { type, dot: dotDamage });
     const factor = QFWorld.effectiveness(enemy.data.cls, type);
     enemy.numbers ??= { amount: 0, type, factor };
@@ -3741,16 +3771,6 @@ class SpaceShooter {
     }
     this.placeBeam(this.laserBeam, start, end, 0.3 + Math.random() * 0.12);
     this.audioManager.playLaser();
-  }
-
-  setStoryWaypoint(target) {
-    if (!target) return;
-    if (typeof target === 'string') {
-      this.setPlanetWaypoint(target);
-      return;
-    }
-    this.minimapManager.waypoint = { x: target.x, z: target.z, type: 'static' };
-    this.showNavigationNotification(`Coordenadas (${target.x}, ${target.z})`);
   }
 
   // Al aterrizar la nave sube por la cara del planeta. La cámara mira en diagonal: lo que sube se ve más arriba,
@@ -3893,6 +3913,7 @@ class SpaceShooter {
   handleWorldEvent(event) {
     if (event.x !== undefined) event = { ...event, ...this.near(event) };
     const enemy = this.enemies[event.id];
+    if (!enemy && event.e !== 'patrol') return; // era de la historia y ya no está
     if (event.e === 'shot') this.createEnemyBullet(event);
     else if (event.e === 'patrol') {
       const weapon = { type: 'kinetic', damage: 0, size: event.id === 1 ? 0.45 : 0.25, life: 34, tint: 0x4dffc4 };
@@ -3927,7 +3948,8 @@ class SpaceShooter {
 
   // Cuenta lo propio, y lo del grupo si uno está cerca
   isOurKill(who, position) {
-    if (!this.net.connected) return who.includes('me');
+    if (who.includes('me') || who.includes('rhea')) return true;
+    if (!this.net.connected) return false;
     if (who.includes(this.net.id)) return true;
     if (this.landingState !== 'none' || position.distanceTo(this.playerShip.position) > 120) return false;
     return who.some((id) => this.chat.isInGroup(this.net.players.get(id)?.user));
@@ -4065,10 +4087,10 @@ class SpaceShooter {
     if (mission.done < (goal.count || 1)) return;
     this.progress.mission = null;
     this.addScrap(goal.reward);
-    this.showNotification(`Misión cumplida: +${goal.reward} de chatarra`, true);
+    this.showNotification(`Trabajo terminado: +${goal.reward} de chatarra`, true);
     this.gainArtifact(this.giftFor(mission.planet), 'Recompensa');
     this.learn(goal.type === 'kill' ? goal.count * 0.6 : 12, this.dangerOf(mission.planet));
-    this.eventLogger.logSystem(`Misión cumplida: ${goal.text}`);
+    this.eventLogger.logSystem(`Trabajo terminado: ${goal.text}`);
     this.audioManager.playPowerUp();
     this.progress.save();
   }
@@ -4279,6 +4301,7 @@ class SpaceShooter {
   async beginPlay(progress) {
     this.progress = progress;
     this.selectedShipType = progress.ship;
+    if (this.saga.isPrologue) progress.system = SAGA[0].system;
     this.createPlayer();
     this.loadSystem(progress.system);
     this.resetPlayer();
@@ -4288,7 +4311,8 @@ class SpaceShooter {
     this.gameStarted = true;
     this.renderItems();
     this.updateGearBadge();
-    this.book.show('prologue', () => this.setInitialWaypoint());
+    this.saga.begin();
+    this.setInitialWaypoint();
     this.chat.start();
     this.net.start();
     // La ayuda de teclas se muestra al empezar y después se pliega sola
@@ -4332,6 +4356,7 @@ class SpaceShooter {
   }
 
   loadSystem(id) {
+    this.saga?.clear();
     this.scenery.forEach((mesh) => this.removeMesh(mesh));
     this.landingPrompts.forEach((prompt) => prompt.remove());
     this.landingPrompts.clear();
@@ -4422,7 +4447,8 @@ class SpaceShooter {
     this.net.start();
     const { name, levels } = this.world.system;
     this.showNotification(`Sistema ${name}. Dificultad ${skyFor(levels[0]).name.toLowerCase()}`, true);
-    this.book.show(this.world.id, () => this.setInitialWaypoint());
+    this.saga.begin();
+    this.setInitialWaypoint();
   }
 
   setStationWaypoint() {
@@ -4436,16 +4462,16 @@ class SpaceShooter {
 
   showPlanetStory(name) {
     const { image, title } = STORIES[name];
+    const scene = this.saga.landed(name); // si aquí pasa algo de la historia, se lee eso
     const frame = document.getElementById('planetImage');
     if (image) {
       const img = document.createElement('img');
       img.src = IMAGES + image;
       img.alt = name;
-      img.onerror = () => frame.replaceChildren(this.takePortrait());
+      img.onerror = () => this.landingTarget && frame.replaceChildren(this.takePortrait());
       frame.replaceChildren(img);
     } else frame.replaceChildren(this.takePortrait());
     const { visited } = this.progress;
-    const text = this.book.textOf(name);
     if (!visited.includes(Book.flagOf(name))) {
       visited.push(Book.flagOf(name));
       this.gainArtifact(this.giftFor(name), 'Encontraste');
@@ -4453,8 +4479,22 @@ class SpaceShooter {
     }
     this.advanceMission('visit', name);
     this.planetMenu.open(name);
-    this.setText('chapterTitle', title);
-    this.typeWriter(text.join('\n\n'), 'dialogueText');
+    this.setText('chapterTitle', scene?.title ?? title);
+    this.typeWriter((scene?.text ?? STORIES[name].text).join('\n\n'), 'dialogueText');
+    this.setAction(scene?.action);
+  }
+  // Botón de la historia en el cartel del planeta, antes de despegar
+  setAction(label) {
+    document.getElementById('sagaAction')?.remove();
+    if (!label) return;
+    const button = node('button', 'dialogue-btn', label);
+    button.id = 'sagaAction';
+    button.addEventListener('click', () => {
+      this.setAction(null);
+      this.planetMenu.show('story');
+      this.typeWriter(this.saga.act().join('\n\n'), 'dialogueText');
+    });
+    document.getElementById('dialogueOptions').prepend(button);
   }
 
   // Retrato del planeta en el que se aterrizó, para los que no tienen ilustración
@@ -4834,7 +4874,7 @@ class SpaceShooter {
     this.setText('bossWeak', `Débil a ${weak.name.toLowerCase()}`);
     document.getElementById('bossWeak').style.color = cssColor(weak.color);
     document.getElementById('bossBar').style.transform = `scaleX(${boss.health / boss.data.maxHp})`;
-    this.setText('bossHp', `${short(Math.ceil(boss.health))} / ${short(boss.data.maxHp)}`);
+    this.setText('bossHp', boss.rest > 0 ? 'Sin escudo' : `${short(Math.ceil(boss.health))} / ${short(boss.data.maxHp)}`);
     const attack = boss.attack && this.tick < boss.attack.until ? ATTACKS[boss.attack.kind] : null;
     document.getElementById('bossAttack').classList.toggle('hidden', !attack);
     if (!attack) return;

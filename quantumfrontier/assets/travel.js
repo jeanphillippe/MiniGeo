@@ -31,11 +31,11 @@ class StarMap {
   // Solo se salta por rutas abiertas. A los sistemas gated se entra únicamente desde los que piden en needs
   canReach(id) {
     const here = this.game.world.id;
-    return id !== here && QFWorld.isOpen(id, this.game.progress.conquered) && !this.isFar(id, here);
+    return id !== here && this.game.saga.isOpen(id) && !this.isFar(id, here);
   }
   isFar(id, here) {
     const { gated, needs } = QFWorld.SYSTEMS[id];
-    return Boolean(gated) && !needs.some(([from]) => from === here);
+    return Boolean(gated) && !needs.includes(here);
   }
   open() {
     const { conquered } = this.game.progress;
@@ -44,7 +44,7 @@ class StarMap {
       const button = document.createElement('button');
       button.className = 'star-node';
       const sky = skyFor(system.levels[0]);
-      const isOpen = id === this.here || QFWorld.isOpen(id, conquered);
+      const isOpen = id === this.here || this.game.saga.isOpen(id);
       const free = QFWorld.freedIn(id, conquered);
       const name = document.createElement('strong');
       name.textContent = system.name;
@@ -137,17 +137,13 @@ class StarMap {
   // Qué falta para abrir la ruta
   showLock() {
     const { id, isOpen } = this.selected;
-    const { conquered } = this.game.progress;
     const { SYSTEMS } = QFWorld;
     // Un solo renglón: qué hay en el sistema o, si no se puede ir, qué falta para llegar
     const line = document.getElementById('starDetail');
-    const steps = QFWorld.missingFor(id, conquered).map(([from, count]) => {
-      return `${QFWorld.freedIn(from, conquered)}/${count} de ${SYSTEMS[from].name}`;
-    });
     const isOut = isOpen && id !== this.here && this.isFar(id, this.here);
     line.classList.toggle('lock', !isOpen || isOut);
-    if (!isOpen) line.textContent = `Libera planetas: ${steps.join(' y ')}`;
-    else if (isOut) line.textContent = `Solo se salta desde ${SYSTEMS[id].needs.map(([from]) => SYSTEMS[from].name).join(' o ')}`;
+    if (!isOpen) line.textContent = `Termina la historia de ${SYSTEMS[id].needs.map((from) => SYSTEMS[from].name).join(' y ')}`;
+    else if (isOut) line.textContent = `Solo se salta desde ${SYSTEMS[id].needs.map((from) => SYSTEMS[from].name).join(' o ')}`;
   }
   jump() {
     const { id } = this.selected;
@@ -460,7 +456,7 @@ class StarMap {
     ctx.lineWidth = 1.2;
     ctx.setLineDash([5, 4]);
     systems.forEach((system) =>
-      system.needs.forEach(([id]) => {
+      system.needs.forEach((id) => {
         ctx.strokeStyle = system.isOpen ? 'rgba(170, 215, 255, 0.85)' : 'rgba(190, 210, 230, 0.42)';
         route(systems.find((other) => other.id === id), system);
       })

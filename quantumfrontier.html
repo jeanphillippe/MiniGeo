@@ -34,7 +34,7 @@
         --gold: #ffd84a;
         --scrap: #ffb142;
         --edge: max(16px, env(safe-area-inset-left));
-        --book: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; /* letra de la novela */
+        --book: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; /* letra de los textos de la historia */
         --notch: max(0px, env(safe-area-inset-top) - 8px); /* lo que baja la interfaz por la cámara o la hora */
       }
       /* manipulation: dos toques rápidos no acercan la página. El vuelo y la cruceta usan none, más abajo */
@@ -507,7 +507,7 @@
         margin: 4px 0 0;
         accent-color: var(--cyan);
       }
-      /* Frases de la novela mientras se vuela, debajo de la nave */
+      /* Diálogos por radio mientras se vuela, debajo de la nave */
       #narration {
         position: absolute;
         bottom: 150px;
@@ -515,8 +515,8 @@
         z-index: 85;
         width: min(520px, 86vw);
         transform: translateX(-50%);
-        font-family: var(--book);
-        font-size: 1.24rem;
+        font-size: 1.12rem;
+        font-weight: 600;
         line-height: 1.4;
         text-align: center;
         color: #f4f8fc;
@@ -529,8 +529,84 @@
           opacity 0.45s,
           visibility 0.45s;
       }
+      #narration b {
+        font-weight: 800;
+      }
+      /* Sobre los carteles de la estación */
+      #narration.docked {
+        z-index: 2000;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: rgb(3 10 16 / 0.88);
+      }
+      #sagaHint {
+        position: absolute;
+        bottom: 112px;
+        left: 50%;
+        z-index: 85;
+        width: max-content;
+        max-width: 86vw;
+        transform: translateX(-50%);
+        font-size: 0.86rem;
+        font-weight: 600;
+        text-align: center;
+        color: var(--gold);
+        pointer-events: none;
+        text-shadow:
+          0 0 3px #000,
+          0 0 10px #000;
+      }
+      #sagaSkip {
+        position: absolute;
+        top: max(12px, env(safe-area-inset-top));
+        left: 50%;
+        z-index: 95;
+        padding: 8px 12px;
+        transform: translateX(-50%);
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        background: none;
+        border: 0;
+        text-shadow: 0 0 4px #000;
+      }
+      /* Cartel y vida de las naves de la historia */
+      #actorTags {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 66;
+      }
+      .actor-tag {
+        --life: 1;
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: grid;
+        gap: 3px;
+        justify-items: center;
+        font-size: 0.74rem;
+        line-height: 1;
+        color: #fff2c4;
+        text-shadow:
+          0 0 3px #000,
+          0 1px 3px #000;
+      }
+      .actor-tag[hidden] {
+        display: none;
+      }
+      .actor-tag i {
+        width: 46px;
+        height: 5px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--gold) calc(var(--life) * 100%), rgb(0 0 0 / 0.6) 0);
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+      }
 
-      /* ---------- Páginas de la novela ---------- */
+      /* ---------- Página del final ---------- */
       #bookPage {
         padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
         background:
@@ -712,6 +788,21 @@
         margin-left: auto;
         font-size: 0.7rem;
         color: var(--muted);
+      }
+      #sagaHud {
+        display: grid;
+        padding-left: 7px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        line-height: 1.3;
+        border-left: 2px solid var(--cyan);
+      }
+      #sagaHud.hidden {
+        display: none;
+      }
+      #sagaCount {
+        white-space: pre-line;
+        color: var(--cyan);
       }
       #missionHud {
         padding-left: 7px;
@@ -1623,8 +1714,11 @@
         cursor: default;
       }
       #dialogueOptions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 10px;
         padding: 12px 20px 16px;
-        text-align: right;
         border-top: 1px solid var(--line);
       }
 
@@ -2253,6 +2347,29 @@
         margin: 0;
         font-weight: 700;
       }
+      .chapter .said {
+        color: #cfe6ee;
+      }
+      .log-card {
+        margin-bottom: 6px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: rgb(80 200 220 / 0.1);
+      }
+      .log-card h3 {
+        margin: 0 0 6px;
+        font-size: 0.98rem;
+        color: var(--cyan);
+      }
+      .log-card p {
+        margin: 0 0 6px;
+        font-size: 0.92rem;
+        line-height: 1.4;
+      }
+      .log-card .log-goal {
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
       .chapter-part {
         margin: 18px 0 4px;
         font-size: 0.98rem;
@@ -2543,6 +2660,13 @@
         #missionHud {
           font-size: 0.66rem;
         }
+        #sagaHud {
+          width: 128px;
+          font-size: 0.7rem;
+        }
+        #sagaHint {
+          bottom: 176px;
+        }
         .in-boss #missionHud {
           display: none;
         }
@@ -2673,6 +2797,9 @@
         #narration {
           bottom: 104px;
         }
+        #sagaHint {
+          bottom: 80px;
+        }
         #dpad,
         #fireBtn {
           bottom: max(12px, env(safe-area-inset-bottom));
@@ -2731,7 +2858,7 @@
       <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
         <p>
-          De noche, algo golpea siete veces debajo de tu asiento.
+          Una nave negra se llevó a Rhea. Encuéntrala.
         </p>
         <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
         <button id="startBtn" class="big-btn">PLAY</button>
@@ -2748,6 +2875,7 @@
       <div id="floatingTexts"></div>
       <div id="landingPrompts"></div>
       <div id="nameTags"></div>
+      <div id="actorTags"></div>
       <div id="waypointLabel" class="hidden"></div>
 
       <div id="hud">
@@ -2771,6 +2899,7 @@
           <span title="Chatarra">◆ <span id="scrap">0</span></span>
           <span id="playerCount"></span>
         </div>
+        <div id="sagaHud" class="hidden"><span id="sagaText"></span><span id="sagaCount"></span></div>
         <div id="missionHud" class="hidden"><span id="missionText"></span> <span id="missionCount"></span></div>
         <div id="groupHud"></div>
         <div id="hudButtons">
@@ -2807,6 +2936,8 @@
 
       <div id="notifications"></div>
       <div id="narration" class="hidden" aria-live="polite"></div>
+      <div id="sagaHint" hidden></div>
+      <button id="sagaSkip" hidden>Saltar tutorial</button>
       <div id="soundPanel" class="panel" hidden>
         <label>Música <input type="range" name="music" min="0" max="100" /></label>
         <label>Efectos <input type="range" name="effects" min="0" max="100" /></label>
@@ -2896,7 +3027,7 @@
       </div>
 
       <div id="gameOver" class="screen hidden">
-        <h1>Game Over</h1>
+        <h1 id="gameOverTitle">Game Over</h1>
         <p id="deathCause"></p>
         <div id="finalScore"></div>
         <p id="lostScrap"></p>
@@ -2949,17 +3080,18 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=14"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=14"></script>
-    <script src="./quantumfrontier/assets/art.js?v=14"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=14"></script>
-    <script src="./quantumfrontier/assets/story.js?v=14"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=14"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=14"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=14"></script>
-    <script src="./quantumfrontier/assets/music.js?v=14"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=14"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=14"></script>
-    <script src="./quantumfrontier/assets/install.js?v=14"></script>
+    <script src="./quantumfrontier/assets/world.js?v=15"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=15"></script>
+    <script src="./quantumfrontier/assets/art.js?v=15"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=15"></script>
+    <script src="./quantumfrontier/assets/story.js?v=15"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=15"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=15"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=15"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=15"></script>
+    <script src="./quantumfrontier/assets/music.js?v=15"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=15"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=15"></script>
+    <script src="./quantumfrontier/assets/install.js?v=15"></script>
   </body>
 </html>

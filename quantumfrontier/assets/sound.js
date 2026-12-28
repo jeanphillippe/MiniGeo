@@ -226,9 +226,6 @@ class AudioManager {
     this.lastScrap = now;
     this.chime([this.scrapNote], 0, 0.45);
   }
-  playKnocks(count = 7) {
-    for (let i = 0; i < count; i++) this.play('knock', { volume: 0.32, later: i * 0.3, room: 0.3 });
-  }
 
   // ---------- Sonidos continuos ----------
   startLoops() {
@@ -361,6 +358,7 @@ class Director {
   }
   // Cayó un planeta: el festejo entra después del estallido y dura una vuelta entera
   won(now = performance.now()) {
+    if (!this.score.theme) return; // la música todavía no cargó
     this.winFrom = now + 1500;
     this.winUntil = this.winFrom + this.score.lengthOf('win') * 1000;
   }
@@ -411,6 +409,11 @@ class Director {
       this.winUntil = 0;
     }
     const isFlying = game.landingState === 'none';
+    // La nave negra del tutorial no figura en ningún lado, pero la música sí la conoce
+    if (game.saga.menace) {
+      this.lastBoss = now;
+      foes = Math.max(foes, 4);
+    }
     const isHot = isFlying && (foes > 0 || game.tick - (game.lastCombat ?? -1e9) < 100);
     const hot = this.held('hot', isHot, now);
     const cold = this.held('cold', !isHot, now);

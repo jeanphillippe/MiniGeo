@@ -119,19 +119,18 @@
   const titan = (item) => ({ ...item, titan: true }); // superjefe
 
   // Planetas de adentro hacia afuera. levels: peligro de cada uno. El primero define el color de fondo (art.js).
-  // Los niveles marcan el ritmo de la historia. Se sube rápido cuando el planeta está por encima del piloto y despacio cuando está
-  // a la par o por debajo: un salto grande acelera (la caja rota, la última grabación, Draxis, los tronos) y un paso corto da un
-  // respiro (el principio de cada parte queda un poco por debajo del final de la anterior)
+  // Los niveles marcan el ritmo de la historia: los planetas de los capítulos (SAGA, en story.js) suben de a poco, para poder jugarlos
+  // seguidos sin pasar por los opcionales, que suman experiencia, armas y chatarra pero no hacen falta
   // half: medio lado del mapa. station: [distancia al centro, ángulo], entre la órbita del primer planeta y la del segundo.
   // suns: los sistemas fáciles tienen uno solo. Los dos más difíciles, Keth y Vharok, tienen más.
   // fire: tipo de daño que hacen sus naves (en Vharok depende del bando).
-  // chart: lugar en el mapa estelar, de 0 a 1: [en pantalla vertical, en pantalla ancha]. needs: planetas liberados que abren la ruta, [sistema, cantidad].
+  // chart: lugar en el mapa estelar, de 0 a 1: [en pantalla vertical, en pantalla ancha]. needs: sistemas cuya historia hay que terminar para que se abra la ruta (saga.js).
   // gated: solo se llega desde los sistemas de needs. front: dos flotas que pelean entre ellas en el centro
   const SYSTEMS = {
     helios: {
       name: 'Helios',
-      detail: 'Mundos mineros tomados por mercenarios',
-      levels: [1, 3, 6, 10, 12, 17],
+      detail: 'Mundos mineros tomados por los secuestradores',
+      levels: [1, 3, 6, 10, 12, 16],
       half: 1950,
       chart: [[0.2, 0.86], [0.09, 0.8]],
       fire: 'kinetic',
@@ -171,11 +170,11 @@
     nyx: {
       name: 'Nyx',
       detail: 'Bosques de hongos y océanos sin luz',
-      levels: [15, 19, 23, 29],
+      levels: [10, 14, 23, 19],
       half: 1600,
       chart: [[0.45, 0.65], [0.3, 0.5]],
       fire: 'corrosive',
-      needs: [['helios', 3]],
+      needs: ['helios'],
       suns: [sun('blue', 78)],
       station: [520, 2.5],
       planets: [
@@ -201,12 +200,12 @@
     },
     keth: {
       name: 'Keth',
-      detail: 'Un cinturón de rocas y ruinas armadas',
-      levels: [48, 54, 61, 70],
+      detail: 'Los hangares de los secuestradores',
+      levels: [44, 52, 49, 56],
       half: 1700,
       chart: [[0.24, 0.42], [0.52, 0.86]],
       fire: 'kinetic',
-      needs: [['nyx', 3]],
+      needs: ['vesper'],
       suns: [sun('orange', 58, 70), sun('white', 20, 130, 2.1), sun('red', 28, 140, 4.2)],
       station: [575, 0.6],
       planets: [
@@ -247,11 +246,11 @@
     lyra: {
       name: 'Lyra',
       detail: 'Cristales que guardan sonidos',
-      levels: [27, 31, 36],
+      levels: [24, 29, 37],
       half: 1500,
       chart: [[0.77, 0.59], [0.47, 0.16]],
       fire: 'energy',
-      needs: [['nyx', 2]],
+      needs: ['nyx'],
       suns: [sun('white', 36)],
       station: [540, -2.3],
       planets: [
@@ -270,11 +269,11 @@
     vesper: {
       name: 'Vesper',
       detail: 'Laboratorios donde siempre atardece',
-      levels: [38, 43, 50],
+      levels: [37, 34, 40],
       half: 1550,
       chart: [[0.86, 0.36], [0.71, 0.32]],
       fire: 'corrosive',
-      needs: [['lyra', 2]],
+      needs: ['lyra'],
       suns: [sun('red', 66)],
       station: [560, 3.6],
       planets: [
@@ -286,25 +285,22 @@
           1060,
           5,
           'hhhppppd',
-          boss('Sombra de R.', 'interceptor', 'light', 31, ['charge', 'spiral', 'summon'])
+          boss('Sombra de Rhea', 'interceptor', 'light', 31, ['charge', 'spiral', 'summon'])
         )
       ]
     },
     vharok: {
       name: 'Vharok',
-      detail: 'Dos civilizaciones en guerra',
-      levels: [74, 74, 84, 84, 100, 100],
+      detail: 'Dos ejércitos que compraron naves negras',
+      levels: [62, 68, 80, 80, 78, 100],
       half: 2000,
       chart: [[0.58, 0.13], [0.91, 0.6]],
-      needs: [
-        ['keth', 4],
-        ['vesper', 3]
-      ],
+      needs: ['keth'],
       gated: true,
       still: true, // los soles no giran: cada bando tiene su lado del mapa
       suns: [sun('blue', 70, 1000, Math.PI), sun('green', 64, 1000, 0)],
       station: [1100, Math.PI / 2],
-      front: { away: 75, orbit: 24, guards: 'iipph', level: 79 },
+      front: { away: 75, orbit: 24, guards: 'iipph', level: 70 },
       planets: [
         held('ion', 0, planet('Voltaria', 42, 270, 0.5, 'iiiipp', boss('Heraldo Ion', 'interceptor', 'shielded', 32, ['storm', 'charge']))),
         held('sarn', 1, planet('Marjal', 42, 270, 3.4, 'ssssdd', boss('Rastrero Sarn', 'doradito', 'armored', 33, ['flood', 'charge']))),
@@ -338,11 +334,8 @@
     }
   };
   const planetLevel = (system, index) => Math.min(TOP_FOE, system.levels[index]);
-  // Cuántos planetas liberó en un sistema, y qué le falta para abrir otro
+  // Cuántos planetas liberó en un sistema
   const freedIn = (id, conquered) => SYSTEMS[id].planets.filter(({ name }) => conquered.includes(name)).length;
-  const missingFor = (id, conquered) => SYSTEMS[id].needs.filter(([from, count]) => freedIn(from, conquered) < count);
-  // Un sistema donde ya liberó algo sigue abierto, aunque hayan cambiado los requisitos
-  const isOpen = (id, conquered) => freedIn(id, conquered) > 0 || missingFor(id, conquered).length === 0;
   const STATION = { name: 'Estación', radius: 30 };
 
   const round = (n) => Math.round(n * 100) / 100;
@@ -580,6 +573,7 @@
         if (ship.state === ATTACK) active.push(ship);
       });
       this.enemies.forEach((enemy) => {
+        if (enemy.local) return; // los de la historia los mueve saga.js
         if (enemy.hp > 0) this.stepDots(enemy);
         if (enemy.hp > 0) this.stepEnemy(enemy, enemy.front ? this.foesOf(enemy, active) : active);
         enemy.fx = this.statusOf(enemy);
@@ -641,6 +635,7 @@
     stepShots() {
       this.shots = this.shots.filter((shot) => {
         if (shot.at > this.ticks) return true;
+        if (!this.enemies[shot.id]) return false;
         const { players, boss } = this.enemies[shot.id];
         this.hit(shot.id, boss ? shot.damage * 0.25 : shot.damage, shot.by, { type: shot.type, players });
         return false;
@@ -978,7 +973,8 @@
       this.applyDamage(enemy, damage * factor);
     }
     applyDamage(enemy, damage) {
-      enemy.hp -= damage;
+      // floor: vida que no se le puede quitar (las naves negras de la historia: adentro hay alguien)
+      enemy.hp = Math.max(enemy.floor ?? -1, enemy.hp - damage);
       if (enemy.hp > 0) return;
       enemy.hp = 0;
       enemy.state = ORBIT;
@@ -986,7 +982,7 @@
       enemy.action = null;
       this.events.push({ e: 'kill', id: enemy.id, x: round(enemy.x), z: round(enemy.z), who: [...enemy.hitBy] });
       const { planet } = enemy;
-      if (enemy.front) return;
+      if (enemy.front || enemy.local) return;
       planet.respawnIn = RESPAWN;
       if (enemy.boss) {
         planet.bossIn = BOSS_RESPAWN;
@@ -1086,8 +1082,6 @@
     powerOf,
     planetLevel,
     freedIn,
-    missingFor,
-    isOpen,
     SAFE_RADIUS,
     TILT,
     seen,

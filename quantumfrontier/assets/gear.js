@@ -741,7 +741,6 @@ class Book {
   constructor(game) {
     this.game = game;
     this.screen = document.getElementById('bookPage');
-    this.onClose = null;
     document.getElementById('bookNext').addEventListener('click', () => this.close());
   }
   get isOpen() {
@@ -750,52 +749,17 @@ class Book {
   static flagOf(planet) {
     return `visited_${planet.toLowerCase().split(' ')[0]}`; // "Asteria Prime" marca visited_asteria
   }
-  // La primera vez: frases cortas mientras se vuela, sin frenar el juego. Solo el final ocupa la pantalla
-  show(id, then = () => {}) {
-    const { progress } = this.game;
-    const page = PAGES[id];
-    if (progress.pages.includes(id) || !page?.text) {
-      then();
-      return;
-    }
-    progress.pages.push(id);
-    progress.save();
-    if (!page.lines) {
-      this.open(id, then);
-      return;
-    }
-    then();
-    this.narrate(page.lines);
-  }
-  narrate(lines) {
-    clearTimeout(this.timer);
-    const box = document.getElementById('narration');
-    const [line, ...rest] = lines;
-    if (!line || !this.game.gameStarted) {
-      box.classList.add('hidden');
-      return;
-    }
-    const { text, knocks } = typeof line === 'string' ? { text: line } : line;
-    box.classList.add('hidden');
-    this.timer = setTimeout(() => {
-      box.textContent = text;
-      box.classList.remove('hidden');
-      if (knocks) {
-        this.game.audioManager.push(0.35, 1.6);
-        this.game.audioManager.playKnocks();
-      }
-      this.timer = setTimeout(() => this.narrate(rest), 1500 + text.length * 45);
-    }, 450);
-  }
-  open(id, then = () => {}) {
-    const { part, title, text } = PAGES[id];
-    this.onClose = then;
-    this.game.keys = {};
-    this.game.setText('bookKicker', part ? `Parte ${part}. ${QFWorld.SYSTEMS[id].name}` : BOOK);
-    this.game.setText('bookTitle', title);
+  // Página a pantalla completa: solo el final
+  openEnding() {
+    const { title, text } = ENDING;
+    const { game } = this;
+    game.keys = {};
+    game.touchControls.firing = false;
+    game.setText('bookKicker', BOOK);
+    game.setText('bookTitle', title);
     document.getElementById('bookText').replaceChildren(...text.map((line) => node('p', '', line)));
     document.getElementById('bookText').scrollTop = 0;
-    this.game.setText('bookNext', id === 'prologue' ? 'Empezar el viaje' : id === 'ending' ? 'Cerrar el libro' : 'Seguir');
+    game.setText('bookNext', 'Seguir jugando');
     this.screen.classList.remove('hidden');
     document.getElementById('bookNext').focus({ preventScroll: true });
   }
@@ -803,43 +767,40 @@ class Book {
     if (!this.isOpen) return;
     this.screen.classList.add('hidden');
     document.getElementById('bookNext').blur();
-    const then = this.onClose;
-    this.onClose = null;
-    then?.();
   }
-  textOf(planet) {
-    const { text, later } = STORIES[planet];
-    const { visited } = this.game.progress;
-    const extra = Object.entries(later || {}).find(([name]) => visited.includes(Book.flagOf(name)));
-    return extra ? [...text, extra[1]] : text;
-  }
-  get isFinished() {
-    const { visited } = this.game.progress;
-    return ['Trono Ion', 'Matriz Sarn'].every((name) => visited.includes(Book.flagOf(name)));
-  }
-  // Pestaña Diario: los capítulos leídos, por parte
+  // Pestaña Diario: la bitácora de Rhea (adónde ir y qué mejorar) y los capítulos que ya pasaron, con lo que dijo cada uno
   rows(menu) {
-    const { visited, pages } = this.game.progress;
-    const wasRead = (name) => visited.includes(Book.flagOf(name));
-    const total = Object.keys(STORIES).length;
-    const read = Object.keys(STORIES).filter(wasRead).length;
-    const rows = [menu.note(`${BOOK}. Llevas ${read} de ${total} capítulos. Cada planeta que visitas agrega uno.`)];
-    const chapter = (title, text) => {
-      const item = node('details', 'chapter', node('summary', '', title), ...text.map((line) => node('p', '', line)));
-      return item;
-    };
-    rows.push(chapter(PAGES.prologue.title, PAGES.prologue.text));
+    const { game } = this;
+    const { saga } = game;
+    const { visited, saga: place } = game.progress;
+    const rows = [];
+    const chapter = (title, ...content) => node('details', 'chapter', node('summary', '', title), ...content);
+    if (!saga.isPrologue || saga.step?.do === 'land') {
+      const goal = saga.goal ? `${saga.goal.text}.` : 'No queda ningún nombre por tachar.';
+      rows.push(node('div', 'log-card', node('h3', '', 'Bitácora de Rhea'), node('p', 'log-goal', goal), ...saga.advice().map((tip) => node('p', '', tip))));
+    } else rows.push(menu.note('La bitácora de Rhea aparece aquí al terminar la escolta.'));
     Object.entries(QFWorld.SYSTEMS)
-      .sort(([a], [b]) => PAGES[a].part - PAGES[b].part)
+      .sort(([a], [b]) => SAGA.findIndex(({ system }) => system === a) - SAGA.findIndex(({ system }) => system === b))
       .forEach(([id, { name, planets }]) => {
-        const { part, title, text } = PAGES[id];
-        const known = planets.filter((planet) => wasRead(planet.name));
-        if (!known.length && !pages.includes(id)) return;
-        rows.push(node('h3', 'chapter-part', `Parte ${part}. ${title}`));
-        if (text) rows.push(chapter(`Llegada a ${name}`, text));
-        known.forEach((planet) => rows.push(chapter(`${STORIES[planet.name].title} (${planet.name})`, this.textOf(planet.name))));
+        const past = SAGA.filter((item, i) => item.system === id && i < place.chapter);
+        const extra = planets.filter((planet) => visited.includes(Book.flagOf(planet.name)) && !SAGA.some((item) => item.planet === planet.name));
+        if (!past.length && !extra.length) return;
+        rows.push(node('h3', 'chapter-part', name));
+        past.forEach(({ title, planet, log, steps }) => {
+          const lines = steps.flatMap(({ start = [], flyby = [], lines: said = [], done = [], midway = [], arrive = [], aboard }) => [
+            ...start,
+            ...flyby,
+            ...said,
+            ...done,
+            ...midway,
+            ...arrive,
+            ...(Array.isArray(aboard) ? aboard : [])
+          ]);
+          rows.push(chapter(`${title} (${planet})`, node('p', '', log), ...lines.map((line) => node('p', 'said', Saga.quote(line)))));
+        });
+        extra.forEach(({ name: planet }) => rows.push(chapter(`${STORIES[planet].title} (${planet})`, ...STORIES[planet].text.map((line) => node('p', '', line)))));
       });
-    if (this.isFinished) rows.push(chapter(PAGES.ending.title, PAGES.ending.text));
+    if (saga.isOver) rows.push(chapter(ENDING.title, ...ENDING.text.map((line) => node('p', '', line))));
     return rows;
   }
 }

@@ -1048,7 +1048,7 @@ Object.assign(BOSS_TEMPLATES, {
     cockpitColor: 0x9a5aff
   }),
   // La misma silueta que la nave de R.
-  'Sombra de R.': {
+  'Sombra de Rhea': {
     ...SHIP_TEMPLATES.interceptor,
     scale: 1,
     core: 0.8,

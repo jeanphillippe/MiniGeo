@@ -50,7 +50,7 @@ Todos los textos que se leen en el juego, copiados tal cual. En el juego se desc
 
 ### Doce cajas
 
-**Sistema Helios**, peligro 1 a 6, abierto desde el inicio.
+**Sistema Helios**, peligro 1 a 17, abierto desde el inicio.
 
 **Leyenda del mapa estelar**
 
@@ -73,7 +73,7 @@ Misiones:
 
 #### Helion IV: El que cobra por callar
 
-Peligro 2. Jefe: Comandante Mercenario. Al despegar, la flecha marca Glacialis.
+Peligro 3. Jefe: Comandante Mercenario. Al despegar, la flecha marca Glacialis.
 
 > En Helion IV los mercenarios cobran por no contar nada. Uno aceptó un café y bajó la voz.
 >
@@ -88,7 +88,7 @@ Misiones:
 
 #### Glacialis: No abrir si golpean
 
-Peligro 3. Jefe: Centinela de Hielo. Al despegar, la flecha marca Pyrrhos.
+Peligro 6. Jefe: Centinela de Hielo. Al despegar, la flecha marca Pyrrhos.
 
 > En el piso de la bóveda helada quedaron doce marcas cuadradas. En la puerta hay un cartel: “No abrir si golpean desde adentro”. Más abajo, con otra letra: “¿Y si están pidiendo ayuda?”.
 >
@@ -103,7 +103,7 @@ Misiones:
 
 #### Pyrrhos: La caja rota
 
-Peligro 4. Jefe: Guardián de la Forja. Al despegar, la flecha marca Aridus.
+Peligro 10. Jefe: Guardián de la Forja. Al despegar, la flecha marca Aridus.
 
 > Para fundir metal hacen falta más de mil grados. La forja de Pyrrhos está a treinta y ocho. A esa temperatura no se derrite nada. A esa temperatura nacen cosas.
 >
@@ -118,7 +118,7 @@ Misiones:
 
 #### Aridus: Perdón
 
-Peligro 5. Jefe: Cazador de las Dunas. Al despegar, la flecha marca Tempest Major.
+Peligro 12. Jefe: Cazador de las Dunas. Al despegar, la flecha marca Tempest Major.
 
 > En medio del desierto hay un puesto de escucha con la antena apuntando a Tempest Major. Lleva diez años grabando lo mismo: siete pulsos, una pausa, siete pulsos.
 >
@@ -133,7 +133,7 @@ Misiones:
 
 #### Tempest Major: La nave contesta
 
-Peligro 6. Jefe: Señor de la Tormenta.
+Peligro 17. Jefe: Señor de la Tormenta.
 
 > Apagué la radio para atravesar la tormenta. La señal siguió sonando. No salía de la radio. Salía de mi nave.
 >
@@ -150,7 +150,7 @@ Misiones:
 
 ### Lo que crece en la oscuridad
 
-**Sistema Nyx**, peligro 6 a 9, se abre liberando 3 planetas de Helios.
+**Sistema Nyx**, peligro 15 a 29, se abre liberando 3 planetas de Helios.
 
 **Leyenda del mapa estelar**
 
@@ -172,7 +172,7 @@ Misiones:
 
 #### Micelia: El dibujo
 
-Peligro 6. Jefe: Tejedora de Esporas. Al despegar, la flecha marca Fungaria.
+Peligro 15. Jefe: Tejedora de Esporas. Al despegar, la flecha marca Fungaria.
 
 > Aquí las cajas tienen otro nombre: huevos. Crecen debajo de hongos más altos que una grúa y brillan cuando pasa una nave.
 >
@@ -187,7 +187,7 @@ Misiones:
 
 #### Fungaria: Trescientos por mes
 
-Peligro 7. Jefe: Coloso de Ocre. Al despegar, la flecha marca Nidaria.
+Peligro 19. Jefe: Coloso de Ocre. Al despegar, la flecha marca Nidaria.
 
 > Alguien cortó medio bosque para hacer una pista. De aquí salen trescientos huevos por mes.
 >
@@ -206,7 +206,7 @@ Misiones:
 
 #### Nidaria: La canción del nido
 
-Peligro 8. Jefe: Madre del Nido. Al despegar, la flecha marca Abisal.
+Peligro 23. Jefe: Madre del Nido. Al despegar, la flecha marca Abisal.
 
 > Los recolectores pintan las naves que se llevan sus huevos, para reconocerlas si vuelven. Vuelven sin piloto. Los huevos aprendieron a volarlas.
 >
@@ -221,7 +221,7 @@ Misiones:
 
 #### Abisal: Un traje de mi talla
 
-Peligro 9. Jefe: Vigía del Abismo.
+Peligro 29. Jefe: Vigía del Abismo.
 
 > A dos kilómetros bajo el agua hay una fábrica. Entra un huevo y sale un núcleo, el cerebro de una nave de guerra. Los pedidos llegan desde Keth, firmados por el almirante Draxis.
 >
@@ -238,7 +238,7 @@ Misiones:
 
 ### Alguien contesta
 
-**Sistema Lyra**, peligro 7 a 9, se abre liberando 2 planetas de Nyx.
+**Sistema Lyra**, peligro 27 a 36, se abre liberando 2 planetas de Nyx.
 
 **Leyenda del mapa estelar**
 
@@ -262,7 +262,7 @@ Misiones:
 
 #### Coralia: Por cortesía
 
-Peligro 7. Jefe: Farera Coral. Al despegar, la flecha marca Sonara.
+Peligro 27. Jefe: Farera Coral. Al despegar, la flecha marca Sonara.
 
 > Las torres de Coralia lanzan luz al cielo siete veces por hora. Pregunté si eran faros. La encargada cerró la puerta antes de hablar.
 >
@@ -277,7 +277,7 @@ Misiones:
 
 #### Sonara: Debajo del asiento
 
-Peligro 8. Jefe: Eco Mayor. Al despegar, la flecha marca Vitrea.
+Peligro 31. Jefe: Eco Mayor. Al despegar, la flecha marca Vitrea.
 
 > Los cristales de Sonara guardan sonidos. Toqué uno y oí una lluvia de hace cien años. Toqué otro y me habló ella.
 >
@@ -292,7 +292,7 @@ Misiones:
 
 #### Vitrea: Uno
 
-Peligro 9. Jefe: Cartógrafo de Vidrio.
+Peligro 36. Jefe: Cartógrafo de Vidrio.
 
 > El mejor cartógrafo de Vitrea revisó la placa con una lupa y dio un paso atrás. “Es un núcleo. Por el número, el primero que nació. Todos los demás lo buscan. Por eso te atacan apenas te acercas.”
 >
@@ -309,7 +309,7 @@ Misiones:
 
 ### La mujer que renunció
 
-**Sistema Vesper**, peligro 9 a 11, se abre liberando 2 planetas de Lyra.
+**Sistema Vesper**, peligro 38 a 50, se abre liberando 2 planetas de Lyra.
 
 **Leyenda del mapa estelar**
 
@@ -331,7 +331,7 @@ Misiones:
 
 #### Castra: La luz del último piso
 
-Peligro 9. Jefe: Custodio de Castra. Al despegar, la flecha marca Nimbra.
+Peligro 38. Jefe: Custodio de Castra. Al despegar, la flecha marca Nimbra.
 
 > En Castra estudiaban los huevos antes de que valieran dinero. La jefa del proyecto se llamaba Rhea Oriol. Por fin, R. tiene nombre.
 >
@@ -346,7 +346,7 @@ Misiones:
 
 #### Nimbra: La falla
 
-Peligro 10. Jefe: Doctora Nimbra. Al despegar, la flecha marca Ocaso.
+Peligro 43. Jefe: Doctora Nimbra. Al despegar, la flecha marca Ocaso.
 
 > Los informes de Nimbra advierten de una falla grave: si dos núcleos se encuentran, dejan de obedecer. ¿Y qué hacen? Leí doscientas páginas para saberlo. Estaba en la última, escrito a mano: “Conversan”.
 >
@@ -361,7 +361,7 @@ Misiones:
 
 #### Ocaso: La última grabación
 
-Peligro 11. Jefe: Sombra de R..
+Peligro 50. Jefe: Sombra de R..
 
 > Rhea grabó su último mensaje en mi cabina. Se ven mi asiento, mi ventana y sus manos, que tiemblan.
 >
@@ -378,7 +378,7 @@ Misiones:
 
 ### El hombre que les vendía a los dos
 
-**Sistema Keth**, peligro 10 a 13, se abre liberando 3 planetas de Nyx.
+**Sistema Keth**, peligro 48 a 70, se abre liberando 3 planetas de Nyx.
 
 **Leyenda del mapa estelar**
 
@@ -400,7 +400,7 @@ Misiones:
 
 #### Keth Menor: Memoria borrada
 
-Peligro 10. Jefe: Contramaestre Keth. Al despegar, la flecha marca Obelia.
+Peligro 48. Jefe: Contramaestre Keth. Al despegar, la flecha marca Obelia.
 
 > Una mecánica reconoció mi nave antes de que apagara el motor. “La dueña anterior me pagó para borrarle la memoria.”
 >
@@ -415,7 +415,7 @@ Misiones:
 
 #### Obelia: Una pirámide menos
 
-Peligro 11. Jefe: Portadora del Faro. Al despegar, la flecha marca Ankhara.
+Peligro 54. Jefe: Portadora del Faro. Al despegar, la flecha marca Ankhara.
 
 > La cuidadora de Obelia anota cada visita a las pirámides. El almirante Draxis vino tres veces. R. vino una, el mismo día que él.
 >
@@ -430,7 +430,7 @@ Misiones:
 
 #### Ankhara: Las copias
 
-Peligro 12. Jefe: Arquitecto. Al despegar, la flecha marca Draxis.
+Peligro 61. Jefe: Arquitecto. Al despegar, la flecha marca Draxis.
 
 > La pirámide robada está aquí, abierta al medio y llena de cables. Draxis la usa para copiar núcleos. Las copias vuelan igual y obedecen sin protestar.
 >
@@ -445,7 +445,7 @@ Misiones:
 
 #### Draxis: Las facturas
 
-Peligro 13. Jefe: Almirante Draxis.
+Peligro 70. Jefe: Almirante Draxis.
 
 > En el puente de mando de Draxis no hay medallas. Hay facturas. Les vendía armas a los dos bandos de una misma guerra, y cuando uno empezaba a ganar le subía el precio.
 >
@@ -462,7 +462,7 @@ Misiones:
 
 ### Los hermanos
 
-**Sistema Vharok**, peligro 17 a 22, se abre liberando 4 planetas de Keth y 3 planetas de Vesper.
+**Sistema Vharok**, peligro 74 a 100, se abre liberando 4 planetas de Keth y 3 planetas de Vesper.
 
 **Leyenda del mapa estelar**
 
@@ -486,7 +486,7 @@ Misiones:
 
 #### Voltaria: Diez años ganando
 
-Peligro 17. Jefe: Heraldo Ion. Al despegar, la flecha marca Galvan.
+Peligro 74. Jefe: Heraldo Ion. Al despegar, la flecha marca Galvan.
 
 > Los carteles de Voltaria dicen que el Dominio está ganando la guerra. Son los mismos carteles de hace diez años.
 >
@@ -501,7 +501,7 @@ Misiones:
 
 #### Marjal: Los que no duermen
 
-Peligro 17. Jefe: Rastrero Sarn. Al despegar, la flecha marca Bilis.
+Peligro 74. Jefe: Rastrero Sarn. Al despegar, la flecha marca Bilis.
 
 > Esperaba monstruos. Los Sarn crían sus naves en charcos de ácido, comen de pie y se ríen fuerte. Una me hizo lugar en la pista.
 >
@@ -516,7 +516,7 @@ Misiones:
 
 #### Galvan: Cerrada por dentro
 
-Peligro 19. Jefe: Carcelera Galvan. Al despegar, la flecha marca Trono Ion.
+Peligro 84. Jefe: Carcelera Galvan. Al despegar, la flecha marca Trono Ion.
 
 > Los generadores de Galvan podrían iluminar veinte ciudades. Las veinte están a oscuras. Toda la energía va a una jaula en Trono Ion, donde está el núcleo que dirige la flota.
 >
@@ -531,7 +531,7 @@ Misiones:
 
 #### Bilis: Siete segundos antes
 
-Peligro 19. Jefe: Nodriza Bilis. Al despegar, la flecha marca Matriz Sarn.
+Peligro 84. Jefe: Nodriza Bilis. Al despegar, la flecha marca Matriz Sarn.
 
 > En Bilis lo anotan todo, y hay algo que no pueden explicar. Cada vez que el Dominio dispara, los escudos Sarn se cierran siete segundos antes.
 >
@@ -546,7 +546,7 @@ Misiones:
 
 #### Trono Ion: El Arconte
 
-Peligro 22. Jefe: Arconte Ion. Al despegar, la flecha marca Matriz Sarn.
+Peligro 100. Jefe: Arconte Ion. Al despegar, la flecha marca Matriz Sarn.
 
 > El Arconte era una armadura enorme y vacía, con un núcleo adentro. Cuando cayó, toda la flota Ion se quedó quieta. Pasaron siete segundos.
 >
@@ -565,7 +565,7 @@ Misiones:
 
 #### Matriz Sarn: La Reina
 
-Peligro 22. Jefe: Reina Sarn. Al despegar, la flecha marca Trono Ion.
+Peligro 100. Jefe: Reina Sarn. Al despegar, la flecha marca Trono Ion.
 
 > Debajo de la Reina no había un monstruo. Había un núcleo no más grande que una pelota.
 >

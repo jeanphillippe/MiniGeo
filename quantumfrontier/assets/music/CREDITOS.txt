@@ -1,20 +1,27 @@
-MÚSICA DE QUANTUM FRONTIER
+MÚSICA Y SONIDO DE QUANTUM FRONTIER
 
-Cómo cambiarla
-  Cada .txt es el tema de un sistema, en el formato de PAMPAD. En PAMPAD: Menu, Import, elegir el archivo, cambiarlo y volver a
-  exportarlo con el mismo nombre en esta carpeta. Los ocho tracks son momentos del juego:
+Cómo cambiar la música
+  La banda (batería, bajo y guitarras) de cada sistema está en su .txt, en el formato de PAMPAD. En PAMPAD: Menu, Import, elegir el
+  archivo, cambiarlo y volver a exportarlo con el mismo nombre en esta carpeta. Los ocho tracks son momentos del juego:
     A Calma, B Viaje, C Tensión, D Pelea, E Jefe, F Furia, G Victoria, H Estación
-  La línea "# ACORDES A=1-6-3-7 ..." dice por qué acordes pasa cada track en el juego. PAMPAD no la guarda al exportar: hay
-  que volver a pegarla arriba del archivo. Sin ella el tema suena siempre sobre el primer acorde.
+  El tempo y el tono del .txt mandan también sobre la orquesta. Bajo y guitarra siguen los acordes de la orquesta.
+  Las melodías, los acordes y los arreglos de la orquesta están escritos como texto en ../orchestra.js, con las reglas al principio.
   Los instrumentos que usa cada sistema están en su .bin. Si un tema pide uno que no está, suena el más parecido.
 
-De dónde salen las grabaciones (las mismas de PAMPAD, juntas en los .bin)
-  Batería y percusión: Virtuosity Drums, Versilian Studios / sfzinstruments. CC0.
-  Vibráfono, marimba, glockenspiel, armónica y bombo legüero: Versilian Community Sample Library. CC0.
-  Guitarras eléctricas: Black And Green Guitars, Karoryfer Lecolds. CC0.
-  Contrabajo: Meatbass, Karoryfer Lecolds. CC0.
-  Trompeta, flauta y piano viejo: VS Chamber Orchestra Community Edition, Versilian Studios. CC0. Piano: Simon Dalzell.
-  Bajo eléctrico, guitarra acústica, guitarra criolla y órgano: tonejs-instruments, Nicholaus P. Brosowsky. CC BY 3.0.
-    https://github.com/nbrosowsky/tonejs-instruments
-
-El colchón de fondo y todos los efectos se calculan en el navegador, sin archivos (ver sound.js y music.js).
+De dónde salen las grabaciones
+  orquesta.bin
+    Cuerdas, trompas, trombones, trompetas, tuba, arpa, timbales y percusión: VS Chamber Orchestra Community Edition, Versilian
+      Studios. CC0. https://github.com/sgossner/VSCO-2-CE
+    Coro: FluidR3 GM, Frank Wen, en la versión de midi-js-soundfonts. CC BY 3.0. https://github.com/gleitz/midi-js-soundfonts
+  efectos.bin: capas mezcladas para este juego, con síntesis propia y grabaciones de
+    Sci-Fi Sounds, Kenney. CC0. https://kenney.nl
+    SFX Kit, Wyzowl. CC0. https://github.com/wyzowl/sfx-kit
+    VS Chamber Orchestra Community Edition, Versilian Studios. CC0.
+  Los demás .bin (las mismas de PAMPAD)
+    Batería y percusión: Virtuosity Drums, Versilian Studios / sfzinstruments. CC0.
+    Vibráfono, marimba, glockenspiel, armónica y bombo legüero: Versilian Community Sample Library. CC0.
+    Guitarras eléctricas: Black And Green Guitars, Karoryfer Lecolds. CC0.
+    Contrabajo: Meatbass, Karoryfer Lecolds. CC0.
+    Trompeta, flauta y piano viejo: VS Chamber Orchestra Community Edition, Versilian Studios. CC0. Piano: Simon Dalzell.
+    Bajo eléctrico, guitarra acústica, guitarra criolla y órgano: tonejs-instruments, Nicholaus P. Brosowsky. CC BY 3.0.
+      https://github.com/nbrosowsky/tonejs-instruments

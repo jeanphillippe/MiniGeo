@@ -26,6 +26,19 @@
   const TILT = Math.SQRT1_2;
   const seen = (dx, dz) => Math.hypot(dx, dz * TILT);
 
+  // ---------- Niveles ----------
+  // Cada nivel multiplica por POWER_STEP el daño, el casco y el escudo, del piloto y de los enemigos por igual: a la par, una pelea
+  // cuesta siempre parecido, y diez niveles de diferencia se notan mucho. GEAR es lo que se espera que sumen el taller y los
+  // artefactos a esa altura: sin mejorar el equipo no alcanza con el nivel
+  const TOP_FOE = 100; // nivel máximo de planetas y enemigos
+  const TOP_PILOT = 150;
+  const POWER_STEP = 1.04;
+  const GEAR = { hp: 0.2, damage: 0.045 }; // cuánto suma cada nivel a la vida y al daño enemigos, aparte de POWER_STEP
+  const powerOf = (level) => POWER_STEP ** (level - 1);
+  const foeHp = (base, level) => Math.round(base * powerOf(level) * (1 + (level - 1) * GEAR.hp));
+  const foeDamage = (base, level) => Math.round(base * powerOf(level) * (1 + (level - 1) * GEAR.damage));
+  const foeScrap = (base, level) => Math.round(base * (1 + (level - 1) * 0.22));
+
   // Tipos de daño y clases de nave: cada clase es débil a uno y resiste otro
   const DAMAGE_TYPES = {
     kinetic: { name: 'Cinético', color: 0xffe08a },
@@ -101,11 +114,14 @@
     ion: { name: 'Dominio Ion', type: 'energy' },
     sarn: { name: 'Enjambre Sarn', type: 'corrosive' }
   };
-  // Planeta de un bando: gira alrededor de su sol. rank: cuánto suma al nivel del sistema
-  const held = (side, around, rank, item) => ({ ...item, side, around, rank });
+  // Planeta de un bando: gira alrededor de su sol
+  const held = (side, around, item) => ({ ...item, side, around });
   const titan = (item) => ({ ...item, titan: true }); // superjefe
 
-  // Planetas de adentro hacia afuera. level: peligro del primero; sube de a uno, y define el color de fondo (art.js).
+  // Planetas de adentro hacia afuera. levels: peligro de cada uno. El primero define el color de fondo (art.js).
+  // Los niveles marcan el ritmo de la historia. Se sube rápido cuando el planeta está por encima del piloto y despacio cuando está
+  // a la par o por debajo: un salto grande acelera (la caja rota, la última grabación, Draxis, los tronos) y un paso corto da un
+  // respiro (el principio de cada parte queda un poco por debajo del final de la anterior)
   // half: medio lado del mapa. station: [distancia al centro, ángulo], entre la órbita del primer planeta y la del segundo.
   // suns: los sistemas fáciles tienen uno solo. Los dos más difíciles, Keth y Vharok, tienen más.
   // fire: tipo de daño que hacen sus naves (en Vharok depende del bando).
@@ -115,7 +131,7 @@
     helios: {
       name: 'Helios',
       detail: 'Mundos mineros tomados por mercenarios',
-      level: 1,
+      levels: [1, 3, 6, 10, 12, 17],
       half: 1950,
       chart: [[0.2, 0.86], [0.09, 0.8]],
       fire: 'kinetic',
@@ -155,7 +171,7 @@
     nyx: {
       name: 'Nyx',
       detail: 'Bosques de hongos y océanos sin luz',
-      level: 6,
+      levels: [15, 19, 23, 29],
       half: 1600,
       chart: [[0.45, 0.65], [0.3, 0.5]],
       fire: 'corrosive',
@@ -186,7 +202,7 @@
     keth: {
       name: 'Keth',
       detail: 'Un cinturón de rocas y ruinas armadas',
-      level: 10,
+      levels: [48, 54, 61, 70],
       half: 1700,
       chart: [[0.24, 0.42], [0.52, 0.86]],
       fire: 'kinetic',
@@ -231,7 +247,7 @@
     lyra: {
       name: 'Lyra',
       detail: 'Cristales que guardan sonidos',
-      level: 7,
+      levels: [27, 31, 36],
       half: 1500,
       chart: [[0.77, 0.59], [0.47, 0.16]],
       fire: 'energy',
@@ -254,7 +270,7 @@
     vesper: {
       name: 'Vesper',
       detail: 'Laboratorios donde siempre atardece',
-      level: 9,
+      levels: [38, 43, 50],
       half: 1550,
       chart: [[0.86, 0.36], [0.71, 0.32]],
       fire: 'corrosive',
@@ -277,7 +293,7 @@
     vharok: {
       name: 'Vharok',
       detail: 'Dos civilizaciones en guerra',
-      level: 17,
+      levels: [74, 74, 84, 84, 100, 100],
       half: 2000,
       chart: [[0.58, 0.13], [0.91, 0.6]],
       needs: [
@@ -288,16 +304,15 @@
       still: true, // los soles no giran: cada bando tiene su lado del mapa
       suns: [sun('blue', 70, 1000, Math.PI), sun('green', 64, 1000, 0)],
       station: [1100, Math.PI / 2],
-      front: { away: 75, orbit: 24, guards: 'iipph', level: 17 },
+      front: { away: 75, orbit: 24, guards: 'iipph', level: 79 },
       planets: [
-        held('ion', 0, 0, planet('Voltaria', 42, 270, 0.5, 'iiiipp', boss('Heraldo Ion', 'interceptor', 'shielded', 32, ['storm', 'charge']))),
-        held('sarn', 1, 0, planet('Marjal', 42, 270, 3.4, 'ssssdd', boss('Rastrero Sarn', 'doradito', 'armored', 33, ['flood', 'charge']))),
-        held('ion', 0, 2, planet('Galvan', 52, 510, 3.9, 'iiiipphh', boss('Carcelera Galvan', 'purplediamond', 'shielded', 34, ['grid', 'spiral']))),
-        held('sarn', 1, 2, planet('Bilis', 52, 510, 0.6, 'ssssddhh', boss('Nodriza Bilis', 'scout', 'armored', 35, ['flood', 'summon']))),
+        held('ion', 0, planet('Voltaria', 42, 270, 0.5, 'iiiipp', boss('Heraldo Ion', 'interceptor', 'shielded', 32, ['storm', 'charge']))),
+        held('sarn', 1, planet('Marjal', 42, 270, 3.4, 'ssssdd', boss('Rastrero Sarn', 'doradito', 'armored', 33, ['flood', 'charge']))),
+        held('ion', 0, planet('Galvan', 52, 510, 3.9, 'iiiipphh', boss('Carcelera Galvan', 'purplediamond', 'shielded', 34, ['grid', 'spiral']))),
+        held('sarn', 1, planet('Bilis', 52, 510, 0.6, 'ssssddhh', boss('Nodriza Bilis', 'scout', 'armored', 35, ['flood', 'summon']))),
         held(
           'ion',
           0,
-          5,
           planet(
             'Trono Ion',
             74,
@@ -310,7 +325,6 @@
         held(
           'sarn',
           1,
-          5,
           planet(
             'Matriz Sarn',
             74,
@@ -323,7 +337,7 @@
       ]
     }
   };
-  const planetLevel = (system, index) => system.level + (system.planets[index].rank ?? index);
+  const planetLevel = (system, index) => Math.min(TOP_FOE, system.levels[index]);
   // Cuántos planetas liberó en un sistema, y qué le falta para abrir otro
   const freedIn = (id, conquered) => SYSTEMS[id].planets.filter(({ name }) => conquered.includes(name)).length;
   const missingFor = (id, conquered) => SYSTEMS[id].needs.filter(([from, count]) => freedIn(from, conquered) < count);
@@ -349,7 +363,7 @@
       this.patrol = PATROL.map((config, id) => ({
         ...config,
         id,
-        damage: Math.round(config.damage * (1 + 0.35 * (this.system.level - 1))),
+        damage: foeHp(config.damage, this.system.levels[0]),
         x: 0,
         z: 0,
         r: 0,
@@ -374,10 +388,10 @@
           this.addEnemy(planet, {
             ...stats,
             type,
-            hp: Math.round(stats.hp * (1 + 0.35 * (level - 1))),
-            shotDamage: Math.round((stats.weapon === 'heavy' ? 40 : 15) * (1 + 0.2 * (level - 1))),
+            hp: foeHp(stats.hp, level),
+            shotDamage: foeDamage(stats.weapon === 'heavy' ? 40 : 15, level),
             score: stats.score * level,
-            scrap: stats.scrap * level,
+            scrap: foeScrap(stats.scrap, level),
             angle: (slot * Math.PI * 2) / all.length,
             orbit: planet.config.radius + 10,
             spin: 0.32 / (planet.config.radius + 10),
@@ -398,14 +412,14 @@
           ship: config.boss.ship,
           name: config.boss.name,
           cls: config.boss.cls,
-          hp: Math.round(BOSS.hp * (1 + 0.5 * (level - 1)) * (isTitan ? 4 : 1)),
+          hp: foeHp(BOSS.hp, level) * (isTitan ? 3 : 1),
           speed: BOSS.speed,
           range: isTitan ? 90 : BOSS.range,
           weapon: 'boss',
-          shotDamage: Math.round(20 * (1 + 0.2 * (level - 1))),
-          zoneDamage: Math.round(120 * (1 + 0.2 * (level - 1))),
+          shotDamage: foeDamage(20, level),
+          zoneDamage: foeDamage(120, level),
           score: BOSS.score * level * (isTitan ? 5 : 1),
-          scrap: BOSS.scrap * level * (isTitan ? 3 : 1),
+          scrap: foeScrap(BOSS.scrap, level) * (isTitan ? 3 : 1),
           angle: 0,
           orbit: config.radius + (isTitan ? 30 : 18),
           spin: 0.2 / (config.radius + 18)
@@ -457,10 +471,10 @@
           return this.addEnemy(front, {
             ...stats,
             type,
-            hp: Math.round(stats.hp * (1 + 0.35 * (level - 1))),
-            shotDamage: Math.round((stats.weapon === 'heavy' ? 40 : 15) * (1 + 0.2 * (level - 1))),
+            hp: foeHp(stats.hp, level),
+            shotDamage: foeDamage(stats.weapon === 'heavy' ? 40 : 15, level),
             score: stats.score * level,
-            scrap: stats.scrap * level,
+            scrap: foeScrap(stats.scrap, level),
             angle: (slot * Math.PI * 2) / all.length,
             orbit,
             spin: 0.012,
@@ -489,7 +503,7 @@
     dangerAt(x, z) {
       if (this.isSafe(x, z)) return 0;
       let nearest = Infinity;
-      let level = this.system.level;
+      let [level] = this.system.levels;
       this.planets.forEach((planet) => {
         const { x: ox, z: oz } = this.pivot(planet);
         const away = Math.abs(Math.hypot(x - ox, z - oz) - planet.config.distance);
@@ -740,7 +754,7 @@
       }
       if (enemy.state === ATTACK) this.stepAttack(enemy, target, distance);
       else if (enemy.state === RETREAT) this.stepRetreat(enemy);
-      else if (enemy.boss && enemy.hp < enemy.maxHp) enemy.hp = Math.min(enemy.maxHp, enemy.hp + 0.2);
+      else if (enemy.boss && enemy.hp < enemy.maxHp) enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp / 5500);
     }
 
     stepAttack(enemy, target, distance) {
@@ -1066,6 +1080,10 @@
     STATION,
     SUNS,
     SIDES,
+    TOP_FOE,
+    TOP_PILOT,
+    POWER_STEP,
+    powerOf,
     planetLevel,
     freedIn,
     missingFor,

@@ -62,7 +62,7 @@ const CONFIG = {
     health: {
       color: 0x0088ff,
       effect: 'health',
-      amount: 200,
+      amount: 0.25, // parte del casco
       duration: 0
     }
   }
@@ -1448,6 +1448,8 @@ class Progress {
     this.ship = ship;
     this.system = 'helios';
     this.score = 0;
+    this.level = 1; // nivel del piloto y cuánto lleva del siguiente (ver experience, en gear.js)
+    this.xp = 0;
     this.scrap = 0;
     this.weapons = [1, SHIPS[ship].weapon].sort((a, b) => a - b);
     this.loadout = [...this.weapons]; // armas equipadas, en el orden de las teclas 1 a 5
@@ -1480,6 +1482,9 @@ class Progress {
     const names = (value) => list(value).filter((name) => typeof name === 'string');
     if (Object.hasOwn(QFWorld.SYSTEMS, data.system)) progress.system = data.system;
     progress.score = number(data.score, 1e9);
+    const isOld = !Number.isFinite(data.level);
+    progress.level = isOld ? OldSave.level(progress.score, names(data.conquered)) : Math.max(1, number(data.level, QFWorld.TOP_PILOT));
+    progress.xp = Number.isFinite(data.xp) ? Math.max(0, Math.min(levelCost(progress.level), data.xp)) : 0;
     progress.scrap = number(data.scrap, 1e9);
     const owned = new Set([...progress.weapons, ...list(data.weapons).filter((id) => Object.hasOwn(WEAPONS, id))]);
     progress.weapons = [...owned].map(Number).sort((a, b) => a - b);
@@ -1489,7 +1494,7 @@ class Progress {
     Object.keys(UPGRADES).forEach((key) => {
       progress.upgrades[key] = number(data.upgrades?.[key], UPGRADE_COSTS.length);
     });
-    progress.artifacts = list(data.artifacts).map(Artifacts.clean).filter(Boolean).slice(0, CARGO.bigSize);
+    progress.artifacts = list(data.artifacts).map((item) => Artifacts.clean(isOld ? OldSave.artifact(item) : item)).filter(Boolean).slice(0, CARGO.bigSize);
     progress.nextArtifact = Math.max(0, ...progress.artifacts.map(({ id }) => id)) + 1;
     progress.bigCargo = data.bigCargo === true;
     progress.equipped = [...new Set(list(data.equipped))]
@@ -1497,7 +1502,7 @@ class Progress {
       .slice(0, Cargo.slots(progress));
     progress.capsules = list(data.capsules)
       .filter((capsule) => Object.hasOwn(QFWorld.SYSTEMS, capsule?.system))
-      .map(({ system, danger }) => ({ system, danger: number(danger, 30) || 1 }))
+      .map(({ system, danger }) => ({ system, danger: Math.max(1, number(isOld ? danger * 4.5 : danger, QFWorld.TOP_FOE)) }))
       .slice(0, CARGO.capsules);
     Object.keys(ITEMS).forEach((key) => (progress.items[key] = number(data.items?.[key], ITEM_MAX)));
     progress.pages = names(data.pages);
@@ -1518,15 +1523,16 @@ class Progress {
   static findMission({ id, planet }) {
     return PLANET_SERVICES[planet]?.missions.find((mission) => mission.id === id);
   }
-  // Valores finales de la nave: base, mejoras del taller, bonus propios y artefactos equipados
-  getStats() {
+  // Valores finales de la nave: base, mejoras del taller, bonus propios y artefactos. equipped: otro conjunto, para comparar
+  getStats(equipped = this.equipped) {
     const ship = SHIPS[this.ship];
     const { mods, burst = false, quirk } = perksOf(this.ship);
     const { damage, rate, shield, engine } = this.upgrades;
-    const total = { ...mods };
+    const power = QFWorld.powerOf(this.level); // lo que multiplica el nivel del piloto
+    const total = { ...mods, armor: (mods.armor || 0) * power };
     const quirks = new Set(quirk ? [quirk] : []);
     const add = ([key, value]) => (total[key] = (total[key] || 0) + value);
-    this.equipped.forEach((id) => {
+    equipped.forEach((id) => {
       const item = this.artifacts.find((other) => other.id === id);
       item?.lines.forEach(add);
       if (item?.quirk) quirks.add(item.quirk);
@@ -1534,8 +1540,8 @@ class Progress {
     quirks.forEach((id) => Object.entries(QUIRKS[id].mods || {}).forEach(add));
     const sum = (key) => total[key] || 0;
     const share = (key, max = Infinity) => Math.min(max, sum(key) / 100);
-    let hull = (ship.health + sum('hullFlat')) * Math.max(0.3, 1 + share('hull'));
-    let guard = (ship.shield * (1 + shield * UPGRADES.shield.step) + sum('shieldFlat')) * (1 + share('shield'));
+    let hull = (ship.health * power + sum('hullFlat')) * Math.max(0.3, 1 + share('hull'));
+    let guard = (ship.shield * power * (1 + shield * UPGRADES.shield.step) + sum('shieldFlat')) * (1 + share('shield'));
     // Los sobredimensionados cambian una parte de uno por el otro, multiplicada por 1,5
     const toHull = guard * share('bigHull', 0.9);
     const toShield = hull * share('bigShield', 0.75);
@@ -1550,8 +1556,9 @@ class Progress {
       energyRegen: 1 + share('powerRegen'),
       shieldRegen: 1 + share('shieldRegen'),
       speed: ship.speed * (1 + engine * UPGRADES.engine.step + share('speed', 0.75)),
-      damage: allDamage,
-      damageOf: byType((type) => allDamage + share(type)),
+      power,
+      damage: allDamage * power,
+      damageOf: byType((type) => (allDamage + share(type)) * power),
       resist: byType((type) => Math.min(0.75, share('resist') + share(`${type}Resist`))),
       armor: sum('armor'),
       cooldown: 1 / (1 + rate * UPGRADES.rate.step + share('rate', 2.5)),
@@ -1611,7 +1618,8 @@ class PlanetMenu {
   }
   render() {
     const { progress } = this.game;
-    this.scrap.textContent = `◆ ${progress.scrap} de chatarra`;
+    this.scrap.textContent = `◆ ${progress.scrap}`;
+    this.scrap.title = 'Chatarra';
     const rows = {
       workshop: () => this.workshopRows(),
       shop: () => [this.repairRow(), ...this.weaponRows(SHOP_WEAPONS)],
@@ -1624,8 +1632,10 @@ class PlanetMenu {
     // Al tocar un botón la lista se arma de nuevo: queda en el mismo lugar
     const place = this.panel.dataset.tab === this.tab ? this.panel.scrollTop : 0;
     this.panel.dataset.tab = this.tab;
+    document.getElementById('dialogueBox').classList.toggle('gear', this.tab === 'loadout');
     this.panel.replaceChildren(...rows());
     this.panel.scrollTop = place;
+    this.gear.restore();
   }
   row(title, detail, label, onClick, enabled = true) {
     const row = document.createElement('div');
@@ -1729,9 +1739,9 @@ class PlanetMenu {
     const { game } = this;
     const missing = game.stats.health - game.player.health;
     if (missing <= 0) return this.row('Reparar casco', 'El casco está intacto');
-    const cost = Math.ceil(missing / 20);
+    const cost = Math.ceil((missing / game.stats.health) * 50 * (1 + (game.progress.level - 1) * 0.12));
     const enabled = game.progress.scrap >= cost;
-    return this.row('Reparar casco', `Recupera ${missing} de vida`, `◆ ${cost}`, () => game.buyRepair(cost), enabled);
+    return this.row('Reparar casco', `Recupera ${short(missing)} de vida`, `◆ ${cost}`, () => game.buyRepair(cost), enabled);
   }
 
   weaponRows(ids) {
@@ -1917,7 +1927,7 @@ class SpaceShooter {
     this.allies.push({
       mesh,
       life,
-      health: 100,
+      health: 100 * this.stats.power,
       shootCooldown: 0,
       healCooldown: 0,
       followSide: Math.random() < 0.5 ? -1 : 1,
@@ -2439,7 +2449,7 @@ class SpaceShooter {
     if (weapon.kind === 'repair') {
       if (this.player.health >= this.stats.health && !this.allies.length) return false;
       this.repairTicks = 90;
-      this.allies.forEach((ally) => (ally.health = 100));
+      this.allies.forEach((ally) => (ally.health = 100 * this.stats.power));
       this.flashArea(position, 14, 0x5dffa8);
       audioManager.playPowerUp();
       return true;
@@ -2726,7 +2736,7 @@ class SpaceShooter {
         const healingRange = 35; // Add healing range limit
 
         if (ally.healCooldown <= 0 && this.player.health < this.stats.health && distanceToPlayer <= healingRange) {
-          this.player.health = Math.min(this.stats.health, this.player.health + 3);
+          this.player.health = Math.min(this.stats.health, this.player.health + this.stats.health * 0.003);
           ally.healCooldown = 45;
           this.createHealingBeam(ally, this.playerShip);
         }
@@ -2763,7 +2773,7 @@ class SpaceShooter {
     const angle = Math.atan2(target.mesh.position.x - x, target.mesh.position.z - z);
     const weapon = { type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a };
     this.spawnShots(weapon, { x, z }, angle);
-    this.bullets[this.bullets.length - 1].damage = 30;
+    this.bullets[this.bullets.length - 1].damage = this.playerDamage(20, weapon);
     this.audioManager.playFoe('energy', ally.mesh.position);
   }
 
@@ -2985,7 +2995,7 @@ class SpaceShooter {
       this.playerVelocity.copy(position).sub(enemy.mesh.position).setY(0).normalize().multiplyScalar(2);
       this.damagePlayer(enemy.data.zoneDamage, `Embestida de ${enemy.name}`);
     } else {
-      this.damagePlayer(enemy.data.boss ? 40 : 10, `Choque con ${enemy.name}`);
+      this.damagePlayer(enemy.data.shotDamage * (enemy.data.boss ? 2 : 0.7), `Choque con ${enemy.name}`);
     }
   }
   updateBackground() {
@@ -3078,8 +3088,9 @@ class SpaceShooter {
   activateItem(type) {
     const { amount, duration } = CONFIG.artifacts[type];
     if (type === 'health') {
-      this.player.health = Math.min(this.stats.health, this.player.health + amount);
-      this.floatText(this.playerShip.position, `+${amount} casco`, 0x5dffa8, 'gain');
+      const gain = Math.round(this.stats.health * amount);
+      this.player.health = Math.min(this.stats.health, this.player.health + gain);
+      this.floatText(this.playerShip.position, `+${short(gain)} casco`, 0x5dffa8, 'gain');
     } else this.player.effects[type] = { active: true, endTime: Date.now() + duration };
   }
   useItem(type) {
@@ -3158,7 +3169,7 @@ class SpaceShooter {
     } else {
       const item = Artifacts.create({ danger, source: 'gift', minLines: 3, luck: this.stats.loot });
       this.gainArtifact(item, 'Cápsula');
-      this.planetMenu.gear.selected = progress.nextArtifact - 1;
+      this.planetMenu.gear.pick(progress.nextArtifact - 1);
       result = `Adentro había un artefacto: ${Artifacts.name(item)}.`;
       this.audioManager.playPowerUp();
     }
@@ -3240,12 +3251,11 @@ class SpaceShooter {
     const { player, stats, progress, tick } = this;
     ['health', 'shield', 'energy'].forEach((key) => {
       document.getElementById(`${key}Bar`).style.transform = `scaleX(${Math.max(0, player[key] / stats[key])})`;
-      this.setText(`${key}Value`, Math.floor(player[key]));
+      this.setText(`${key}Value`, short(Math.floor(player[key])));
     });
-    const level = levelOf(progress.score);
-    this.setText('level', `Nv ${level}`);
-    const [from, to] = [scoreFor(level), scoreFor(level + 1)];
-    document.getElementById('levelBar').style.transform = `scaleX(${(progress.score - from) / (to - from)})`;
+    this.setText('level', `Nv ${progress.level}`);
+    const isTop = progress.level >= QFWorld.TOP_PILOT;
+    document.getElementById('levelBar').style.transform = `scaleX(${isTop ? 1 : progress.xp / levelCost(progress.level)})`;
     this.setText('scrap', progress.scrap);
     this.setText('playerCount', this.net.url ? this.net.statusText : '');
     document.getElementById('lowHealth').classList.toggle('hidden', player.health > stats.health * 0.25);
@@ -3263,6 +3273,7 @@ class SpaceShooter {
     this.setText('systemName', this.world.system.name);
     this.setText('zoneHud', danger === 0 ? 'Zona segura' : `Peligro ${danger}`);
     document.getElementById('zoneHud').classList.toggle('safe', danger === 0);
+    document.getElementById('zoneHud').style.color = danger ? riskColor(danger, progress.level) : '';
 
     const goal = progress.mission && Progress.findMission(progress.mission);
     document.getElementById('missionHud').classList.toggle('hidden', !goal);
@@ -3274,7 +3285,7 @@ class SpaceShooter {
     // Último golpe recibido y qué lo causó
     const hit = this.lastHit && tick - this.lastHit.tick < 200 ? this.lastHit : null;
     document.getElementById('hitInfo').classList.toggle('hidden', !hit);
-    if (hit) this.setText('hitInfo', `-${hit.amount} ${hit.source}`);
+    if (hit) this.setText('hitInfo', `-${short(hit.amount)} ${hit.source}`);
     this.updateBossHUD(x, z);
   }
   gameOver() {
@@ -3612,7 +3623,7 @@ class SpaceShooter {
     const { stats } = this;
     const bonus = this.player.effects.damage.active ? CONFIG.artifacts.damage.mult : 1;
     const extra = (homing ? stats.homing : 0) + (aoe ? stats.area : 0) + (this.isDesperate() ? 0.8 : 0);
-    const factor = (stats.damageOf[type] ?? stats.damage) + extra;
+    const factor = (stats.damageOf[type] ?? stats.damage) + extra * stats.power;
     return base * factor * bonus;
   }
 
@@ -3671,7 +3682,7 @@ class SpaceShooter {
   }
   updateAcid() {
     if (this.acid <= 0 || this.tick % 20) return;
-    const bite = Math.min(this.acid, Math.max(4, this.acid * 0.16));
+    const bite = Math.min(this.acid, Math.max(this.stats.health * 0.004, this.acid * 0.16));
     const hurt = bite * (1 - this.stats.resist.corrosive);
     this.acid = this.acid - bite < 1 ? 0 : this.acid - bite;
     if (this.landingState !== 'none') return;
@@ -3703,15 +3714,15 @@ class SpaceShooter {
     this.shieldDelay = 180;
     this.quietTicks = 0;
     const hull = rest > 0;
-    this.audioManager.playHurt(hull, amount);
+    this.audioManager.playHurt(hull, (amount / this.stats.health) * 1000);
     this.fx.burst(this.playerShip.position.x, this.playerShip.position.z, 8, { color: hull ? 0xff8a4a : 0x6ac8ff });
     ShipFactory.flash(this.playerShip, hull ? 0.9 : 0.4);
     if (!hull) this.playerBubble.material.opacity = 1;
     // Los golpes seguidos de lo mismo se suman en un solo aviso
     const isSame = this.lastHit?.source === source && this.tick - this.lastHit.tick < 90;
     this.lastHit = { source, amount: isSame ? this.lastHit.amount + amount : amount, tick: this.tick };
-    this.floatText(this.playerShip.position, `-${amount}`, hull ? 0xff6b6b : 0x7cc4ff, 'mine');
-    if (amount >= 40 || hull) this.flashScreen(hull);
+    this.floatText(this.playerShip.position, `-${short(amount)}`, hull ? 0xff6b6b : 0x7cc4ff, 'mine');
+    if (amount >= this.stats.health * 0.04 || hull) this.flashScreen(hull);
     if (this.player.health === 0) this.gameOver();
   }
 
@@ -3787,7 +3798,7 @@ class SpaceShooter {
     const { position } = this.playerShip;
     this.audioManager.playCollision(position);
     if (!sun) {
-      this.damagePlayer(20, 'Choque con un planeta');
+      this.damagePlayer((this.stats.health + this.stats.shield) * 0.015, 'Choque con un planeta');
       return;
     }
     this.createExplosion(position, 9, SUN_LOOKS[sun.kind].light);
@@ -3924,7 +3935,8 @@ class SpaceShooter {
   rewardKill(enemy, position) {
     const { boss, titan, score, scrap, planet, level } = enemy.data;
     const { progress, stats } = this;
-    this.addScore(score);
+    progress.score += score;
+    this.learn(titan ? 50 : score / 100 / level, level);
     if (this.has('frenzy')) {
       const active = this.tick < this.frenzy.until ? this.frenzy.count : 0;
       this.frenzy = { count: Math.min(FRENZY.max, active + 1), until: this.tick + FRENZY.life };
@@ -3958,7 +3970,7 @@ class SpaceShooter {
   conquerPlanet({ name, boss }) {
     const { progress } = this;
     this.advanceMission('boss', name);
-    this.audioManager.director?.won(11);
+    this.audioManager.director?.won();
     if (!progress.conquered.includes(name)) {
       progress.conquered.push(name);
       this.showNotification(`${name} liberado: ya puedes aterrizar`, true);
@@ -3968,15 +3980,25 @@ class SpaceShooter {
     progress.save();
   }
 
-  // El puntaje también da el nivel del piloto, que abre espacios para artefactos
-  addScore(amount) {
-    const before = levelOf(this.progress.score);
-    this.progress.score += amount;
-    const level = levelOf(this.progress.score);
+  // kills: cuánto vale, en derribos. foe: nivel del enemigo o del planeta
+  learn(kills, foe) {
+    const { progress } = this;
+    const before = progress.level;
+    if (before >= QFWorld.TOP_PILOT) return;
+    progress.xp += experience(kills, foe, before);
+    while (progress.level < QFWorld.TOP_PILOT && progress.xp >= levelCost(progress.level)) progress.xp -= levelCost(progress.level++);
+    const { level } = progress;
+    if (level === QFWorld.TOP_PILOT) progress.xp = 0;
     if (level === before) return;
-    const isOpen = ARTIFACT_SLOTS.some((need) => need > before && need <= level);
-    this.showNotification(isOpen ? `Nivel ${level}: tienes un espacio más para artefactos` : `Subiste a nivel ${level}`, true);
-    this.audioManager.playPowerUp();
+    // Subir de nivel repara la nave: el casco y el escudo nuevos llegan llenos
+    this.refreshStats();
+    this.player.health = this.stats.health;
+    this.player.shield = this.stats.shield;
+    const gain = Math.round((QFWorld.powerOf(level) / QFWorld.powerOf(before) - 1) * 100);
+    this.showNotification(`Nivel ${level}: +${gain}% de daño, casco y escudo`, true);
+    if (ARTIFACT_SLOTS.some((need) => need > before && need <= level)) this.showNotification('Tienes un espacio más para artefactos', true);
+    this.audioManager.chime([1, 3, 5, 8], 0.08);
+    this.audioManager.play('shieldUp', { volume: 0.5 });
   }
   addScrap(amount) {
     this.progress.scrap += amount;
@@ -4045,16 +4067,19 @@ class SpaceShooter {
     this.addScrap(goal.reward);
     this.showNotification(`Misión cumplida: +${goal.reward} de chatarra`, true);
     this.gainArtifact(this.giftFor(mission.planet), 'Recompensa');
+    this.learn(goal.type === 'kill' ? goal.count * 0.6 : 12, this.dangerOf(mission.planet));
     this.eventLogger.logSystem(`Misión cumplida: ${goal.text}`);
     this.audioManager.playPowerUp();
     this.progress.save();
   }
 
+  dangerOf(name) {
+    const system = QFWorld.SYSTEMS[QFWorld.systemOf(name)];
+    return QFWorld.planetLevel(system, system.planets.findIndex((item) => item.name === name));
+  }
   // Artefacto por una misión o por explorar: del nivel de ese planeta
   giftFor(name) {
-    const system = QFWorld.SYSTEMS[QFWorld.systemOf(name)];
-    const danger = QFWorld.planetLevel(system, system.planets.findIndex((item) => item.name === name));
-    return Artifacts.create({ danger, source: 'gift', luck: this.stats.loot });
+    return Artifacts.create({ danger: this.dangerOf(name), source: 'gift', luck: this.stats.loot });
   }
 
   setPlanetWaypoint(name) {
@@ -4203,7 +4228,7 @@ class SpaceShooter {
     else if (this.cloakTicks > 0) this.cloakTicks--;
     const { x, z } = this.playerShip.position;
     if (this.world.isSafe(x, z) && this.tick % 2 === 0) {
-      player.health = Math.min(stats.health, player.health + 1);
+      player.health = Math.min(stats.health, player.health + stats.health * 0.001);
     }
   }
 
@@ -4311,7 +4336,7 @@ class SpaceShooter {
     this.landingPrompts.forEach((prompt) => prompt.remove());
     this.landingPrompts.clear();
     this.world = new QFWorld.World(id);
-    this.look = skyFor(this.world.system.level); // el fondo sale de la dificultad
+    this.look = skyFor(this.world.system.levels[0]); // el fondo sale de la dificultad
     this.backdrop.setSystem(this.look);
     this.reflections?.dispose();
     this.reflections = createReflections(this.renderer, this.look.nebula);
@@ -4395,8 +4420,8 @@ class SpaceShooter {
     this.landingState = 'none';
     this.followPlayer();
     this.net.start();
-    const { name, level } = this.world.system;
-    this.showNotification(`Sistema ${name}. Dificultad ${skyFor(level).name.toLowerCase()}`, true);
+    const { name, levels } = this.world.system;
+    this.showNotification(`Sistema ${name}. Dificultad ${skyFor(levels[0]).name.toLowerCase()}`, true);
     this.book.show(this.world.id, () => this.setInitialWaypoint());
   }
 
@@ -4424,6 +4449,7 @@ class SpaceShooter {
     if (!visited.includes(Book.flagOf(name))) {
       visited.push(Book.flagOf(name));
       this.gainArtifact(this.giftFor(name), 'Encontraste');
+      this.learn(8, this.dangerOf(name));
     }
     this.advanceMission('visit', name);
     this.planetMenu.open(name);
@@ -4673,7 +4699,7 @@ class SpaceShooter {
       enemy.numbers = null;
       const mark = factor > 1 ? ' ▲' : factor < 1 ? ' ▼' : '';
       const className = factor > 1 ? 'weak' : factor < 1 ? 'resist' : '';
-      this.floatText(enemy.mesh.position, Math.round(amount) + mark, QFWorld.DAMAGE_TYPES[type].color, className);
+      this.floatText(enemy.mesh.position, short(amount) + mark, QFWorld.DAMAGE_TYPES[type].color, className);
     });
   }
 
@@ -4804,11 +4830,11 @@ class SpaceShooter {
     if (!boss) return;
     const { CLASSES, DAMAGE_TYPES, ATTACKS } = QFWorld;
     const weak = DAMAGE_TYPES[CLASSES[boss.data.cls].weak];
-    this.setText('bossName', boss.name);
+    this.setText('bossName', `${boss.name} · Nv ${boss.data.level}`);
     this.setText('bossWeak', `Débil a ${weak.name.toLowerCase()}`);
     document.getElementById('bossWeak').style.color = cssColor(weak.color);
     document.getElementById('bossBar').style.transform = `scaleX(${boss.health / boss.data.maxHp})`;
-    this.setText('bossHp', `${Math.ceil(boss.health)} / ${boss.data.maxHp}`);
+    this.setText('bossHp', `${short(Math.ceil(boss.health))} / ${short(boss.data.maxHp)}`);
     const attack = boss.attack && this.tick < boss.attack.until ? ATTACKS[boss.attack.kind] : null;
     document.getElementById('bossAttack').classList.toggle('hidden', !attack);
     if (!attack) return;

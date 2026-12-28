@@ -1704,7 +1704,8 @@
         margin-bottom: 12px;
       }
       .gear-tabs button {
-        flex: 1;
+        flex: 1 1 auto;
+        white-space: nowrap;
         padding: 9px 6px;
         font-size: 0.86rem;
         font-weight: 600;
@@ -1713,66 +1714,156 @@
         border-radius: 4px;
         background: rgb(255 255 255 / 0.04);
       }
-      .gear-tabs.small button {
-        padding: 8px 4px;
-        font-size: 0.78rem;
-      }
       .gear-tabs button.active {
         color: #fff;
         border-color: var(--cyan);
         background: rgb(90 210 240 / 0.18);
       }
-      .gear-slots,
+      /* Artefactos: bodega a la izquierda, equipados y resultado a la derecha, y abajo lo elegido. Solo se desplazan las listas */
+      #dialogueBox.gear #planetPanel {
+        display: flex;
+        flex-direction: column;
+        height: min(100dvh - 190px, 600px);
+        line-height: 1.35;
+      }
+      #dialogueBox.gear #planetPanel > * {
+        flex: none;
+      }
+      #dialogueBox.gear #planetImage {
+        display: none;
+      }
+      #dialogueBox.gear .gear-tabs {
+        margin-bottom: 10px;
+      }
+      .gear-tabs button {
+        min-height: 36px;
+      }
+      #dialogueBox #planetPanel .gear-board {
+        flex: 1;
+        display: grid;
+        grid-template:
+          'slots slots' auto
+          'bag result' minmax(0, 1fr)
+          'detail detail' auto / minmax(0, 1fr) minmax(0, 1fr);
+        gap: 9px 14px;
+        min-height: 0;
+      }
+      .gear-side {
+        grid-area: bag;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .gear-filters {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin-bottom: 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .gear-filters button {
+        height: 34px;
+        padding: 0;
+        color: #8fa9b6;
+        border: 0;
+        background: rgb(255 255 255 / 0.04);
+      }
+      .gear-filters button.active {
+        color: #fff;
+        background: rgb(90 210 240 / 0.3);
+      }
+      :is(.gear-filters, .artifact-buttons) svg {
+        width: 19px;
+        height: 19px;
+        vertical-align: middle;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .gear-bag,
+      .gear-result {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+      }
+      :is(.gear-bag, .gear-result)::-webkit-scrollbar {
+        display: none;
+      }
+      /* El contorno de lo elegido necesita aire adentro de la lista */
+      .gear-bag {
+        margin: 0 -4px;
+        padding: 4px;
+        -webkit-mask: linear-gradient(#000 calc(100% - 16px), transparent);
+        mask: linear-gradient(#000 calc(100% - 16px), transparent);
+      }
       .gear-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
-        gap: 7px;
-        margin-bottom: 12px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .gear-slots {
+        display: grid;
+        grid-area: slots;
+        grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+        gap: 6px;
       }
       .artifact {
         position: relative;
         display: grid;
         place-items: center;
-        height: 52px;
+        height: 40px;
         padding: 0;
         color: var(--rare);
         border: 1.5px solid var(--rare);
-        border-radius: 7px;
+        border-radius: 6px;
         background: linear-gradient(color-mix(in srgb, var(--rare) 26%, #0a1720), #0a1720 75%);
       }
       .artifact svg {
-        width: 25px;
-        height: 25px;
-        margin-bottom: 8px;
+        width: 21px;
+        height: 21px;
+        margin: 0 4px 6px 0;
         fill: none;
         stroke: currentColor;
-        stroke-width: 1.8;
+        stroke-width: 1.9;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
       .artifact small {
         position: absolute;
-        right: 5px;
-        bottom: 2px;
-        font-size: 0.68rem;
+        right: 3px;
+        bottom: 1px;
+        font-size: 0.64rem;
         font-weight: 700;
         color: #e8f0f6;
       }
       .artifact i {
         position: absolute;
-        top: 1px;
-        left: 5px;
-        font-size: 0.8rem;
+        top: 0;
+        right: 3px;
+        font-size: 0.62rem;
         font-style: normal;
         color: var(--gold);
       }
       :is(.artifact-card, .perk-list) .quirk {
-        margin-top: 5px;
         font-weight: 600;
         color: var(--gold);
       }
+      .perk-list .quirk {
+        margin-top: 5px;
+      }
       .artifact.active {
         outline: 2px solid #fff;
+        outline-offset: 1px;
+      }
+      .artifact.leaving {
+        opacity: 0.75;
+        outline: 2px dashed #ff9d94;
         outline-offset: 1px;
       }
       .artifact.barred {
@@ -1781,10 +1872,10 @@
       .artifact.fresh::after {
         content: "";
         position: absolute;
-        top: -4px;
-        right: -4px;
-        width: 11px;
-        height: 11px;
+        top: -3px;
+        left: -3px;
+        width: 9px;
+        height: 9px;
         border-radius: 50%;
         background: #ff5a68;
       }
@@ -1800,64 +1891,208 @@
         padding: 2px;
         font-size: 0.68rem;
         font-weight: 600;
-        line-height: 1.15;
+        line-height: 1.1;
         text-align: center;
         color: #a9c0cc;
         border: 1px dashed #4d7282;
         background: none;
+      }
+      .artifact.next {
+        color: #8df0a4;
+        border-color: #6fe07a;
+        background: rgb(111 224 122 / 0.12);
       }
       .artifact.shut {
         color: #7d929d;
         border-style: solid;
         border-color: #25404c;
       }
+      .gear-result {
+        grid-area: result;
+        margin: 0;
+        font-size: 0.75rem;
+        line-height: 1.25;
+      }
+      .gear-result > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 37px;
+        gap: 4px;
+        align-items: baseline;
+        padding: 2px 0;
+        border-bottom: 1px solid rgb(255 255 255 / 0.06);
+      }
+      .gear-result dt {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: #a9c0cc;
+      }
+      .gear-result dd {
+        margin: 0;
+        font-weight: 700;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .gear-result .change {
+        font-size: 0.7rem;
+      }
+      .gear-result .up :is(dt, .change) {
+        color: #8df0a4;
+      }
+      .gear-result .down :is(dt, .change) {
+        color: #ff9d94;
+      }
+      .gear-result .types {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 4px;
+      }
+      .gear-result .types > dt {
+        grid-column: 1 / -1;
+        color: #a9c0cc;
+      }
+      .gear-result .types > div {
+        display: grid;
+        grid-template-columns: 13px 1fr;
+        align-items: center;
+      }
+      .gear-result .types dd {
+        text-align: left;
+        padding-left: 2px;
+      }
+      .gear-result .types .change {
+        grid-column: 2;
+        font-size: 0.66rem;
+      }
+      .gear-result svg {
+        width: 13px;
+        height: 13px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.4;
+      }
+      .gear-result .head {
+        grid-template-columns: 1fr auto;
+        padding-top: 0;
+      }
+      .gear-result .head :is(dt, dd) {
+        font-weight: 600;
+        color: var(--cyan);
+      }
+      .gear-result .head dd {
+        font-size: 0.68rem;
+        color: var(--muted);
+      }
+      .gear-result .quirks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px 8px;
+        border: 0;
+        font-weight: 600;
+        color: var(--gold);
+      }
+      .gear-result .new {
+        color: #8df0a4;
+      }
+      .gear-result .gone {
+        color: #ff9d94;
+        text-decoration: line-through;
+      }
       .artifact-card {
-        margin-bottom: 12px;
-        padding: 12px 14px;
-        line-height: 1.4;
-        border: 1px solid color-mix(in srgb, var(--rare) 60%, #000);
-        border-left: 4px solid var(--rare);
+        grid-area: detail;
+        display: grid;
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+        gap: 6px 10px;
+        height: 146px;
+        padding: 9px 11px;
+        border: 1px solid color-mix(in srgb, var(--rare, #4d7f92) 60%, #000);
+        border-left: 4px solid var(--rare, #4d7f92);
         border-radius: 5px;
         background: rgb(255 255 255 / 0.035);
       }
-      .artifact-card > strong {
-        display: block;
-        font-size: 1.05rem;
-        color: var(--rare);
-      }
-      .artifact-card > span {
-        font-size: 0.8rem;
+      .artifact-card.blank {
+        place-content: center;
+        grid-template: auto / auto;
+        text-align: center;
+        font-size: 0.86rem;
         color: var(--muted);
       }
+      .artifact-card.blank p {
+        max-width: 34em;
+        margin: 0;
+      }
+      .artifact-title :is(strong, span) {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .artifact-title strong {
+        font-size: 0.92rem;
+        line-height: 1.15;
+        color: var(--rare);
+      }
+      .artifact-title span {
+        margin-top: 1px;
+        font-size: 0.74rem;
+        white-space: nowrap;
+        color: var(--muted);
+      }
+      .artifact-title .warn {
+        color: #ffb27a;
+      }
       .artifact-card ul {
-        margin: 8px 0 10px;
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+        align-content: start;
+        gap: 1px 12px;
+        margin: 0;
         padding: 0;
         list-style: none;
-        font-size: 0.93rem;
+        overflow-y: auto;
+        font-size: 0.82rem;
       }
-      .artifact-card .planet-note {
-        margin: 8px 0 0;
+      .artifact-card .quirk {
+        grid-column: 1 / -1;
       }
       .artifact-buttons,
       .gear-bulk {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 7px;
+        gap: 6px;
+      }
+      .gear-bulk {
+        flex-direction: column;
+        padding-bottom: 14px;
       }
       :is(.artifact-buttons, .gear-bulk) button {
-        padding: 9px 12px;
-        font-size: 0.82rem;
+        padding: 8px;
+        font-size: 0.78rem;
         font-weight: 600;
         border: 1px solid #4d7f92;
         border-radius: 4px;
         background: #12303c;
       }
+      .artifact-buttons button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: 38px;
+        white-space: nowrap;
+      }
+      .artifact-buttons .on {
+        color: var(--gold);
+        border-color: var(--gold);
+      }
       .artifact-buttons .main {
-        min-width: 92px;
+        min-width: 78px;
+        font-size: 0.84rem;
         color: #fff;
         border-color: #6fe07a;
         background: linear-gradient(#2f9a45, #14602a);
+      }
+      .artifact-buttons .off {
+        border-color: #8fe0f4;
+        background: linear-gradient(#2d6d80, #1a4354);
       }
       :is(.artifact-buttons, .gear-bulk) button:disabled {
         color: #7f929c;
@@ -1865,10 +2100,126 @@
         background: #0e1f28;
         cursor: default;
       }
-      .gear-bulk span {
-        flex: 1;
-        font-size: 0.8rem;
-        color: var(--muted);
+      @media (max-width: 699px) {
+        #dialogueBox.gear #dialogueHead {
+          padding: 10px 18px 0;
+        }
+        #dialogueBox.gear #dialogueOptions {
+          padding: 8px 18px;
+        }
+        #dialogueBox.gear #planetPanel {
+          height: min(100dvh - 158px, 620px);
+          padding: 10px 14px;
+        }
+      }
+      /* Pantalla baja: Volver sube al encabezado para dejar lugar a las listas */
+      @media (max-width: 699px) and (max-height: 720px) {
+        #dialogueBox.gear {
+          display: grid;
+          grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+        }
+        #dialogueBox.gear :is(#planetTabs, #planetPanel) {
+          grid-column: 1 / -1;
+        }
+        #dialogueBox.gear #dialogueOptions {
+          grid-area: 1 / 2;
+          padding: 8px 14px 0 0;
+          border: 0;
+        }
+        #dialogueBox.gear .dialogue-btn {
+          padding: 7px 12px;
+        }
+        #dialogueBox.gear #planetPanel {
+          height: calc(100dvh - 100px);
+        }
+      }
+      /* Con lugar a lo ancho, lo elegido va en una tercera columna */
+      @media (min-width: 700px) {
+        #dialogueBox.gear {
+          width: min(900px, 100%);
+        }
+        #dialogueBox #planetPanel .gear-board {
+          grid-template:
+            'bag slots detail' auto
+            'bag result detail' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+          gap: 10px 18px;
+        }
+        .artifact-card {
+          grid-template: auto auto minmax(0, 1fr) / 1fr;
+          height: auto;
+          align-self: start;
+          max-height: 100%;
+        }
+        .artifact-card ul {
+          grid-row: 2;
+          grid-template-columns: 1fr;
+        }
+      }
+      /* Celular acostado: título, pestañas y Volver en un solo renglón */
+      @media (min-width: 700px) and (max-height: 500px) {
+        #dialogueBox.gear {
+          display: grid;
+          grid-template: auto minmax(0, 1fr) / auto 1fr auto;
+        }
+        #dialogueBox.gear #dialogueHead {
+          padding: 6px 10px 6px 18px;
+        }
+        #dialogueBox.gear #planetTabs {
+          align-content: end;
+        }
+        #dialogueBox.gear #dialogueHead,
+        #dialogueBox.gear #dialogueOptions {
+          border-bottom: 1px solid var(--line);
+        }
+        #dialogueBox.gear #dialogueOptions {
+          grid-area: 1 / 3;
+          padding: 5px 14px;
+          border-top: 0;
+        }
+        #dialogueBox.gear .dialogue-btn {
+          padding: 7px 14px;
+        }
+        #dialogueBox.gear #planetPanel {
+          grid-column: 1 / -1;
+          height: calc(100dvh - 62px);
+          padding: 10px 18px;
+        }
+        .gear-result {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          align-content: start;
+          gap: 0 14px;
+        }
+        .gear-result :is(.head, .quirks) {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (min-width: 700px) and (min-height: 501px) {
+        .artifact {
+          height: 48px;
+        }
+        .artifact svg {
+          width: 25px;
+          height: 25px;
+        }
+        .gear-result {
+          font-size: 0.86rem;
+        }
+        .gear-result > div {
+          grid-template-columns: minmax(0, 1fr) auto 52px;
+          padding: 5px 0;
+        }
+        .gear-result .change {
+          font-size: 0.8rem;
+        }
+        .artifact-card {
+          padding: 14px;
+          gap: 12px;
+        }
+        .artifact-card ul {
+          gap: 5px;
+          font-size: 0.92rem;
+        }
       }
       .perk-list {
         margin: 10px 0;
@@ -2085,13 +2436,6 @@
         #planetTabs button {
           padding: 10px 7px;
           font-size: 0.82rem;
-        }
-        .artifact-buttons button {
-          padding: 9px;
-          font-size: 0.78rem;
-        }
-        .artifact-buttons .main {
-          min-width: 78px;
         }
         #shipSelector {
           padding: 8px 14px;
@@ -2605,16 +2949,17 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=13"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=13"></script>
-    <script src="./quantumfrontier/assets/art.js?v=13"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=13"></script>
-    <script src="./quantumfrontier/assets/story.js?v=13"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=13"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=13"></script>
-    <script src="./quantumfrontier/assets/music.js?v=13"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=13"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=13"></script>
-    <script src="./quantumfrontier/assets/install.js?v=13"></script>
+    <script src="./quantumfrontier/assets/world.js?v=14"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=14"></script>
+    <script src="./quantumfrontier/assets/art.js?v=14"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=14"></script>
+    <script src="./quantumfrontier/assets/story.js?v=14"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=14"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=14"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=14"></script>
+    <script src="./quantumfrontier/assets/music.js?v=14"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=14"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=14"></script>
+    <script src="./quantumfrontier/assets/install.js?v=14"></script>
   </body>
 </html>

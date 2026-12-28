@@ -7,30 +7,31 @@
  */
 
 // ---------- Modificadores ----------
-// name: nombre del artefacto cuando es su primera línea. max: valor de una sola línea a nivel máximo.
-// flat: suma puntos en vez de porcentaje. grade: puede salir superior o excepcional.
+// name: nombre del artefacto cuando es su primera línea. max: valor de referencia de una sola línea (ver lineValue).
+// flat: suma puntos en vez de porcentaje, y crece con el nivel del artefacto igual que la nave. grade: puede salir superior o excepcional.
+// grow: cuánto se dispara con el nivel del artefacto, de 1 a 110 (ver GROWTH). Sin grow, como el daño: lo que más se multiplica
 const MODS = {
   damage: { family: 'omni', name: 'Amplificador Omni', text: 'de daño', max: 30, grade: true },
-  resist: { family: 'omni', name: 'Amortiguador Omni', text: 'de resistencia a todo', max: 20 },
+  resist: { family: 'omni', name: 'Amortiguador Omni', text: 'de resistencia a todo', max: 20, grow: 'low' },
   kinetic: { family: 'kinetic', name: 'Acelerador de Proyectiles', text: 'de daño cinético', max: 45, grade: true },
-  kineticResist: { family: 'kinetic', name: 'Amortiguador de Impacto', text: 'de resistencia cinética', max: 34 },
+  kineticResist: { family: 'kinetic', name: 'Amortiguador de Impacto', text: 'de resistencia cinética', max: 34, grow: 'low' },
   energy: { family: 'energy', name: 'Potenciador de Energía', text: 'de daño de energía', max: 45, grade: true },
-  energyResist: { family: 'energy', name: 'Supresor de Energía', text: 'de resistencia a la energía', max: 34 },
+  energyResist: { family: 'energy', name: 'Supresor de Energía', text: 'de resistencia a la energía', max: 34, grow: 'low' },
   corrosive: { family: 'corrosive', name: 'Inyector de Ácido', text: 'de daño corrosivo', max: 45, grade: true },
-  corrosiveResist: { family: 'corrosive', name: 'Neutralizador Químico', text: 'de resistencia corrosiva', max: 34 },
-  hull: { family: 'hull', name: 'Refuerzo de Casco', text: 'de casco', max: 45 },
+  corrosiveResist: { family: 'corrosive', name: 'Neutralizador Químico', text: 'de resistencia corrosiva', max: 34, grow: 'low' },
+  hull: { family: 'hull', name: 'Refuerzo de Casco', text: 'de casco', max: 45, grow: 'mid' },
   hullFlat: { family: 'hull', name: 'Placas de Casco', text: 'puntos de casco', max: 300, flat: true, grade: true },
   armor: { family: 'hull', name: 'Blindaje', text: 'de blindaje', max: 16, flat: true, grade: true },
-  bigHull: { family: 'hull', name: 'Casco Sobredimensionado', max: 80 },
-  shield: { family: 'shield', name: 'Batería de Escudo', text: 'de escudo', max: 50 },
+  bigHull: { family: 'hull', name: 'Casco Sobredimensionado', max: 80, grow: 'low' },
+  shield: { family: 'shield', name: 'Batería de Escudo', text: 'de escudo', max: 50, grow: 'mid' },
   shieldFlat: { family: 'shield', name: 'Generador de Escudo', text: 'puntos de escudo', max: 180, flat: true, grade: true },
-  shieldRegen: { family: 'shield', name: 'Recargador de Escudo', text: 'de recarga del escudo', max: 160 },
-  bigShield: { family: 'shield', name: 'Escudo Sobredimensionado', max: 80 },
-  power: { family: 'power', name: 'Condensador', text: 'de energía máxima', max: 60 },
-  powerRegen: { family: 'power', name: 'Reactor', text: 'de recarga de energía', max: 130, grade: true },
-  speed: { family: 'engine', name: 'Impulsor', text: 'de velocidad', max: 20, grade: true },
-  rate: { family: 'system', name: 'Hipercargador de Armas', text: 'de cadencia', max: 40, grade: true },
-  recharge: { family: 'system', name: 'Optimizador de Sistemas', text: 'de recarga de armas pesadas', max: 45, grade: true }
+  shieldRegen: { family: 'shield', name: 'Recargador de Escudo', text: 'de recarga del escudo', max: 160, grow: 'mid' },
+  bigShield: { family: 'shield', name: 'Escudo Sobredimensionado', max: 80, grow: 'low' },
+  power: { family: 'power', name: 'Condensador', text: 'de energía máxima', max: 60, grow: 'mid' },
+  powerRegen: { family: 'power', name: 'Reactor', text: 'de recarga de energía', max: 130, grade: true, grow: 'mid' },
+  speed: { family: 'engine', name: 'Impulsor', text: 'de velocidad', max: 20, grade: true, grow: 'low' },
+  rate: { family: 'system', name: 'Hipercargador de Armas', text: 'de cadencia', max: 40, grade: true, grow: 'mid' },
+  recharge: { family: 'system', name: 'Optimizador de Sistemas', text: 'de recarga de armas pesadas', max: 45, grade: true, grow: 'mid' }
 };
 // Los que tienen solo las naves
 const SHIP_MODS = {
@@ -43,12 +44,30 @@ const SHIP_MODS = {
   loot: { text: 'de encontrar artefactos' },
   scrap: { text: 'de chatarra' }
 };
+// Por cuánto se multiplica max según el nivel del artefacto: [a nivel 1, a nivel 110]
+const TOP_ARTIFACT = 110;
+const GROWTH = { high: [0.3, 9], mid: [0.35, 2.4], low: [0.35, 1.1] };
+function lineValue(key, level) {
+  const { max, flat, grow = 'high' } = MODS[key];
+  const part = Math.min(1, level / TOP_ARTIFACT);
+  if (flat) return max * (0.3 + 0.9 * part) * QFWorld.powerOf(level);
+  const [from, to] = GROWTH[grow];
+  return max * (from + (to - from) * part ** 1.4);
+}
+// Números grandes, cortos: 9450, 48,6k, 1,2M
+function short(value) {
+  const amount = Math.abs(value);
+  if (amount < 1e4) return String(Math.round(value));
+  const [size, unit] = amount < 1e6 ? [1e3, 'k'] : [1e6, 'M'];
+  const scaled = value / size;
+  return `${Math.abs(scaled) < 100 ? scaled.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(scaled)}${unit}`;
+}
 const HEAVY_COOLDOWN = 85; // desde esta recarga, en pasos, un arma cuenta como pesada
 function modText(key, value) {
-  if (key === 'bigHull') return `Cambia ${value}% del escudo por casco, multiplicado por 1,5`;
-  if (key === 'bigShield') return `Cambia ${value}% del casco por escudo, multiplicado por 1,5`;
+  if (key === 'bigHull') return `${value}% del escudo pasa a casco, por 1,5`;
+  if (key === 'bigShield') return `${value}% del casco pasa a escudo, por 1,5`;
   const { text, flat } = MODS[key] || SHIP_MODS[key];
-  return `${value < 0 ? '-' : '+'}${Math.abs(value)}${flat ? '' : '%'} ${text}`;
+  return `${value < 0 ? '-' : '+'}${short(Math.abs(value))}${flat ? '' : '%'} ${text}`;
 }
 
 // ---------- Cualidades locas ----------
@@ -148,9 +167,9 @@ const GRADES = [
   { name: 'superior', power: 1.4 },
   { name: 'excepcional', power: 1.9 }
 ];
-const GRADE_DANGER = 10; // desde este peligro salen superiores y excepcionales
-const TOP_LEVEL = 55; // nivel de artefacto que da el valor máximo
-const ARTIFACT_SLOTS = [1, 1, 5, 12, 22]; // nivel del piloto que abre cada espacio
+const GRADE_DANGER = 40; // desde este peligro salen superiores y excepcionales
+const ABOVE = { guard: 1, gift: 2, boss: 4, titan: 9 }; // cuántos niveles por encima del planeta sale, según quién lo deja
+const ARTIFACT_SLOTS = [1, 1, 8, 20, 40]; // nivel del piloto que abre cada espacio
 const CARGO = { size: 60, bigSize: 120, price: 3000, capsules: 20 };
 
 const Artifacts = {
@@ -161,7 +180,7 @@ const Artifacts = {
     let count = 1 + odds[source].findIndex((chance) => (roll -= chance) < 0);
     if (count < 5 && Math.random() * 100 < luck / 3) count++;
     count = Math.min(5, Math.max(count, minLines));
-    const level = Math.max(1, Math.round(danger * 2.5 + (Math.random() * 3 - 1.5)));
+    const level = Math.max(1, Math.min(TOP_ARTIFACT, danger + Math.round(ABOVE[source] + Math.random() * 3 - 1.5)));
     const keys = [];
     while (keys.length < count) {
       const list = Object.keys(MODS);
@@ -176,10 +195,10 @@ const Artifacts = {
       if (lucky < often) grade = 2;
       else if (lucky < 7 * often) grade = 1;
     }
-    const strength = (0.35 + 0.65 * Math.min(1, level / TOP_LEVEL)) * LINE_SHARE[count - 1] * GRADES[grade].power;
+    const strength = LINE_SHARE[count - 1] * GRADES[grade].power;
     const lines = keys.map((key) => [
       key,
-      Math.max(1, Math.round(MODS[key].max * strength * (0.7 + 0.3 * Math.random())))
+      Math.max(1, Math.round(lineValue(key, level) * strength * (0.7 + 0.3 * Math.random())))
     ]);
     // Los excepcionales y los de cinco líneas siempre traen una cualidad. Los jefes duplican la probabilidad
     const chance = QUIRK_ODDS[count - 1] * (source === 'boss' || source === 'titan' ? 2 : 1) + [0, 25, 100][grade];
@@ -193,39 +212,90 @@ const Artifacts = {
   color: ({ lines }) => RARITY[lines.length - 1].color,
   family: ({ lines }) => MODS[lines[0][0]].family,
   // Para ordenar: cuánto da en total
-  power: ({ lines, quirk }) =>
-    Math.round(lines.reduce((sum, [key, value]) => sum + value / MODS[key].max, 0) * 100) + (quirk ? 150 : 0),
-  worth: ({ level, lines, grade, quirk }) => 4 + Math.round(level * lines.length * [1, 2, 4][grade] * (quirk ? 3 : 1.5)),
+  power: ({ lines, quirk, level }) =>
+    Math.round(lines.reduce((sum, [key, value]) => sum + value / lineValue(key, 40), 0) * 100) + (quirk ? 60 + level * 2 : 0),
+  worth: ({ level, lines, grade, quirk }) => 4 + Math.round((level / 2) * lines.length * [1, 2, 4][grade] * (quirk ? 3 : 1.5)),
   // Deja pasar solo artefactos bien formados: la partida guardada puede estar dañada o editada
   clean(item) {
     if (!item || !Array.isArray(item.lines) || !Number.isInteger(item.id)) return null;
     const grade = GRADES[item.grade] ? item.grade : 0;
+    const level = Math.max(1, Math.min(TOP_ARTIFACT, Math.round(item.level) || 1));
     const lines = item.lines
       .filter((line) => Array.isArray(line) && Object.hasOwn(MODS, line[0]) && line[1] > 0)
       .slice(0, 5)
-      .map(([key, value]) => [key, Math.min(Math.round(value), Math.ceil(MODS[key].max * GRADES[grade].power))]);
+      .map(([key, value]) => [key, Math.min(Math.round(value), Math.ceil(lineValue(key, level) * GRADES[grade].power))]);
     if (!lines.length) return null;
-    const level = Math.max(1, Math.min(99, Math.round(item.level) || 1));
     const quirk = Object.hasOwn(QUIRKS, item.quirk) ? item.quirk : null;
     return { id: item.id, level, grade, lines, quirk, kept: item.kept === true, seen: item.seen === true };
   }
 };
 
-// Nivel del piloto: sale del puntaje, así las partidas empezadas ya tienen el suyo
-const LEVEL_SCORE = 340;
-const levelOf = (score) => 1 + Math.floor(Math.sqrt(score / LEVEL_SCORE));
-const scoreFor = (level) => LEVEL_SCORE * (level - 1) ** 2;
-const maxArtifactLevel = (level) => Math.floor(level * 1.2) + 10;
+// ---------- Nivel del piloto ----------
+// La experiencia se mide en derribos: una nave de guardia da entre 1 y 2, un jefe 20 y un superjefe 50
+const levelCost = (level) => (level < QFWorld.TOP_FOE ? Math.round(14 + 0.07 * level) : Math.round(22 + 1.6 * (level - QFWorld.TOP_FOE)));
+// Contra algo más fuerte que uno se aprende hasta el doble; contra algo mucho más débil, casi nada. Los enemigos llegan a nivel 100:
+// desde ahí cuentan siempre como parejos
+function experience(kills, foe, level) {
+  const gap = foe - Math.min(level, QFWorld.TOP_FOE);
+  return kills * Math.max(0.05, Math.min(2, 1 + gap * 0.12));
+}
+const maxArtifactLevel = (level) => Math.min(TOP_ARTIFACT, level + 8);
+// Qué tan peligroso es algo para un piloto, en un color
+function riskColor(danger, level) {
+  const gap = danger - Math.min(level, QFWorld.TOP_FOE);
+  return gap >= 8 ? '#ff5a4a' : gap >= 3 ? '#ffb04a' : gap >= -5 ? '#ffffff' : '#7dffc0';
+}
+// Las partidas de antes medían el nivel con el puntaje y los artefactos hasta 55. Se convierten una sola vez
+const OldSave = {
+  level(score, conquered) {
+    const reached = conquered.map((name) => {
+      const system = QFWorld.SYSTEMS[QFWorld.systemOf(name)];
+      return system ? QFWorld.planetLevel(system, system.planets.findIndex((item) => item.name === name)) + 1 : 1;
+    });
+    return Math.min(QFWorld.TOP_FOE, Math.max(1 + Math.min(3, Math.floor(Math.sqrt(score / 340))), ...reached));
+  },
+  artifact(item) {
+    const old = Math.max(1, Math.min(55, item?.level || 1));
+    const level = Math.round(old * 1.8);
+    const before = 0.35 + 0.65 * (old / 55);
+    const lines = (Array.isArray(item?.lines) ? item.lines : []).map((line) => {
+      const [key, value] = Array.isArray(line) ? line : [];
+      return Object.hasOwn(MODS, key) ? [key, Math.round((value / (MODS[key].max * before)) * lineValue(key, level))] : line;
+    });
+    return { ...item, level, lines };
+  }
+};
 
 // Cápsulas de uso: se guardan y se activan cuando hacen falta
 const ITEMS = {
-  health: { name: 'Reparación', detail: '+200 de casco', key: 'Z', color: 0x5dffa8, icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
+  health: { name: 'Reparación', detail: '+25% del casco', key: 'Z', color: 0x5dffa8, icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
   speed: { name: 'Velocidad', detail: 'Más rápido por 30 s', key: 'X', color: 0x5cd4ff, icon: 'M5 4l7 8-7 8M12 4l7 8-7 8' },
   damage: { name: 'Daño doble', detail: 'Daño doble por 30 s', key: 'C', color: 0xff6a5a, icon: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' }
 };
 const ITEM_MAX = 5;
 
+// Resultado de la combinación: [nombre, valor, si es porcentaje]. Daño y resistencia llevan los tres tipos en un renglón
+const RESULTS = [
+  ['Casco', (s) => s.health],
+  ['Escudo', (s) => s.shield],
+  ['Rec. escudo', (s) => s.shieldRegen, true],
+  ['Blindaje', (s) => s.armor],
+  ['Daño', (s, type) => s.damageOf[type] / s.power, true, true],
+  ['Resistencia', (s, type) => s.resist[type], true, true],
+  ['Cadencia', (s) => 1 / s.cooldown, true],
+  ['Arma pesada', (s) => 1 / s.cooldown + 1 / s.recharge - 1, true],
+  ['Velocidad', (s) => s.speed, true],
+  ['Energía', (s) => s.energy],
+  ['Rec. energía', (s) => s.energyRegen, true]
+];
+
+const BUTTON_ICONS = {
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  unlock: 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.6-1.6',
+  recycle: 'M5 9a8 8 0 0 1 14-1M19 3v5h-5M19 15a8 8 0 0 1-14 1M5 21v-5h5'
+};
 const FAMILY_ICONS = {
+  all: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
   omni: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
   kinetic: 'M12 2c3 3 4 6 4 10v5H8v-5c0-4 1-7 4-10zM8 21h8',
   energy: 'M13 2 5 13h6l-1 9 8-12h-6z',
@@ -269,11 +339,11 @@ class Cargo {
     return this.progress.artifacts.length >= this.size;
   }
   get level() {
-    return levelOf(this.progress.score);
+    return this.progress.level;
   }
   // Cuántos espacios hay abiertos. Los que da la nave no dependen del nivel
   static slots(progress) {
-    const level = levelOf(progress.score);
+    const { level } = progress;
     return ARTIFACT_SLOTS.filter((need) => level >= need).length + (perksOf(progress.ship).slots || 0);
   }
   find(id) {
@@ -300,6 +370,14 @@ class Cargo {
     else if (this.canEquip(this.find(id)) && equipped.length < Cargo.slots(this.progress)) equipped.push(id);
     this.game.refreshStats();
   }
+  // Cambia uno de los equipados por otro de la bodega
+  swap(out, into) {
+    const { equipped } = this.progress;
+    const at = equipped.indexOf(out);
+    if (at < 0 || !this.canEquip(this.find(into))) return;
+    equipped[at] = into;
+    this.game.refreshStats();
+  }
   recycle(items) {
     const { progress } = this;
     const gone = items.filter((item) => !item.kept && !this.isEquipped(item.id));
@@ -319,37 +397,51 @@ class Cargo {
 }
 
 // ---------- Pestaña Equipo ----------
+// Artefactos: la bodega de un lado y, del otro, los equipados y el resultado final. Al tocar uno guardado, el resultado muestra
+// cómo quedaría la nave antes de equiparlo. Con los espacios llenos se elige por cuál cambiarlo
 class GearPanel {
   constructor(game, menu) {
     this.game = game;
     this.menu = menu;
     this.section = 'artifacts';
     this.family = 'all';
-    this.selected = null;
+    this.selected = null; // número de artefacto, o 'capsule'
+    this.target = null; // con todo lleno: cuál saldría
     this.opened = null; // lo que salió de la última cápsula
+    this.places = {}; // hasta dónde estaba desplazada cada lista
   }
   // Al salir, todo lo nuevo deja de estar marcado
   leave() {
-    this.opened = null;
+    this.opened = this.selected = this.target = null;
+    this.places = {};
     if (this.menu.tab === 'loadout') this.game.cargo.markSeen();
   }
+  pick(id) {
+    this.selected = id;
+    this.opened = null;
+  }
   render() {
-    const { artifacts } = this.game.progress;
-    const sections = { artifacts: `Artefactos ${artifacts.length}`, weapons: 'Armas', ship: 'Nave' };
+    const { cargo, progress } = this.game;
+    const sections = { artifacts: `Artefactos ${progress.artifacts.length}/${cargo.size}`, weapons: 'Armas', ship: 'Nave' };
     const tabs = node('div', 'gear-tabs');
     Object.entries(sections).forEach(([id, label]) => {
       const button = this.button(label, () => (this.section = id));
       button.classList.toggle('active', id === this.section);
       tabs.append(button);
     });
-    const rows = {
-      artifacts: () => this.artifactRows(),
-      weapons: () => this.menu.weaponLoadout(),
-      ship: () => this.shipRows()
-    }[this.section]();
-    const isBusy = this.game.isGearLocked();
-    const notes = isBusy ? [this.menu.note('En combate no puedes cambiar el equipo. Aléjate unos segundos.')] : [];
+    if (this.section === 'artifacts') return [tabs, this.board()];
+    const rows = this.section === 'ship' ? this.shipRows() : this.menu.weaponLoadout();
+    const notes = this.game.isGearLocked() ? [this.menu.note('En combate no puedes cambiar el equipo. Aléjate unos segundos.')] : [];
     return [tabs, ...notes, ...rows];
+  }
+  // Las listas se arman de nuevo con cada toque: vuelven al mismo lugar
+  restore() {
+    ['gear-bag', 'gear-result'].forEach((name) => {
+      const list = this.menu.panel.querySelector(`.${name}`);
+      if (!list) return;
+      list.scrollTop = this.places[name] || 0;
+      list.addEventListener('scroll', () => (this.places[name] = list.scrollTop), { passive: true });
+    });
   }
   button(label, onClick, enabled = true) {
     const button = node('button', '', label);
@@ -368,7 +460,6 @@ class GearPanel {
     button.append(pathIcon(FAMILY_ICONS[Artifacts.family(item)]), node('small', '', item.level));
     button.classList.toggle('active', item.id === this.selected);
     button.classList.toggle('fresh', !item.seen);
-    button.classList.toggle('worn', cargo.isEquipped(item.id));
     button.classList.toggle('barred', !cargo.canEquip(item));
     button.dataset.grade = item.grade;
     if (item.quirk) button.append(node('i', '', '★'));
@@ -378,100 +469,199 @@ class GearPanel {
     return button;
   }
 
-  artifactRows() {
+  // Qué pasaría al tocar el botón principal: el conjunto que quedaría, o null si no hay cambio posible
+  plan(item) {
     const { cargo, progress } = this.game;
-    const { artifacts, equipped } = progress;
-    const rows = [];
-    if (progress.capsules.length || this.opened) rows.push(this.capsuleRow());
-    rows.push(this.slotRow());
-    const chosen = cargo.find(this.selected) || cargo.find(equipped[0]) || artifacts[artifacts.length - 1];
-    if (!chosen) {
-      rows.push(
-        this.menu.note('Todavía no tienes artefactos. Los sueltan los enemigos y los jefes, y también se encuentran al aterrizar por primera vez en un planeta y al cumplir misiones.')
-      );
-      return rows;
-    }
-    this.selected = chosen.id;
-    chosen.seen = true;
-    rows.push(this.card(chosen), this.filterRow(), this.grid());
-    rows.push(this.bulkRow());
-    return rows;
+    const { equipped } = progress;
+    if (!item || cargo.isEquipped(item.id)) return null;
+    if (equipped.length < Cargo.slots(progress)) return { set: [...equipped, item.id], out: null };
+    // Sale el que se haya elegido o, si no, el que menos da
+    const out = cargo.find(this.target) || equipped.map((id) => cargo.find(id)).sort((a, b) => Artifacts.power(a) - Artifacts.power(b))[0];
+    return { set: equipped.map((id) => (id === out.id ? item.id : id)), out };
+  }
+  board() {
+    const { cargo, progress } = this.game;
+    if (!progress.equipped.includes(this.target)) this.target = null;
+    if (this.selected === 'capsule' && !progress.capsules.length && !this.opened) this.selected = null;
+    const item = cargo.find(this.selected);
+    if (item) item.seen = true;
+    const plan = this.plan(item);
+    return node('div', 'gear-board', this.slots(plan), this.bag(), this.result(plan), this.detail(item, plan));
   }
   // Espacios de la nave, con los que faltan abrir
-  slotRow() {
+  slots(plan) {
     const { cargo, progress } = this.game;
     const extra = perksOf(progress.ship).slots || 0;
     const open = Cargo.slots(progress);
+    const total = ARTIFACT_SLOTS.length + extra;
     const row = node('div', 'gear-slots');
-    for (let i = 0; i < ARTIFACT_SLOTS.length + extra; i++) {
+    row.style.setProperty('--count', total);
+    for (let i = 0; i < total; i++) {
       const item = cargo.find(progress.equipped[i]);
-      if (item) row.append(this.icon(item, () => (this.selected = item.id)));
-      else if (i < open) row.append(node('span', 'artifact empty', 'Libre'));
-      else row.append(node('span', 'artifact shut', `Nivel ${ARTIFACT_SLOTS[i - extra]}`));
+      if (item) {
+        // Con uno de la bodega elegido y todo lleno, tocar un espacio dice cuál sale
+        const button = this.icon(item, () => {
+          if (plan?.out) this.target = item.id;
+          else this.pick(item.id);
+        });
+        button.classList.toggle('leaving', plan?.out?.id === item.id);
+        row.append(button);
+      } else if (i < open) row.append(node('span', `artifact empty${plan && i === progress.equipped.length ? ' next' : ''}`, 'Libre'));
+      else row.append(node('span', 'artifact shut', `Nv ${ARTIFACT_SLOTS[i - extra]}`));
     }
     return row;
   }
-  card(item) {
+  // Valores finales de la nave. Sin nada elegido: cuánto ponen los artefactos. Con uno elegido: qué cambiaría
+  result(plan) {
+    const { progress } = this.game;
+    const now = progress.getStats();
+    const before = plan ? now : progress.getStats([]);
+    const after = plan ? progress.getStats(plan.set) : now;
+    const list = node('dl', 'gear-result');
+    const title = plan ? (plan.out ? 'Si lo cambias' : 'Si lo equipas') : 'Resultado';
+    list.append(node('div', 'head', node('dt', '', title), node('dd', '', plan ? 'cambio' : 'artefactos')));
+    // Valor final y cuánto cambia. Lo que se mide en puntos (casco, escudo, energía) dice qué proporción ponen los artefactos
+    const read = (valueOf, isShare) => {
+      const [from, to] = [valueOf(before), valueOf(after)].map((value) => Math.round(isShare ? value * 100 : value));
+      const isRatio = !plan && !isShare && from > 0;
+      const change = isRatio ? Math.round((to / from - 1) * 100) : to - from;
+      return [
+        change > 0 ? 'up' : change < 0 ? 'down' : '',
+        node('dd', '', isShare ? `${to}%` : short(to)),
+        node('dd', 'change', change ? `${change > 0 ? '+' : ''}${short(change)}${isShare || isRatio ? '%' : ''}` : '')
+      ];
+    };
+    RESULTS.forEach(([label, valueOf, isShare, byType]) => {
+      if (!byType) {
+        const [tone, ...cells] = read(valueOf, isShare);
+        list.append(node('div', tone, node('dt', '', label), ...cells));
+        return;
+      }
+      const types = QFWorld.TYPE_LIST.map((type) => {
+        const { name, color } = QFWorld.DAMAGE_TYPES[type];
+        const [tone, ...cells] = read((stats) => valueOf(stats, type), isShare);
+        const icon = pathIcon(FAMILY_ICONS[type]);
+        icon.style.color = cssColor(color);
+        const cell = node('div', tone, icon, ...cells);
+        cell.title = `${label}: ${name.toLowerCase()}`;
+        return cell;
+      });
+      list.append(node('div', 'types', node('dt', '', label), ...types));
+    });
+    const names = [...after.quirks].map((id) => node('span', plan && !now.quirks.has(id) ? 'new' : '', `★ ${QUIRKS[id].name}`));
+    if (plan) [...now.quirks].filter((id) => !after.quirks.has(id)).forEach((id) => names.push(node('span', 'gone', `★ ${QUIRKS[id].name}`)));
+    if (names.length) list.append(node('div', 'quirks', ...names));
+    return list;
+  }
+  // Lo elegido: qué da y qué se puede hacer. Siempre ocupa lo mismo
+  detail(item, plan) {
     const { game } = this;
     const { cargo, progress } = game;
+    const { audioManager } = game;
     const card = node('div', 'artifact-card');
+    if (this.selected === 'capsule') return this.capsuleDetail(card);
+    if (!item) {
+      const text = progress.artifacts.length
+        ? 'Toca un artefacto de la bodega para ver cómo quedaría tu nave antes de equiparlo.'
+        : 'Todavía no tienes artefactos. Los sueltan los enemigos y los jefes, y también se encuentran al aterrizar por primera vez en un planeta y al cumplir misiones.';
+      card.classList.add('blank');
+      card.append(node('p', '', text));
+      return card;
+    }
     card.style.setProperty('--rare', cssColor(Artifacts.color(item)));
     const isOn = cargo.isEquipped(item.id);
     const allowed = cargo.canEquip(item);
-    const hasRoom = progress.equipped.length < Cargo.slots(progress);
+    const isBusy = game.isGearLocked();
+    const change = this.button(isOn ? 'Quitar' : plan.out ? 'Cambiar' : 'Equipar', () => {
+      if (plan?.out) cargo.swap(plan.out.id, item.id);
+      else cargo.toggle(item.id);
+      this.target = null;
+      audioManager.play(isOn ? 'remove' : 'equip', { volume: 0.7 });
+    }, !isBusy && (isOn || allowed));
+    change.className = isOn ? 'main off' : 'main';
+    const keep = this.button('', () => {
+      item.kept = !item.kept;
+      progress.save();
+    });
+    keep.append(pathIcon(BUTTON_ICONS[item.kept ? 'lock' : 'unlock']));
+    keep.classList.toggle('on', item.kept);
+    keep.title = item.kept ? 'Protegido: no se puede reciclar. Tocar para desproteger' : 'Proteger, para no reciclarlo por error';
+    keep.setAttribute('aria-label', keep.title);
+    const recycle = this.button('', () => {
+      cargo.recycle([item]);
+      this.selected = null;
+      audioManager.play('recycle', { volume: 0.6 });
+    }, !isOn && !item.kept);
+    recycle.append(pathIcon(BUTTON_ICONS.recycle), `${Artifacts.worth(item)}`);
+    recycle.title = 'Reciclar por chatarra';
+    recycle.setAttribute('aria-label', `${recycle.title}: ${Artifacts.worth(item)}`);
     const count = item.lines.length;
+    let hint = `${RARITY[count - 1].name}, nivel ${item.level}`;
+    if (isBusy) hint = 'En combate no se cambia el equipo';
+    else if (!allowed) hint = `Nivel ${item.level}. Tú llegas hasta ${maxArtifactLevel(cargo.level)}`;
+    else if (plan?.out) hint = `Sale: ${Artifacts.name(plan.out)}`;
     const lines = node('ul', '', ...item.lines.map(([key, value]) => node('li', '', modText(key, value))));
     if (item.quirk) lines.append(node('li', 'quirk', `★ ${quirkText(item.quirk)}`));
-    const buttons = node('div', 'artifact-buttons');
-    const change = this.button(isOn ? 'Quitar' : 'Equipar', () => cargo.toggle(item.id), !game.isGearLocked() && (isOn || (allowed && hasRoom)));
-    change.className = 'main';
-    const worth = Artifacts.worth(item);
-    buttons.append(
-      change,
-      this.button(item.kept ? 'Desproteger' : 'Proteger', () => {
-        item.kept = !item.kept;
-        progress.save();
-      }),
-      this.button(`Reciclar ◆ ${worth}`, () => cargo.recycle([item]), !isOn && !item.kept)
-    );
-    let hint = '';
-    if (!allowed) hint = `Tu nivel permite artefactos hasta ${maxArtifactLevel(cargo.level)}.`;
-    else if (!isOn && !hasRoom) hint = 'No quedan espacios: quita uno de los que llevas.';
-    else if (item.kept) hint = 'Protegido: no se puede reciclar.';
     card.append(
-      node('strong', '', Artifacts.name(item)),
-      node('span', '', `${RARITY[count - 1].name}, ${count} ${count === 1 ? 'línea' : 'líneas'}. Nivel ${item.level}`),
-      lines,
-      buttons
+      node('div', 'artifact-title', node('strong', '', Artifacts.name(item)), node('span', isBusy || !allowed ? 'warn' : '', hint)),
+      node('div', 'artifact-buttons', keep, recycle, change),
+      lines
     );
-    if (hint) card.append(node('p', 'planet-note', hint));
     return card;
   }
-  filterRow() {
-    const families = {
-      all: 'Todos',
-      attack: 'Ataque',
-      defense: 'Defensa',
-      support: 'Sistemas'
-    };
-    const row = node('div', 'gear-tabs small');
-    Object.entries(families).forEach(([id, label]) => {
-      const button = this.button(label, () => (this.family = id));
-      button.classList.toggle('active', id === this.family);
-      row.append(button);
-    });
-    return row;
+  capsuleDetail(card) {
+    const { capsules } = this.game.progress;
+    const count = capsules.length;
+    const open = this.button('Abrir', () => {
+      const found = this.game.openCapsule();
+      this.opened = found;
+      if (this.selected !== 'capsule') this.opened = null; // salió un artefacto: ya queda elegido
+    }, count > 0);
+    open.className = 'main';
+    card.style.setProperty('--rare', '#d9a0ff');
+    const title = count ? `${count} ${count === 1 ? 'cápsula sellada' : 'cápsulas selladas'}` : 'Cápsula abierta';
+    card.append(
+      node('div', 'artifact-title', node('strong', '', title)),
+      node('div', 'artifact-buttons', open),
+      node('ul', '', node('li', '', this.opened || 'Adentro hay un arma de este sistema o un artefacto de tres líneas o más.'))
+    );
+    return card;
   }
-  grid() {
-    const { cargo, progress } = this.game;
+  // Bodega: filtros, cápsulas y artefactos, de mejor a peor
+  bag() {
+    const { artifacts, capsules, equipped } = this.game.progress;
+    const families = { all: ['Todos', 'all'], attack: ['Ataque', 'kinetic'], defense: ['Defensa', 'shield'], support: ['Sistemas', 'engine'] };
+    const filters = node('div', 'gear-filters');
+    Object.entries(families).forEach(([id, [label, icon]]) => {
+      const button = this.button('', () => {
+        this.family = id;
+        this.places['gear-bag'] = 0;
+      });
+      button.append(pathIcon(FAMILY_ICONS[icon]));
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-pressed', id === this.family);
+      button.classList.toggle('active', id === this.family);
+      filters.append(button);
+    });
     const defense = ['resist', 'kineticResist', 'energyResist', 'corrosiveResist', 'hull', 'hullFlat', 'armor', 'bigHull', 'shield', 'shieldFlat', 'shieldRegen', 'bigShield'];
     const attack = ['damage', 'kinetic', 'energy', 'corrosive', 'rate', 'recharge'];
     const groupOf = ({ lines: [[key]] }) => (defense.includes(key) ? 'defense' : attack.includes(key) ? 'attack' : 'support');
-    const list = progress.artifacts
-      .filter((item) => !cargo.isEquipped(item.id) && (this.family === 'all' || groupOf(item) === this.family))
+    const list = artifacts
+      .filter((item) => !equipped.includes(item.id) && (this.family === 'all' || groupOf(item) === this.family))
       .sort((a, b) => Artifacts.power(b) - Artifacts.power(a));
-    if (!list.length) return this.menu.note('Nada guardado de este tipo.');
-    return node('div', 'gear-grid', ...list.map((item) => this.icon(item, () => (this.selected = item.id))));
+    const grid = node('div', 'gear-grid', ...list.map((item) => this.icon(item, () => this.pick(item.id === this.selected ? null : item.id))));
+    if (capsules.length) {
+      const capsule = this.button('', () => this.pick('capsule'));
+      capsule.className = 'artifact fresh';
+      capsule.style.setProperty('--rare', '#d9a0ff');
+      capsule.classList.toggle('active', this.selected === 'capsule');
+      capsule.append(pathIcon(FAMILY_ICONS.capsule), node('small', '', capsules.length));
+      capsule.title = 'Cápsulas selladas';
+      capsule.setAttribute('aria-label', `${capsule.title}: ${capsules.length}`);
+      grid.prepend(capsule);
+    }
+    return node('div', 'gear-side', filters, node('div', 'gear-bag', grid.children.length ? grid : this.menu.note('Nada guardado de este tipo.'), this.bulkRow()));
   }
   bulkRow() {
     const { cargo, progress } = this.game;
@@ -485,25 +675,18 @@ class GearPanel {
       const list = spare(most);
       if (!list.length || (most === 2 && list.length === spare(1).length)) return;
       const total = list.reduce((sum, item) => sum + Artifacts.worth(item), 0);
-      row.append(this.button(`Reciclar ${label} (${list.length}): ◆ ${total}`, () => cargo.recycle(list)));
+      row.append(
+        this.button(`Reciclar ${list.length} ${label}: ◆\u00a0${total}`, () => {
+          if (list.some(({ id }) => id === this.selected)) this.selected = null;
+          cargo.recycle(list);
+          this.game.audioManager.play('recycle', { volume: 0.6 });
+        })
+      );
     });
-    row.append(node('span', '', `Bodega: ${progress.artifacts.length} de ${cargo.size}`));
     if (!progress.bigCargo) {
       const { bigSize, price } = CARGO;
-      row.append(this.button(`Ampliar a ${bigSize}: ◆ ${price}`, () => this.game.buyCargo(price), progress.scrap >= price));
+      row.append(this.button(`Ampliar a ${bigSize}: ◆\u00a0${price}`, () => this.game.buyCargo(price), progress.scrap >= price));
     }
-    return row;
-  }
-  capsuleRow() {
-    const { capsules } = this.game.progress;
-    const count = capsules.length;
-    const detail = this.opened || 'Adentro hay un arma de este sistema o un artefacto de tres líneas o más.';
-    const title = count ? `${count} ${count === 1 ? 'cápsula sellada' : 'cápsulas selladas'}` : 'Cápsula abierta';
-    const open = () => (this.opened = this.game.openCapsule());
-    const row = this.menu.row(title, detail, count ? 'Abrir' : '', open, count > 0);
-    row.classList.add('weapon-row', 'capsule-row');
-    row.style.setProperty('--type', '#d9a0ff');
-    row.prepend(pathIcon(FAMILY_ICONS.capsule));
     return row;
   }
 
@@ -513,19 +696,18 @@ class GearPanel {
     const { stats, progress, cargo } = game;
     const { role, tip } = perksOf(progress.ship);
     const worn = [...stats.quirks].filter((id) => id !== perksOf(progress.ship).quirk); // las que dan los artefactos
-    const next = scoreFor(cargo.level + 1) - progress.score;
     const percent = (value) => `${Math.round(value * 100)}%`;
     const { DAMAGE_TYPES } = QFWorld;
     const table = [
-      ['Casco', stats.health],
-      ['Escudo', stats.shield],
-      ['Blindaje por golpe', stats.armor],
+      ['Casco', short(stats.health)],
+      ['Escudo', short(stats.shield)],
+      ['Blindaje por golpe', short(stats.armor)],
       ['Energía', stats.energy],
       ['Recarga del escudo', percent(stats.shieldRegen)],
       ['Recarga de energía', percent(stats.energyRegen)],
       ['Velocidad', percent(stats.speed)],
       ['Cadencia', percent(1 / stats.cooldown)],
-      ...Object.entries(DAMAGE_TYPES).map(([type, { name }]) => [`Daño: ${name.toLowerCase()}`, percent(stats.damageOf[type])]),
+      ...Object.entries(DAMAGE_TYPES).map(([type, { name }]) => [`Daño: ${name.toLowerCase()}`, percent(stats.damageOf[type] / stats.power)]),
       ...Object.entries(DAMAGE_TYPES).map(([type, { name }]) => [`Resistencia: ${name.toLowerCase()}`, percent(stats.resist[type])])
     ];
     const list = node('dl', 'ship-table');
@@ -534,7 +716,10 @@ class GearPanel {
       this.menu.row(`${SHIPS[progress.ship].name}: ${role}`, tip),
       perkList(progress.ship),
       ...(worn.length ? [node('ul', 'perk-list', ...worn.map((id) => node('li', 'quirk', `★ ${quirkText(id)}`)))] : []),
-      this.menu.note(`Nivel ${cargo.level}. Faltan ${next} puntos para el siguiente. Puedes usar artefactos hasta nivel ${maxArtifactLevel(cargo.level)}.`),
+      this.menu.note(
+        `Nivel ${cargo.level} de ${QFWorld.TOP_PILOT}: tu daño, casco y escudo están multiplicados por ${stats.power.toFixed(stats.power < 10 ? 2 : 0).replace('.', ',')}. ` +
+          `${cargo.level < QFWorld.TOP_PILOT ? `Vas ${Math.floor((progress.xp / levelCost(cargo.level)) * 100)}% del camino al siguiente` : 'Es el nivel máximo'}. Puedes usar artefactos hasta nivel ${maxArtifactLevel(cargo.level)}.`
+      ),
       list
     ];
   }

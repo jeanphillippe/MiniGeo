@@ -43,7 +43,7 @@ class StarMap {
     this.systems = Object.entries(QFWorld.SYSTEMS).map(([id, system]) => {
       const button = document.createElement('button');
       button.className = 'star-node';
-      const sky = skyFor(system.level);
+      const sky = skyFor(system.levels[0]);
       const isOpen = id === this.here || QFWorld.isOpen(id, conquered);
       const free = QFWorld.freedIn(id, conquered);
       const name = document.createElement('strong');
@@ -65,7 +65,7 @@ class StarMap {
     // Ya elegido: el más fácil de los que se pueden visitar y todavía no se empezaron
     const next = this.systems
       .filter(({ id, free, planets }) => this.canReach(id) && free < planets.length)
-      .sort((a, b) => Math.sign(a.free) - Math.sign(b.free) || a.level - b.level)[0];
+      .sort((a, b) => Math.sign(a.free) - Math.sign(b.free) || a.levels[0] - b.levels[0])[0];
     this.select(next ? next.id : this.here);
     this.layout();
     this.loop();
@@ -87,6 +87,7 @@ class StarMap {
     set('starName', name);
     const levels = planets.map((_, i) => QFWorld.planetLevel(this.selected, i));
     set('starDanger', `Peligro ${Math.min(...levels)} a ${Math.max(...levels)}`);
+    document.getElementById('starDanger').style.color = riskColor(Math.min(...levels), this.game.progress.level);
     set('starFreed', `${free} de ${planets.length} liberados`);
     this.panel.style.setProperty('--sky', cssColor(sky.color));
     set('starDetail', `${detail}.`);
@@ -647,7 +648,7 @@ class Warp {
     // El mismo rumbo en el piso, que se ve inclinado
     this.way = new THREE.Vector3(dx, 0, dy / QFWorld.TILT).normalize();
     this.from = game.look;
-    this.to = skyFor(QFWorld.SYSTEMS[id].level);
+    this.to = skyFor(QFWorld.SYSTEMS[id].levels[0]);
     this.start = game.station.center.clone();
     game.backdrop.uniforms.heading.value.copy(this.screenWay);
     this.streaks = createStreaks(game.backdrop);

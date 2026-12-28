@@ -9,7 +9,7 @@ const EPOCH = Date.UTC(2026, 11, 1); // debe coincidir con NetClient.worldTicks(
 const TICK_MS = 100; // cada cuánto se envía el estado de los enemigos
 const MAX_STEPS = 60; // si el servidor estuvo detenido no recupera más de un segundo
 const HIT_RANGE = 140; // distancia máxima a la que un jugador puede dañar
-const MAX_DAMAGE_PER_SECOND = 40000; // por jugador, sumando todos los enemigos. Alcanza para una nave con todos sus artefactos
+const MAX_DAMAGE_PER_SECOND = 5e7; // por jugador, sumando todos los enemigos. Alcanza para un piloto de nivel 150 con sus mejores artefactos
 
 const MAX_PLAYERS = 12;
 const MAX_WITH_GROUP = 18; // para no separar a un grupo, quien tiene un compañero adentro puede pasarse del límite

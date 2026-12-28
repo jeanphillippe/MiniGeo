@@ -12,12 +12,12 @@
 // Un sistema nuevo en world.js toma su color solo. nebula: vacío, media, brillo y color secundario.
 // safe y threat: áreas del piso y del mapa
 const DANGER_SKIES = [
-  { upTo: 2, name: 'Inicial', color: 0x4f9bff, nebula: [0x01030c, 0x0b3186, 0x3d8dff, 0x2a1c78] },
-  { upTo: 5, name: 'Fácil', color: 0x4fdcff, nebula: [0x00060a, 0x07506e, 0x58d8ec, 0x123a86] },
-  { upTo: 6, name: 'Media', color: 0x6fdc3a, nebula: [0x000602, 0x0d4d12, 0x62c41e, 0x07656e] },
-  { upTo: 8, name: 'Exigente', color: 0xff86c8, nebula: [0x06010a, 0x5e1c54, 0xf078bc, 0x222e78] },
-  { upTo: 9, name: 'Alta', color: 0xc4a0ff, nebula: [0x04020c, 0x4c38a0, 0xbf9cff, 0x8a3a92] },
-  { upTo: 13, name: 'Difícil', color: 0xffa040, nebula: [0x060200, 0x7a3208, 0xff9030, 0x4a0c22], threat: 0xffe23a },
+  { upTo: 9, name: 'Inicial', color: 0x4f9bff, nebula: [0x01030c, 0x0b3186, 0x3d8dff, 0x2a1c78] },
+  { upTo: 14, name: 'Fácil', color: 0x4fdcff, nebula: [0x00060a, 0x07506e, 0x58d8ec, 0x123a86] },
+  { upTo: 26, name: 'Media', color: 0x6fdc3a, nebula: [0x000602, 0x0d4d12, 0x62c41e, 0x07656e] },
+  { upTo: 37, name: 'Exigente', color: 0xff86c8, nebula: [0x06010a, 0x5e1c54, 0xf078bc, 0x222e78] },
+  { upTo: 47, name: 'Alta', color: 0xc4a0ff, nebula: [0x04020c, 0x4c38a0, 0xbf9cff, 0x8a3a92] },
+  { upTo: 73, name: 'Difícil', color: 0xffa040, nebula: [0x060200, 0x7a3208, 0xff9030, 0x4a0c22], threat: 0xffe23a },
   { upTo: Infinity, name: 'Extrema', color: 0xff4038, nebula: [0x050001, 0x7d0608, 0xff2c20, 0x30082e], threat: 0xffc02e }
 ];
 const skyFor = (level) => ({ safe: 0x2dffc0, threat: 0xff4038, ...DANGER_SKIES.find(({ upTo }) => level <= upTo) });

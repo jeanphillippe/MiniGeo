@@ -19,12 +19,11 @@ const VIP_SHIP = {
   cockpitColor: 0x24485c
 };
 const RHEA_SHIP = { ...SHIP_TEMPLATES.fighter, primaryColor: 0xe9f1f6, secondaryColor: 0x1d7f8c, accentColor: 0x5ff2ff, cockpitColor: 0x143a4a };
+// Las naves negras salen del mismo taller que la del Contramaestre Keth, que recibía a los secuestrados: la misma forma, a oscuras
 const BLACK_SHIP = {
-  ...SHIP_TEMPLATES.interceptor,
-  panelSize: 2.7,
-  panelDist: 2.7,
-  primaryColor: 0x15161c,
-  secondaryColor: 0x08080c,
+  ...BOSS_TEMPLATES['Contramaestre Keth'],
+  primaryColor: 0x1b1c24,
+  secondaryColor: 0x0b0b10,
   accentColor: 0xff2a3a,
   cockpitColor: 0xff2a3a
 };
@@ -48,6 +47,7 @@ const CHARGER = {
   secondaryColor: 0x4a5166,
   accentColor: 0x7ae8ff
 };
+const BLACK_SCALE = 2.1;
 const SPEAKER_COLORS = { Rhea: '#5ff2ff', Bruno: '#ffd35c', IA: '#ff5a68', Estación: '#7dffc0' };
 
 // ---------- Diálogos por radio ----------
@@ -87,7 +87,7 @@ class Radio {
     if (this.left > 0) {
       if (--this.left === 0) {
         this.box.classList.add('hidden');
-        this.gap = 24;
+        this.gap = 30;
       }
       return;
     }
@@ -102,7 +102,7 @@ class Radio {
     name.style.color = SPEAKER_COLORS[who] ?? '#ffb98a';
     this.box.replaceChildren(name, ` “${text}”`);
     this.box.classList.remove('hidden');
-    this.left = Math.round(100 + text.length * 3);
+    this.left = Math.round(140 + text.length * 4.5); // tiempo para leerla mientras se vuela
     this.game.audioManager.play('switch', { volume: 0.35, rate: who === 'IA' ? 0.55 : 1.5 });
     this.game.eventLogger.logSystem(`${who}: ${text}`);
   }
@@ -170,6 +170,13 @@ class Actor {
     this.vz *= factor;
     this.power = 0.15;
   }
+  // Embestida: toma envión hacia un ángulo
+  lunge(angle, speed) {
+    this.vx += (Math.sin(angle) * speed - this.vx) * 0.16;
+    this.vz += (Math.cos(angle) * speed - this.vz) * 0.16;
+    this.look = angle;
+    this.power = 1.2;
+  }
   // Apunta hacia un lugar aunque vuele hacia otro
   aim(spot) {
     const { world } = this.game;
@@ -206,11 +213,13 @@ class Actor {
     const { label, game } = this;
     if (!label) return;
     const point = this.mesh.position.clone().project(game.camera);
-    const isVisible = Math.abs(point.x) < 1.05 && Math.abs(point.y) < 1.05 && game.landingState === 'none';
-    label.hidden = !isVisible;
-    if (!isVisible) return;
     const x = (point.x * 0.5 + 0.5) * window.innerWidth;
     const y = (point.y * -0.5 + 0.5) * window.innerHeight;
+    const isOnScreen = Math.abs(point.x) < 1.05 && Math.abs(point.y) < 1.05 && game.landingState === 'none';
+    // Ni encima de las barras y los botones, ni del mapa
+    const isVisible = isOnScreen && !game.saga.busy.some((box) => x > box.left - 24 && x < box.right + 24 && y - 42 < box.bottom && y - 20 > box.top);
+    label.hidden = !isVisible;
+    if (!isVisible) return;
     label.style.transform = `translate(${x.toFixed(1)}px, ${(y - 42).toFixed(1)}px) translateX(-50%)`;
     if (Number.isFinite(this.maxHp)) label.style.setProperty('--life', Math.max(0, this.hp / this.maxHp));
   }
@@ -219,6 +228,13 @@ class Actor {
     const angle = Math.atan2(this.game.world.wrap(spot.x - this.x), this.game.world.wrap(spot.z - this.z));
     this.game.spawnShots({ type, damage: 0, size: 0.35, life: 34, tint }, this.mesh.position, angle, true);
     this.game.audioManager.playFoe(type, this.mesh.position);
+  }
+  // Abanico, como el de los jefes
+  fan(spot, tint, count = 2) {
+    const { world } = this.game;
+    const angle = Math.atan2(world.wrap(spot.x - this.x), world.wrap(spot.z - this.z));
+    for (let i = -count; i <= count; i++) this.game.spawnShots({ type: 'energy', damage: 0, size: 0.4, life: 46, speed: 1.3, tint }, this.mesh.position, angle + i * 0.16, true);
+    this.game.audioManager.playFoe('energy', this.mesh.position);
   }
   remove() {
     if (this.gone) return;
@@ -237,6 +253,9 @@ class Saga {
     this.foes = [];
     this.goal = null;
     this.step = null;
+    this.busy = []; // partes de la pantalla con barras y botones: ahí no van carteles
+    this.lens = null; // la cámara se abre y se corre para mostrar algo: { x, z, zoom }
+    this.news = []; // qué cambió al completar una misión, para contarlo en el cartel
     this.place = { config: { name: '', radius: 0, boss: { attacks: ['charge', 'spiral'] } }, x: 0, z: 0, level: 1 }; // planeta de mentira
     document.getElementById('sagaSkip').addEventListener('click', () => this.skipTutorial());
   }
@@ -252,6 +271,10 @@ class Saga {
   }
   get isOver() {
     return !this.chapter;
+  }
+  // Mientras se llevan a Rhea la nave no acelera sola: si no, queda fuera de la pantalla en un segundo
+  get holdsSpeed() {
+    return this.taken > 0 && this.taken < 230 && this.step?.do === 'tutorial';
   }
   // En medio de una escolta o un rescate no conviene entrar a una sala: los planetas cambiarían de lugar
   get isBusy() {
@@ -293,6 +316,7 @@ class Saga {
     if (chapter.system !== game.world.id) {
       const { name } = QFWorld.SYSTEMS[chapter.system];
       this.step = { do: 'travel' };
+      this.aboard = null;
       this.setGoal(`Viaja a ${name} desde la estación`);
       this.guide('station');
       return;
@@ -300,6 +324,7 @@ class Saga {
     // Se guarda el paso al que hay que volver si se cierra el juego o algo sale mal
     game.progress.saga.step = this.step.from ?? this.index;
     game.progress.save();
+    if (!['carry', 'reward'].includes(this.step.do)) this.aboard = null;
     this[`start_${this.step.do}`](this.step);
   }
   next() {
@@ -311,10 +336,13 @@ class Saga {
       this.start();
       return;
     }
-    const { system } = this.chapter;
+    const { system, title } = this.chapter;
     if (!this.isPrologue) {
       game.learn(12, game.dangerOf(this.chapter.planet));
       game.gainArtifact(game.giftFor(this.chapter.planet), 'Recompensa');
+      this.news.unshift(`Misión completada: ${title}. Ganaste un artefacto.`);
+      // En la estación se lee en el cartel
+      if (!game.landingTarget?.isStation) game.showNotification(`Misión completada: ${title}`, true);
     }
     saga.chapter++;
     saga.step = 0;
@@ -327,7 +355,9 @@ class Saga {
       return;
     }
     if (this.chapter.system !== system) {
-      this.radio.say([], () => game.showNotification(`Se abre ${QFWorld.SYSTEMS[this.chapter.system].name}`, true));
+      const { name } = QFWorld.SYSTEMS[this.chapter.system];
+      this.news.push(`Se abrió la ruta al sistema ${name}.`);
+      if (!game.landingTarget?.isStation) this.radio.say([], () => game.showNotification(`Se abre ${name}`, true));
     }
     this.start();
   }
@@ -339,6 +369,7 @@ class Saga {
     this.menace = false;
     this.aboard = null;
     this.arena = null;
+    this.closeLens();
     this.hint();
     document.getElementById('sagaSkip').hidden = true;
     if (this.game.minimapManager.waypoint?.saga) this.game.minimapManager.clearWaypoint();
@@ -402,10 +433,11 @@ class Saga {
   update() {
     const { game } = this;
     if (!game.gameStarted || game.warp) return;
-    // En un planeta los diálogos están en el cartel; en la estación la radio sigue
-    const isDocked = game.landingState === 'landed' && game.landingTarget.isStation;
-    if (game.landingState !== 'landed' || isDocked) this.radio.update();
-    this.radio.box.classList.toggle('docked', isDocked);
+    // En tierra y en la estación los diálogos están en el cartel: la radio espera
+    if (game.landingState !== 'landed') this.radio.update();
+    this.radio.box.classList.toggle('quiet', game.landingState === 'landed');
+    if (game.tick % 40 === 1) this.busy = ['hud', 'mapPanel'].map((id) => document.getElementById(id).getBoundingClientRect());
+    this.updateLens();
     this.isFrozen = game.landingState !== 'none';
     if (this.step && !this.isFrozen) {
       this.time++;
@@ -426,6 +458,27 @@ class Saga {
     this.updateGuide();
     this.showGoal();
   }
+  // Corre la cámara hacia lo que hay que ver, sin perder de vista la nave. Un poco más abajo, por el cartel de la radio
+  updateLens() {
+    const { game } = this;
+    const spot = this.isFrozen ? null : this.watch;
+    if (!spot && !this.lens) return;
+    this.lens ??= { x: 0, z: 0, zoom: game.camera.zoom };
+    const { lens } = this;
+    const near = spot && game.near(spot);
+    const reach = (value, max) => Math.max(-max, Math.min(max, value));
+    const mix = this.holdsSpeed ? 0.62 : 0.5; // cuando se llevan a Rhea, un poco más hacia ella
+    const goal = near ? { x: reach((near.x - this.here.x) * mix, 24 / mix), z: reach((near.z - this.here.z) * mix, 32 / mix) + 14, zoom: 0.62 } : { x: 0, z: 0, zoom: 1 };
+    ['x', 'z', 'zoom'].forEach((key) => (lens[key] += (goal[key] - lens[key]) * 0.035));
+    if (!spot && Math.abs(lens.x) + Math.abs(lens.z) < 0.2 && lens.zoom > 0.995) this.closeLens();
+    else if (game.landingState === 'none') game.setZoom(lens.zoom);
+  }
+  closeLens() {
+    this.watch = null;
+    if (!this.lens) return;
+    this.lens = null;
+    if (this.game.landingState === 'none') this.game.setZoom(1);
+  }
   showGoal() {
     const { game, goal } = this;
     const hud = document.getElementById('sagaHud');
@@ -444,7 +497,7 @@ class Saga {
   // La vida de la nave VIP se mide en disparos de la guardia de ese planeta
   addVip(spot, shots = 60) {
     const { shotDamage } = this.sampleGuard('f');
-    this.vip = this.addActor(VIP_SHIP, { ...spot, hp: shotDamage * shots, tag: 'VIP', mark: '#ffd35c', scale: 1.15 });
+    this.vip = this.addActor(VIP_SHIP, { ...spot, hp: shotDamage * shots * (1 + 0.8 * QFWorld.fierceOf(this.game.dangerOf(this.chapter.planet))), tag: 'VIP', mark: '#ffd35c', scale: 1.15 });
     return this.vip;
   }
   // Se va sola y desaparece al rato
@@ -488,6 +541,9 @@ class Saga {
       fx: 0,
       hitBy: new Set(),
       sent: '',
+      vx: 0,
+      vz: 0,
+      fierce: QFWorld.fierceOf(source.level),
       ...props
     };
     data.hp = data.maxHp = data.baseHp = hp;
@@ -556,7 +612,10 @@ class Saga {
     const prey = foe.prey && !foe.prey.gone ? foe.prey : game.isTargetable() ? this.here : this.vip;
     if (!prey) return;
     const distance = world.gap(data, prey);
-    world.stepAttack(data, { x: prey.x, z: prey.z }, distance);
+    // Con la velocidad de su presa, para adelantarle el tiro
+    const { x: px, z: pz } = game.playerVelocity;
+    const [vx, vz] = prey === this.here ? [px, pz] : [prey.vx, prey.vz];
+    world.stepAttack(data, { x: prey.x, z: prey.z, vx, vz }, distance);
     // Si quedó muy atrás, alcanza a su presa: la persecución no se pierde por un salto o un crucero
     if (distance > 130) {
       const pull = Math.min(0.9, (distance - 130) * 0.02);
@@ -594,6 +653,7 @@ class Saga {
     return true;
   }
   fail(reason) {
+    this.closeLens();
     this.game.loseMission(reason);
   }
   // Después de perder: al lado de donde se perdió, no desde la estación
@@ -654,7 +714,7 @@ class Saga {
     const { scene, lines, after, action } = this.step;
     if (!action) this.phase = 1;
     this.actors.forEach((actor) => !actor.leaving && this.leave(actor, null, 1));
-    return { title: this.chapter.title, text: [scene, ...lines.map(Saga.quote), ...(after ? [after] : [])], action: this.phase ? null : action };
+    return { title: this.chapter.title, text: [scene, ...lines.map(Saga.quote), after].filter(Boolean), action: this.phase ? null : action };
   }
   // El botón que aparece antes de despegar
   act() {
@@ -669,8 +729,32 @@ class Saga {
     this.next();
     if (wasPrologue) this.wakeGuards();
   }
-  static quote([who, text]) {
-    return `${who}: “${text}”`;
+  // Un texto suelto cuenta qué pasa. Con quién adelante, es un diálogo
+  static quote(line) {
+    return typeof line === 'string' ? line : `${line[0]}: “${line[1]}”`;
+  }
+
+  // ---------- Entrar a la estación ----------
+  start_dock() {
+    this.setGoal('Vuelve a la estación');
+    this.guide('station');
+  }
+  tick_dock() {
+    this.goal.text = this.gapToStation() < 60 ? 'Entra a la estación' : 'Vuelve a la estación';
+  }
+  // Aquí se completan las misiones que terminan en la estación. Devuelve qué leer, o nulo si no hay nada que entregar
+  docked() {
+    if (!['carry', 'dock'].includes(this.step?.do)) return null;
+    const { scene, arrive = [], after } = this.step;
+    const { title } = this.chapter;
+    this.actors.forEach((actor) => this.leave(actor, null, 1));
+    this.radio.clear();
+    this.news = [];
+    this.next();
+    const { goal } = this;
+    const next = this.step?.do === 'travel' ? `Siguiente paso: viaja a ${QFWorld.SYSTEMS[this.chapter.system].name}. Elige el destino en Mapa.` : goal && `Siguiente paso: ${goal.text[0].toLowerCase()}${goal.text.slice(1)}.`;
+    this.game.audioManager.chime([1, 3, 5, 8], 0.08);
+    return { title, text: [scene, ...arrive.map(Saga.quote), after, this.news.join('\n'), next].filter(Boolean) };
   }
 
   // ---------- Llevar gente a la estación ----------
@@ -683,8 +767,8 @@ class Saga {
     this.saidMidway = false;
     if (flyby) this.launchBlack(flyby);
   }
-  tick_carry({ chase = [], midway, arrive }) {
-    const { game } = this;
+  tick_carry({ chase = [], midway }) {
+    this.tick_dock();
     const left = this.gapToStation();
     // La primera oleada sale antes de la mitad y la segunda bastante después
     const at = [0.68, 0.36][chase.length - this.waves.length];
@@ -696,12 +780,6 @@ class Saga {
       }
     }
     if (this.black) this.flyBlackAway();
-    if (left > 34) return;
-    this.radio.say(arrive);
-    this.aboard = null;
-    game.audioManager.chime([1, 3, 5, 8], 0.08);
-    game.showNotification('Llegaste a la estación', true);
-    this.next();
   }
   // Abisal: una nave negra despega del planeta y se va
   launchBlack(lines) {
@@ -710,7 +788,7 @@ class Saga {
     const { world } = this.game;
     const angle = Math.atan2(world.wrap(x - planet.x), world.wrap(z - planet.z));
     const from = planet.config.radius + 10;
-    this.black = this.addActor(BLACK_SHIP, { x: planet.x + Math.sin(angle + 0.6) * from, z: planet.z + Math.cos(angle + 0.6) * from, scale: 1.5 });
+    this.black = this.addActor(BLACK_SHIP, { x: planet.x + Math.sin(angle + 0.6) * from, z: planet.z + Math.cos(angle + 0.6) * from, scale: BLACK_SCALE, tag: 'Nave de Rhea' });
     this.black.isBlack = true;
     this.black.way = angle + 0.15;
     this.game.audioManager.play('takeoff', { volume: 0.7, rate: 0.7 });
@@ -718,9 +796,11 @@ class Saga {
   }
   flyBlackAway() {
     const { black } = this;
-    const speed = this.time < 90 ? 0.55 : 2.4;
-    black.go({ x: black.x + Math.sin(black.way) * 200, z: black.z + Math.cos(black.way) * 200 }, speed, 0.04);
-    if (this.time < 420) return;
+    // Despega despacio, para que se la vea bien, y después se va
+    const speed = this.time < 300 ? 0.32 : 1.7;
+    this.watch = this.time < 330 ? black : null;
+    black.go({ x: black.x + Math.sin(black.way) * 200, z: black.z + Math.cos(black.way) * 200 }, speed, 0.025);
+    if (this.time < 560) return;
     this.leave(black, null, 1);
     this.black = null;
   }
@@ -734,23 +814,26 @@ class Saga {
     if (this.target !== this.chapter.planet) this.guide(this.chapter.planet);
     return false;
   }
-  // Un lugar junto al planeta, del lado de la estación
-  portOf(planet, away) {
+  // Un lugar junto al planeta, del lado de la estación o, con isFar, del opuesto
+  portOf(planet, away, isFar = false) {
     const { world } = this.game;
-    const angle = Math.atan2(world.wrap(world.station.z - planet.z), world.wrap(world.station.x - planet.x));
+    const angle = (isFar ? Math.PI : 0) + Math.atan2(world.wrap(world.station.z - planet.z), world.wrap(world.station.x - planet.x));
     const reach = planet.config.radius + away;
     return { x: planet.x + Math.cos(angle) * reach, z: planet.z + (Math.sin(angle) * reach) / QFWorld.TILT };
   }
-  start_escort() {
+  start_escort({ crew }) {
     this.target = null;
+    this.aboard = crew;
   }
-  tick_escort({ start, midway, arrive }) {
+  tick_escort({ start, midway }) {
     const { game } = this;
     if (this.phase === 0) {
       if (!this.isAtPlanet()) return;
       this.phase = 1;
       this.time = 0;
-      const vip = this.addVip(this.portOf(this.planet(), 22), 56);
+      // Si el planeta está pasando cerca de la estación, la nave sale del otro lado: si no, llega antes de que la ataquen
+      this.isShort = this.gapToStation(this.planet()) < 420;
+      const vip = this.addVip(this.portOf(this.planet(), 22, this.isShort), 72);
       this.total = Math.max(1, this.gapToStation(vip));
       this.waves = [0.74, 0.4];
       this.setGoal('Escolta la nave VIP hasta la estación');
@@ -762,17 +845,17 @@ class Saga {
     const left = this.gapToStation(vip);
     const isFar = vip.gap(this.here) > 240;
     // Va un poco más lento que el jugador. Bajo ataque o sola, más despacio
-    const pace = Math.min(0.64, game.stats.speed * 0.7) * (this.alive.length ? 0.6 : 1) * (isFar ? 0.55 : 1);
+    const pace = Math.min(0.64, game.stats.speed * 0.7) * (this.alive.length ? (this.isShort ? 0.3 : 0.6) : 1) * (isFar ? 0.55 : 1);
     if (this.time > 60) vip.go(game.world.station, pace);
     this.goal.count = isFar ? 'Estás lejos de la nave' : `Faltan ${Math.max(0, Math.round(left))}`;
-    if (this.waves.length && left > 150 && left / this.total < this.waves[0]) {
-      const isFirst = this.waves.length === 2;
+    const isFirst = this.waves.length === 2;
+    const isTime = this.isShort ? this.time > (isFirst ? 200 : 500) && !this.alive.length : left / this.total < this.waves[0];
+    if (this.waves.length && left > (this.isShort ? 125 : 150) && isTime) {
       this.waves.shift();
       this.sendWave(isFirst ? 3 : 4, vip, vip);
       if (isFirst) this.radio.say(midway);
     }
     if (left > 26) return;
-    this.radio.say(arrive);
     this.leave(vip, null, 500);
     game.audioManager.chime([1, 3, 5, 8], 0.08);
     game.showNotification('La nave VIP llegó a la estación', true);
@@ -780,8 +863,9 @@ class Saga {
   }
 
   // ---------- Defender la nave VIP hasta que despegue ----------
-  start_defend() {
+  start_defend({ crew }) {
     this.target = null;
+    this.aboard = crew;
   }
   tick_defend({ secs, start, midway, arrive }) {
     const { game } = this;
@@ -878,19 +962,19 @@ class Saga {
   tick_rescue({ count, who, start, arrive, aboard }) {
     const { game } = this;
     if (this.phase === 0) {
-      if (!this.isAtPlanet() || this.time < 90) return;
+      if (!this.isAtPlanet() || this.time < 90 || !this.radio.isQuiet) return;
       this.phase = 1;
       this.equipPulse();
       const { boss, config } = this.planet();
-      const life = (boss.baseHp / (config.boss.titan ? 3 : 1)) * (count === 1 ? 0.6 : 0.24);
+      const life = (boss.baseHp / (config.boss.titan ? 3 : 1)) * (count === 1 ? 0.6 : 0.72 / count);
       const turn = Math.random() * Math.PI * 2;
       for (let i = 0; i < count; i++) {
         const angle = turn + i * 0.5;
         const spot = { x: this.here.x + Math.cos(angle) * 100, z: this.here.z + Math.sin(angle) * 100 };
-        const shotDamage = boss.shotDamage * (count === 1 ? 0.9 : 0.5);
+        const shotDamage = boss.shotDamage * (count === 1 ? 0.9 : 1.5 / count);
         const foe = this.addFoe(boss, spot, {
           template: BLACK_SHIP,
-          scale: count === 1 ? 2 : 1.7,
+          scale: count === 1 ? BLACK_SCALE * 1.1 : BLACK_SCALE,
           hitRadius: 6,
           name: 'Nave negra',
           hp: Math.round(life),
@@ -987,7 +1071,8 @@ class Saga {
         return `+${levels} de ${UPGRADES[key].name}`;
       });
       game.refreshStats();
-      game.showNotification(`${text}: ${names.join(' y ')}`, true);
+      this.news.push(`${text}: ${names.join(' y ')}.`);
+      if (!game.landingTarget?.isStation) game.showNotification(`${text}: ${names.join(' y ')}`, true);
     }
     this.next();
   }
@@ -1029,7 +1114,7 @@ class Saga {
     }
     this.setGoal('Sigue a Rhea y a la nave VIP');
     this.guide(this.vip);
-    this.radio.say([['Rhea', 'Aquí Rhea. La nave VIP ya salió. Sígueme.']]);
+    this.radio.say([['Rhea', 'Aquí Rhea. Hoy escoltamos esa nave VIP hasta Asteria Prime. Sígueme.']]);
     this.hint(isTouch() ? 'Mueve la nave con la cruceta' : 'Mueve la nave con WASD o las flechas');
   }
   quietAsteria() {
@@ -1058,10 +1143,10 @@ class Saga {
     this.time = 0;
     if (phase === 1) {
       this.setGoal('No te alejes de la nave VIP');
-      this.radio.say([['Rhea', 'Quédate a su lado. Si te alejas, no la puedes cubrir.']]);
+      this.radio.say([['Rhea', 'Quédate al lado de la nave VIP. Si te alejas, no la puedes cubrir.']]);
       this.hint();
     } else if (phase === 2) {
-      this.radio.say([['Bruno', 'Llevo 20 pasajeros. Son familias de mineros.']]);
+      this.radio.say([['Bruno', 'Aquí Bruno, el piloto de la nave VIP. Llevo 20 pasajeros. Son familias de mineros.']]);
     } else if (phase === 3) {
       const side = (sign) => ({
         x: this.vip.x + Math.cos(this.way) * 74 - Math.sin(this.way) * sign * 46,
@@ -1074,37 +1159,40 @@ class Saga {
       hers.prey = this.rhea;
       this.hers = hers;
       this.scrapBefore = game.progress.scrap;
-      this.radio.cut([['Rhea', 'Vienen dos. Yo me encargo del de la derecha.']]);
+      this.radio.cut([['Rhea', 'Vienen dos enemigos. Yo me encargo del de la derecha.']]);
       this.setGoal('Derriba al de la izquierda');
       this.guide(mine.data);
       this.hint(isTouch() ? 'Dispara con el botón de la mira' : 'Dispara con Espacio');
     } else if (phase === 4) {
-      this.radio.say([['Rhea', 'Recoge eso. Te va a servir para reparar la nave.']]);
+      this.radio.say([['Rhea', 'Recoge la chatarra que soltaron. Te va a servir para mejorar tu nave.']]);
       this.setGoal('Recoge la chatarra');
       this.hint('Pasa por encima para recogerla');
     } else if (phase === 5) {
-      const ahead = { x: this.vip.x + Math.cos(this.way) * 118, z: this.vip.z + Math.sin(this.way) * 118 };
-      this.black = this.addActor(BLACK_SHIP, { ...ahead, scale: 1.7 });
+      const ahead = { x: this.vip.x + Math.cos(this.way) * 128, z: this.vip.z + Math.sin(this.way) * 128 };
+      this.black = this.addActor(BLACK_SHIP, { ...ahead, scale: BLACK_SCALE, tag: 'Nave negra' });
       this.black.isBlack = true;
+      this.duel = 0;
+      this.taken = 0; // pasos desde que la nave negra enganchó a Rhea
+      this.watch = this.black;
       this.menace = true;
-      this.radio.say([['Rhea', '¿Y esa nave? No aparece en el radar.']]);
-      this.setGoal('Una nave desconocida');
+      this.radio.say([['Rhea', '¿Y esa nave negra? No aparece en el radar.']]);
+      this.setGoal('Aparece una nave negra');
       this.hint();
       game.audioManager.play('roar', { volume: 0.5, rate: 0.6, room: 0.5 });
     } else if (phase === 6) {
-      this.radio.cut([['Rhea', 'No gastes munición. No le haces nada.']]);
+      this.radio.cut([['Rhea', 'No gastes munición. Tus disparos no le hacen nada.']]);
     } else if (phase === 7) {
-      this.radio.say([['Rhea', 'Yo la distraigo. Llévalos a Asteria. Es una orden.']]);
-      this.setGoal('Lleva la nave VIP a Asteria Prime');
-      this.guide('Asteria Prime');
-      this.startGap = game.world.gap(this.planet('Asteria Prime'), this.here);
-      this.hint('Vuela sin disparar y la nave acelera sola');
+      this.radio.say([['Rhea', 'Yo distraigo a la nave negra. Lleva la nave VIP a Asteria Prime. Es una orden.']]);
+      this.setGoal('Rhea pelea con la nave negra');
+      this.duel = 0;
+      this.isTold = false; // recién con la orden dada aparece la marca de Asteria
     } else if (phase === 8) {
-      this.radio.cut([['Rhea', '¿Qué haces aquí todavía? ¡Vete!']]);
+      this.radio.cut([['Rhea', '¿Qué haces aquí todavía? ¡Llévate la nave VIP!']]);
     } else if (phase === 9) {
       this.hint();
       this.setGoal('Aterriza en Asteria Prime');
       this.menace = false;
+      this.watch = null;
     }
   }
   tick_tutorial() {
@@ -1112,14 +1200,14 @@ class Saga {
     const { world } = game;
     const asteria = this.planet('Asteria Prime');
     asteria.respawnIn = 1e9;
-    if (game.tick % 6) world.ticks--; // los planetas casi no se mueven: así el camino a Asteria queda despejado
+    world.ticks -= 5 / 6; // los planetas casi no se mueven, pero de forma pareja: así el camino a Asteria queda despejado
     const ahead = (from, front, side) => ({
       x: from.x + Math.cos(way) * front - Math.sin(way) * side,
       z: from.z + Math.sin(way) * front + Math.cos(way) * side
     });
     const isNearVip = vip.gap(this.here) < 75;
     // La nave VIP sale despacio, se detiene si aparece la negra y después sigue al jugador
-    if (phase < 5) vip.go(ahead(vip, 200, 0), phase === 3 || phase === 4 ? 0.12 : isNearVip ? 0.25 : 0.14);
+    if (phase < 5) vip.go(ahead(vip, 200, 0), phase === 3 || phase === 4 ? 0.08 : isNearVip ? 0.17 : 0.1);
     else if (phase < 7) vip.drift();
     else {
       const player = game.playerVelocity.length();
@@ -1130,22 +1218,34 @@ class Saga {
     }
     if (phase < 3 || phase === 4) rhea.go(ahead(vip, 22, 20), 1.1);
     if (phase === 3 || phase === 4) this.moveRhea();
-    if (black) this.moveBlack();
+    if (black && !black.gone) this.moveBlack();
 
     if (phase === 4) {
       const scrap = game.artifacts.find(({ type }) => type === 'scrap');
       if (scrap && this.target !== scrap.mesh.position) this.guide(scrap.mesh.position);
     }
 
-    if (phase === 0 && this.time > 150 && isNearVip) this.enterPhase(1);
-    else if (phase === 1 && this.time > 400) this.enterPhase(2);
-    else if (phase === 2 && this.time > 330) this.enterPhase(3);
+    // Cada momento espera a que termine la frase anterior
+    const isTold = this.radio.isQuiet;
+    if (phase === 0 && this.time > 150 && isTold && isNearVip) this.enterPhase(1);
+    else if (phase === 1 && this.time > 300 && isTold) this.enterPhase(2);
+    else if (phase === 2 && this.time > 240 && isTold) this.enterPhase(3);
     else if (phase === 3 && !this.alive.length) this.enterPhase(4);
-    else if (phase === 4 && (this.time > 900 || (this.time > 260 && game.progress.scrap > this.scrapBefore))) this.enterPhase(5);
-    else if (phase === 5 && ((black.wasHit && this.time > 150) || this.time > 520)) this.enterPhase(6);
-    else if (phase === 6 && this.time > 240) this.enterPhase(7);
+    else if (phase === 4 && isTold && (this.time > 900 || (this.time > 260 && game.progress.scrap > this.scrapBefore))) this.enterPhase(5);
+    else if (phase === 5 && isTold && ((black.wasHit && this.time > 300) || this.time > 640)) this.enterPhase(6);
+    else if (phase === 6 && this.time > 200 && isTold) this.enterPhase(7);
     else if (phase === 7 || phase === 8) {
-      this.still = world.gap(asteria, this.here) > this.startGap - 70 ? this.still + 1 : 0;
+      if (isTold && !this.isTold) {
+        this.isTold = true;
+        this.setGoal('Lleva la nave VIP a Asteria Prime');
+        this.guide('Asteria Prime');
+        this.startGap = world.gap(asteria, this.here);
+        this.arenaGap = world.gap(this.arena, this.here);
+      }
+      // Obedeció: va hacia Asteria o al menos se aleja de la pelea
+      const isLeaving = this.isTold && (world.gap(asteria, this.here) < this.startGap - 12 || world.gap(this.arena, this.here) > this.arenaGap + 30);
+      if (!this.taken && isLeaving) this.takeRhea();
+      this.still = this.isTold && !this.taken ? this.still + 1 : 0;
       if (phase === 7 && this.still > 720) {
         this.still = 0;
         this.enterPhase(8);
@@ -1157,8 +1257,9 @@ class Saga {
         this.fail('Te quedaste y Rhea no pudo aguantar');
         return;
       }
-      if (rhea.gap(this.here) > 230) {
+      if (rhea.gone || rhea.gap(this.here) > 230) {
         this.menace = false;
+        this.watch = null;
         this.hint();
       }
       if (game.gapTo(game.findPlanetByName('Asteria Prime')) < 40) this.enterPhase(9);
@@ -1177,40 +1278,118 @@ class Saga {
     rhea.shoot(hers.data, 0x7af6ff);
     game.world.hit(hers.data.id, hers.data.maxHp * 0.09, 'rhea', { type: 'energy' });
   }
-  // La negra avanza hacia la nave VIP hasta que Rhea se le cruza. Después giran una alrededor de la otra
+  // La nave negra pelea como el Contramaestre Keth: ronda, dispara en abanico, se detiene, apunta y embiste.
+  // Primero amenaza a la nave VIP. Cuando Rhea se le cruza, pelean las dos solas, y al final la engancha y se la lleva
   moveBlack() {
     const { black, rhea, vip, game, phase } = this;
-    const { tick } = game;
-    if (phase < 7) {
-      if (black.gap(vip) > 66) black.go(vip, 0.42);
-      else black.drift();
-      black.aim(vip);
-      if (tick % 50 === 0 && black.gap(vip) < 95) {
-        black.shoot(vip, 0xff3a4a);
-        ShipFactory.flash(vip.mesh, 0.5);
-      }
-      const { x, z } = vip;
-      const middle = { x: x + game.world.wrap(black.x - x) * 0.45 + Math.sin(tick / 50) * 9, z: z + game.world.wrap(black.z - z) * 0.45 + Math.cos(tick / 50) * 9 };
-      rhea.go(middle, 0.9);
-      rhea.aim(black);
-      if (tick % 34 === 0) rhea.shoot(black, 0x7af6ff);
+    const { tick, world } = game;
+    if (this.taken) {
+      this.towRhea();
       return;
     }
-    // Rhea se la lleva hacia un costado, lejos del camino y del sol
-    this.arena ??= [95, -95]
+    if (phase < 7) {
+      if (black.gap(vip) > 62) black.go(vip, 0.5, 0.03);
+      else black.go({ x: black.x + Math.cos(tick / 70) * 20, z: black.z + Math.sin(tick / 70) * 20 }, 0.16, 0.03);
+      black.aim(vip);
+      if (tick % 110 === 0 && black.gap(vip) < 95) {
+        black.fan(vip, 0xff3a4a);
+        ShipFactory.flash(vip.mesh, 0.5);
+      }
+      const middle = {
+        x: vip.x + world.wrap(black.x - vip.x) * 0.42 + Math.sin(tick / 60) * 10,
+        z: vip.z + world.wrap(black.z - vip.z) * 0.42 + Math.cos(tick / 60) * 10
+      };
+      rhea.go(middle, 0.9);
+      rhea.aim(black);
+      if (tick % 40 === 0) rhea.shoot(black, 0x7af6ff);
+      return;
+    }
+    // Rhea se la lleva hacia un costado, lejos del camino y del sol, pero a la vista
+    this.arena ??= [40, -40]
       .map((side) => ({ x: black.x - Math.sin(this.way) * side, z: black.z + Math.cos(this.way) * side }))
       .sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z))[0];
-    const turn = tick / 55;
-    const spot = (phaseShift, reach) => ({ x: this.arena.x + Math.cos(turn + phaseShift) * reach, z: this.arena.z + Math.sin(turn + phaseShift) * reach });
-    rhea.go(spot(0, 24), 1);
-    black.go(spot(Math.PI, 24), 1);
-    rhea.aim(black);
-    black.aim(rhea);
-    if (tick % 26 === 0) rhea.shoot(black, 0x7af6ff);
-    if (tick % 31 === 0) {
-      black.shoot(rhea, 0xff3a4a);
-      if (tick % 62 === 0) ShipFactory.flash(rhea.mesh, 0.6);
+    const { arena } = this;
+    this.watch = phase < 9 && rhea.gap(this.here) < 190 ? arena : null;
+    const time = this.duel++;
+    const turn = time / 70;
+    const spot = (shift, reach) => ({ x: arena.x + Math.cos(turn + shift) * reach, z: arena.z + Math.sin(turn + shift) * reach });
+    const beat = (time + 170) % 330; // empieza por la embestida
+    if (beat < 170) {
+      // Se miden: giran una frente a la otra
+      black.go(spot(Math.PI, 23), 0.85, 0.04);
+      rhea.go(spot(0, 23), 0.95, 0.06);
+      black.aim(rhea);
+      rhea.aim(black);
+      if (tick % 28 === 0) rhea.shoot(black, 0x7af6ff);
+      if (beat === 60 || beat === 125) black.fan(rhea, 0xff3a4a);
+    } else if (beat < 225) {
+      // Se detiene y apunta
+      if (beat === 170) {
+        this.charge = Math.atan2(world.wrap(rhea.x - black.x), world.wrap(rhea.z - black.z));
+        game.createLane({ data: { x: black.mesh.position.x, z: black.mesh.position.z, fx: 0 }, health: 1 }, this.charge, 55);
+        game.audioManager.play('warn', { at: black.mesh.position, volume: 0.6, rate: 0.75 });
+      }
+      black.drift(0.93);
+      black.look = this.charge;
+      ShipFactory.setTint(black.mesh, 0x5a0a00);
+      if (beat < 208) rhea.go({ x: rhea.x + Math.cos(turn) * 8, z: rhea.z + Math.sin(turn) * 8 }, 0.3);
+      else rhea.lunge(this.charge + Math.PI / 2, 1.7); // esquiva en el último momento
+    } else if (beat < 262) {
+      black.lunge(this.charge, 2.1);
+      ShipFactory.setTint(black.mesh, 0x5a0a00);
+      rhea.go({ x: rhea.x + Math.sin(this.charge + Math.PI / 2) * 30, z: rhea.z + Math.cos(this.charge + Math.PI / 2) * 30 }, 1.1);
+      if (!this.grazed && black.gap(rhea) < 15) {
+        this.grazed = true;
+        ShipFactory.flash(rhea.mesh, 1);
+        game.createExplosion(rhea.mesh.position, 6, 0x7af6ff);
+        game.audioManager.playExplosion(0.8, rhea.mesh.position);
+      }
+    } else {
+      // Frena y da la vuelta: Rhea le dispara por la espalda
+      this.grazed = false;
+      ShipFactory.setTint(black.mesh, null);
+      black.drift(0.95);
+      black.aim(rhea);
+      rhea.go(spot(0, 21), 1, 0.06);
+      rhea.aim(black);
+      if (tick % 14 === 0) rhea.shoot(black, 0x7af6ff);
     }
+  }
+  // La nave VIP ya va lejos: la nave negra engancha a Rhea con un rayo y se la lleva
+  takeRhea() {
+    const { black, game } = this;
+    this.taken = 1;
+    ShipFactory.setTint(black.mesh, null);
+    black.fan(this.rhea, 0xff3a4a);
+    game.audioManager.play('emp', { volume: 0.7, rate: 0.6 });
+    this.radio.say([['Rhea', 'Me enganchó. No vuelvas por mí.']]);
+  }
+  towRhea() {
+    const { black, rhea, game } = this;
+    const time = this.taken++;
+    if (time === 230 && this.phase < 9) this.hint('Vuela sin disparar y la nave acelera sola');
+    if (time === 700) this.hint();
+    this.watch = time < 330 && this.phase < 9 && rhea.gap(this.here) < 210 ? rhea : null;
+    const away = Math.atan2(game.world.wrap(this.arena.x - this.vip.x), game.world.wrap(this.arena.z - this.vip.z));
+    const from = { x: rhea.x + Math.sin(away) * 20, z: rhea.z + Math.cos(away) * 20 };
+    if (time < 70) {
+      black.go(from, 0.9, 0.05);
+      rhea.go({ x: rhea.x + Math.sin(time / 5) * 5, z: rhea.z + Math.cos(time / 4) * 5 }, 0.2, 0.1); // forcejea
+      black.aim(rhea);
+    } else {
+      black.go({ x: black.x + Math.sin(away) * 200, z: black.z + Math.cos(away) * 200 }, time < 230 ? 0.3 : 1.8, 0.025);
+      const gap = rhea.gap(black);
+      if (gap > 17) rhea.go(black, Math.max(0.5, Math.hypot(black.vx, black.vz) + (gap - 17) * 0.04), 0.1);
+      else rhea.drift();
+    }
+    if (time > 8 && time % 4 === 0) {
+      game.flashBeam(black.mesh.position, rhea.mesh.position, 0.45, 0xff3a4a, 7);
+      if (time % 24 === 0) ShipFactory.flash(rhea.mesh, 0.5);
+    }
+    if (time < 520) return;
+    this.watch = null;
+    this.leave(black, null, 1);
+    this.leave(rhea, null, 1);
   }
   // En el tutorial no se puede entrar a otro lado, y en medio de una escolta o un rescate no se aterriza
   canLand(planet) {
@@ -1225,7 +1404,8 @@ class Saga {
     const { progress } = game;
     document.getElementById('sagaSkip').hidden = true;
     progress.scrap = Math.max(progress.scrap, UPGRADE_COSTS[0] + 10);
-    if (this.vip) this.leave(this.vip, null, 200);
+    this.closeLens();
+    [this.vip, this.rhea, this.black].forEach((actor) => actor && !actor.leaving && this.leave(actor, null, 200));
     this.menace = false;
     this.next();
   }
@@ -1235,6 +1415,7 @@ class Saga {
     this.radio.clear();
     this.hint();
     this.menace = false;
+    this.closeLens();
     const { center, config } = game.findPlanetByName('Asteria Prime');
     game.jumpSky(game.playerShip.position, { x: center.x, z: center.z });
     game.playerShip.position.set(center.x + config.radius + 20, 5, center.z);

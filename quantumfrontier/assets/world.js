@@ -27,16 +27,27 @@
   const seen = (dx, dz) => Math.hypot(dx, dz * TILT);
 
   // ---------- Niveles ----------
-  // Cada nivel multiplica por POWER_STEP el daño, el casco y el escudo, del piloto y de los enemigos por igual: a la par, una pelea
-  // cuesta siempre parecido, y diez niveles de diferencia se notan mucho. GEAR es lo que se espera que sumen el taller y los
-  // artefactos a esa altura: sin mejorar el equipo no alcanza con el nivel
+  // Cada nivel multiplica por POWER_STEP el daño, el casco y el escudo del piloto. Los enemigos crecen con FOE_STEP hasta FOE_PEAK,
+  // el doble de rápido, y desde ahí al mismo ritmo que el piloto: la ventaja que sacan (edgeOf) llega a 1,6 y no sigue subiendo.
+  // GEAR es lo que se espera que sumen el taller y los artefactos a esa altura
   const TOP_FOE = 100; // nivel máximo de planetas y enemigos
   const TOP_PILOT = 150;
-  const POWER_STEP = 1.04;
+  const POWER_STEP = 1.02;
+  const FOE_STEP = 1.04;
+  const FOE_PEAK = 25;
+  const FOE_EASE = 60; // en el último sistema la ventaja afloja, hasta quedar a la par en nivel 100: ahí ya hay ácido, descargas y dos bandos
+  const HULL_EDGE = 0.5; // parte de esa ventaja que va a la vida: que sean peligrosos antes que largos de derribar
+  const BOSS_EDGE = 0.5; // y la que les toca a los jefes, en todo. 0: a la par del piloto
+  const TITAN_EASE = 0.7; // los dos superjefes ya eran los más duros: se compensa que subir de nivel ahora ayude menos
   const GEAR = { hp: 0.2, damage: 0.045 }; // cuánto suma cada nivel a la vida y al daño enemigos, aparte de POWER_STEP
   const powerOf = (level) => POWER_STEP ** (level - 1);
-  const foeHp = (base, level) => Math.round(base * powerOf(level) * (1 + (level - 1) * GEAR.hp));
-  const foeDamage = (base, level) => Math.round(base * powerOf(level) * (1 + (level - 1) * GEAR.damage));
+  const edgeOf = (level) => (FOE_STEP / POWER_STEP) ** (Math.min(level, FOE_PEAK) - 1 - Math.max(0, level - FOE_EASE) * 0.6);
+  const foeHp = (base, level, share = 1) => Math.round(base * powerOf(level) * edgeOf(level) ** share * (1 + (level - 1) * GEAR.hp));
+  const foeDamage = (base, level, share = 1) => Math.round(base * powerOf(level) * edgeOf(level) ** share * (1 + (level - 1) * GEAR.damage));
+  // Fiereza, de 0 a 1: los primeros planetas son para aprender y desde ahí los enemigos vuelan y apuntan cada vez mejor.
+  // Se nota en stepAttack: adelantan el tiro a quien se mueve, disparan de más lejos y más seguido, van más rápido y rodean.
+  const FIERCE = { from: 3, to: 30 };
+  const fierceOf = (level) => Math.max(0, Math.min(1, (level - FIERCE.from) / (FIERCE.to - FIERCE.from)) - Math.max(0, level - FOE_EASE) * 0.01);
   const foeScrap = (base, level) => Math.round(base * (1 + (level - 1) * 0.22));
 
   // Tipos de daño y clases de nave: cada clase es débil a uno y resiste otro
@@ -95,6 +106,7 @@
     white: { name: 'Enana blanca', crash: 0.7, burn: 0.07, heat: 1.9, pull: 0.07 },
     green: { name: 'Estrella verde', crash: 0.55, burn: 0.09, heat: 1.5 }
   };
+  const SHOT_SPEED = 1.5; // el de CONFIG.bullet.enemySpeed
   const SUN_SPEED = 0.05; // giran todos juntos alrededor del centro
   const sun = (kind, radius, distance = 0, start = 0) => ({ kind, radius, distance, start });
 
@@ -349,6 +361,7 @@
       this.half = this.system.half;
       this.ticks = 0;
       this.events = [];
+      this.trails = new Map(); // por dónde vienen los jugadores, para adelantarles el tiro
       this.enemies = [];
       this.suns = this.system.suns.map((config) => ({ ...SUNS[config.kind], ...config, x: 0, z: 0, flaring: 0 }));
       const [away, side] = this.system.station;
@@ -381,7 +394,7 @@
           this.addEnemy(planet, {
             ...stats,
             type,
-            hp: foeHp(stats.hp, level),
+            hp: foeHp(stats.hp, level, HULL_EDGE),
             shotDamage: foeDamage(stats.weapon === 'heavy' ? 40 : 15, level),
             score: stats.score * level,
             scrap: foeScrap(stats.scrap, level),
@@ -396,6 +409,7 @@
       this.planets.forEach((planet) => {
         const { level, config } = planet;
         const isTitan = Boolean(config.boss.titan);
+        const ease = isTitan ? TITAN_EASE : 1;
         planet.boss = this.addEnemy(planet, {
           boss: true,
           titan: isTitan,
@@ -405,12 +419,12 @@
           ship: config.boss.ship,
           name: config.boss.name,
           cls: config.boss.cls,
-          hp: foeHp(BOSS.hp, level) * (isTitan ? 3 : 1),
+          hp: Math.round(foeHp(BOSS.hp, level, BOSS_EDGE) * (isTitan ? 3 : 1) * ease),
           speed: BOSS.speed,
           range: isTitan ? 90 : BOSS.range,
           weapon: 'boss',
-          shotDamage: foeDamage(20, level),
-          zoneDamage: foeDamage(120, level),
+          shotDamage: Math.round(foeDamage(20, level, BOSS_EDGE) * ease),
+          zoneDamage: Math.round(foeDamage(120, level, BOSS_EDGE) * ease),
           score: BOSS.score * level * (isTitan ? 5 : 1),
           scrap: foeScrap(BOSS.scrap, level) * (isTitan ? 3 : 1),
           angle: 0,
@@ -446,6 +460,9 @@
         hitBy: new Set(),
         players: 1,
         sent: '',
+        vx: 0, // con qué velocidad viene: dobla y frena de a poco
+        vz: 0,
+        fierce: fierceOf(planet.level),
         ...props
       };
       this.enemies.push(enemy);
@@ -464,7 +481,7 @@
           return this.addEnemy(front, {
             ...stats,
             type,
-            hp: foeHp(stats.hp, level),
+            hp: foeHp(stats.hp, level, HULL_EDGE),
             shotDamage: foeDamage(stats.weapon === 'heavy' ? 40 : 15, level),
             score: stats.score * level,
             scrap: foeScrap(stats.scrap, level),
@@ -567,6 +584,7 @@
     step(targets) {
       this.ticks++;
       this.updateOrbits();
+      targets.forEach((t) => this.track(t));
       const active = targets.filter((t) => t.active && !this.isSafe(t.x, t.z));
       // Los enemigos también pelean con la patrulla que los persigue
       this.patrol.forEach((ship) => {
@@ -582,6 +600,28 @@
       this.stepShots();
       this.planets.forEach((planet) => this.stepPlanet(planet, targets));
       this.stepFronts(targets);
+    }
+
+    // Velocidad de un jugador. En el servidor su posición llega cada varios pasos: se mide entre una y otra
+    track(target) {
+      const trail = this.trails.get(target.id);
+      if (!trail || this.ticks < trail.tick) {
+        this.trails.set(target.id, { x: target.x, z: target.z, tick: this.ticks, vx: 0, vz: 0 });
+        return;
+      }
+      const steps = this.ticks - trail.tick;
+      const dx = this.wrap(target.x - trail.x);
+      const dz = this.wrap(target.z - trail.z);
+      const moved = Math.hypot(dx, dz);
+      if (moved > 0.001 && steps > 0) {
+        const isJump = moved / steps > 5; // reapareció o usó un salto
+        const mix = steps > 3 ? 0.6 : 0.15;
+        trail.vx += ((isJump ? 0 : dx / steps) - trail.vx) * mix;
+        trail.vz += ((isJump ? 0 : dz / steps) - trail.vz) * mix;
+        Object.assign(trail, { x: target.x, z: target.z, tick: this.ticks });
+      } else if (steps > 30) trail.vx = trail.vz = 0;
+      target.vx = trail.vx;
+      target.vz = trail.vz;
     }
 
     // La batalla del centro solo corre cuando hay alguien cerca para verla
@@ -701,6 +741,7 @@
       enemy.maxHp = maxHp;
       enemy.hp = hp;
       enemy.state = ORBIT;
+      enemy.vx = enemy.vz = 0;
       enemy.emp = 0;
       enemy.burst = 0;
       enemy.action = null;
@@ -741,7 +782,7 @@
       const { planet } = enemy;
       const fromHome = seen(this.wrap(enemy.x - planet.x), this.wrap(enemy.z - planet.z));
       const leash = planet.config.radius + (enemy.boss ? BOSS_LEASH : CHASE_LEASH);
-      const sight = target?.planet ? CHASE : enemy.range; // las flotas en guerra se ven de lejos
+      const sight = target?.planet ? CHASE : enemy.range + 35 * enemy.fierce; // las flotas en guerra se ven de lejos
       if (distance < sight * (enemy.state === RETREAT ? 0.8 : 1) && fromHome < leash * 0.8) enemy.state = ATTACK;
       if (enemy.state === ATTACK && (distance > CHASE || fromHome > leash)) {
         enemy.state = RETREAT;
@@ -757,16 +798,27 @@
         this.stepAction(enemy, target);
         return;
       }
+      const { fierce } = enemy;
       const near = enemy.titan ? 36 : enemy.boss ? 22 : target.planet ? 20 : 6;
       let dx = this.wrap(target.x - enemy.x) / (distance || 1);
       let dz = this.wrap(target.z - enemy.z) / (distance || 1);
-      const aim = Math.atan2(dx, dz);
-      const pace = enemy.speed * (distance > 34 ? CHASE_SPEED : 1) * (enemy.raging ? 1.35 : 1);
+      const aim = this.aimAt(enemy, target, distance);
+      const pace = enemy.speed * (distance > 34 ? CHASE_SPEED : 1) * (enemy.raging ? 1.35 : 1) * (1 + 0.35 * fierce);
       let speed = Math.min(pace, Math.max(0, distance - near * 0.7));
       if (distance <= near) {
         // Muy cerca: gira alrededor del objetivo
         [dx, dz] = [-dz, dx];
         speed = enemy.speed * 0.7;
+      } else if (!enemy.boss && fierce > 0.1 && distance < 90) {
+        // Cada una va hacia un costado distinto, para no llegar todas juntas de frente
+        const side = enemy.id * 2.4;
+        const wide = Math.min(26, distance * 0.6) * Math.min(1, fierce * 2);
+        dx = this.wrap(target.x + Math.cos(side) * wide - enemy.x);
+        dz = this.wrap(target.z + Math.sin(side) * wide - enemy.z);
+        const away = Math.hypot(dx, dz) || 1;
+        speed = Math.min(speed, away * 0.12);
+        dx /= away;
+        dz /= away;
       }
       // Separación entre naves de la misma guardia
       this.enemies.forEach((other) => {
@@ -780,23 +832,38 @@
         dz += (oz / d) * push;
       });
       const length = Math.hypot(dx, dz) || 1;
-      enemy.x += (dx / length) * speed;
-      enemy.z += (dz / length) * speed;
+      this.glide(enemy, (dx / length) * speed, (dz / length) * speed);
       enemy.r = aim;
       this.keepOutside(enemy);
 
       enemy.cooldown--;
+      const reach = 32 + 30 * fierce;
       if (enemy.boss) this.stepBoss(enemy, target, aim);
       else if (enemy.burst > 0) {
         if (enemy.cooldown % 6 === 0) {
           enemy.burst--;
           this.shoot(enemy, aim, target);
         }
-      } else if (enemy.cooldown <= 0 && distance < 32 && distance > 3) {
+      } else if (enemy.cooldown <= 0 && distance < reach && distance > 3) {
         this.shoot(enemy, aim, target);
-        enemy.cooldown = COOLDOWN[enemy.weapon];
-        if (enemy.weapon === 'burst') enemy.burst = 2;
+        enemy.cooldown = Math.round(COOLDOWN[enemy.weapon] * (1 - 0.3 * fierce));
+        if (enemy.weapon === 'burst') enemy.burst = fierce > 0.6 ? 3 : 2;
       }
+    }
+    // Hacia dónde disparar: con más fiereza, adonde va a estar el objetivo y no adonde está
+    aimAt(enemy, target, distance) {
+      const lead = Math.min(1, enemy.fierce * 1.7) * Math.min(60, distance / SHOT_SPEED);
+      return Math.atan2(
+        this.wrap(target.x - enemy.x) + (target.vx || 0) * lead,
+        this.wrap(target.z - enemy.z) + (target.vz || 0) * lead
+      );
+    }
+    // Cambia de velocidad de a poco, así doblan en vez de saltar de un rumbo a otro
+    glide(enemy, vx, vz) {
+      enemy.vx += (vx - enemy.vx) * 0.12;
+      enemy.vz += (vz - enemy.vz) * 0.12;
+      enemy.x += enemy.vx;
+      enemy.z += enemy.vz;
     }
 
     // Abanico de disparos y, cada tanto, el siguiente ataque de su lista
@@ -878,9 +945,16 @@
       if (action.kind === 'charge') {
         boss.r = action.aim;
         if (action.t > CHARGE_WINDUP) {
-          boss.x += Math.sin(action.aim) * 2;
-          boss.z += Math.cos(action.aim) * 2;
+          // Toma envión en vez de arrancar de golpe
+          const speed = Math.min(2.2, 0.5 + (action.t - CHARGE_WINDUP) * 0.2);
+          boss.vx = Math.sin(action.aim) * speed;
+          boss.vz = Math.cos(action.aim) * speed;
+          boss.x += boss.vx;
+          boss.z += boss.vz;
           this.keepOutside(boss);
+        } else {
+          boss.x += boss.vx *= 0.93;
+          boss.z += boss.vz *= 0.93;
         }
         if (action.t >= CHARGE_WINDUP + 35) boss.action = null;
         return;
@@ -916,6 +990,7 @@
       const dx = this.wrap(home.x - enemy.x);
       const dz = this.wrap(home.z - enemy.z);
       const distance = Math.hypot(dx, dz);
+      enemy.vx = enemy.vz = 0;
       // Más rápido que su punto de patrulla, que se mueve con el planeta. De lejos vuelve más ligero
       const speed = 0.3 + Math.min(0.6, distance / 300) + ORBIT_SPEED + (enemy.spin * enemy.orbit) / TILT;
       if (distance <= speed * 2) {
@@ -1081,6 +1156,7 @@
     POWER_STEP,
     powerOf,
     planetLevel,
+    fierceOf,
     freedIn,
     SAFE_RADIUS,
     TILT,

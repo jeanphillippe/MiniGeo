@@ -1443,6 +1443,8 @@ const UPGRADES = {
 };
 const UPGRADE_COSTS = [40, 80, 150, 260, 420, 700, 1100, 1700, 2600, 3900, 5600, 8000];
 const WEAPON_PRICE = 350;
+// Diferencia de nivel con un enemigo. free: niveles sin efecto. taken y dealt: cuánto sube lo que pega y baja lo que recibe por cada uno más
+const LEVEL_GAP = { free: 3, taken: 0.1, dealt: 0.07 };
 
 // Progreso del jugador, guardado en este navegador
 class Progress {
@@ -1633,11 +1635,12 @@ class PlanetMenu {
       loadout: () => this.gear.render(),
       book: () => this.game.book.rows(this)
     }[this.tab];
+    // Antes de salir: si quedaba la forma de Equipo, Historia se veía con los textos encimados
+    document.getElementById('dialogueBox').classList.toggle('gear', this.tab === 'loadout');
     if (!rows) return;
     // Al tocar un botón la lista se arma de nuevo: queda en el mismo lugar
     const place = this.panel.dataset.tab === this.tab ? this.panel.scrollTop : 0;
     this.panel.dataset.tab = this.tab;
-    document.getElementById('dialogueBox').classList.toggle('gear', this.tab === 'loadout');
     this.panel.replaceChildren(...rows());
     this.panel.scrollTop = place;
     this.gear.restore();
@@ -1682,7 +1685,8 @@ class PlanetMenu {
     if (mission) {
       const active = Progress.findMission(mission);
       const count = active.type === 'kill' ? ` (${mission.done}/${active.count})` : '';
-      rows.push(this.row('Trabajo en curso', active.text + count, 'Dejar', () => game.dropMission()));
+      const isDone = game.isMissionDone();
+      rows.push(this.row(isDone ? `Listo: se cobra en ${mission.planet} o en la estación` : 'Trabajo en curso', active.text + count, 'Dejar', () => game.dropMission()));
     }
     this.services.missions.forEach((item) => {
       if (mission?.id === item.id) return;
@@ -1694,10 +1698,11 @@ class PlanetMenu {
 
   openStation(tab = 'armory') {
     this.setTabs([
+      ...(tab === 'story' ? [['story', 'Historia']] : []),
       ['armory', 'Armería'],
       ['workshop', 'Taller'],
       ['loadout', 'Equipo'],
-      ['book', 'Diario'],
+      ...(tab === 'story' ? [] : [['book', 'Diario']]), // con Historia no entran todas en un celular
       ['map', 'Mapa']
     ]);
     this.show(tab);
@@ -2364,11 +2369,19 @@ class SpaceShooter {
     this.setText('dialogueTitle', name);
     this.setText('takeOffBtn', isStation ? 'Salir' : 'Despegar');
     this.progress.save();
+    this.collectMission(name, isStation);
     if (isStation) {
-      this.openStarMap();
-      return;
-    }
-    this.showPlanetStory(name);
+      const scene = this.saga.docked();
+      if (!scene) {
+        this.openStarMap();
+        return;
+      }
+      this.planetMenu.openStation('story');
+      this.setAction(null);
+      this.setText('chapterTitle', scene.title);
+      this.typeWriter(scene.text.join('\n\n'), 'dialogueText');
+      this.progress.save();
+    } else this.showPlanetStory(name);
     document.getElementById('dialogueSystem').classList.remove('hidden');
   }
   // La estación abre en el mapa estelar. Desde ahí se pasa a la armería, el taller o el equipo
@@ -2385,13 +2398,16 @@ class SpaceShooter {
   }
   typeWriter(text, elementId) {
     const element = document.getElementById(elementId);
+    const showMore = () => element.classList.toggle('more', element.scrollHeight - element.scrollTop - element.clientHeight > 12);
+    element.onscroll = showMore;
     clearInterval(this.typewriterTimer);
     element.textContent = '';
+    element.scrollTop = 0;
     const start = Date.now();
     this.typewriterTimer = setInterval(() => {
       const index = Math.ceil((Date.now() - start) / this.typewriterSpeed);
       element.textContent = text.slice(0, index);
-      element.scrollTop = element.scrollHeight;
+      showMore();
       if (index >= text.length) clearInterval(this.typewriterTimer);
     }, this.typewriterSpeed);
   }
@@ -2810,6 +2826,7 @@ class SpaceShooter {
     if (keys.KeyA || keys.ArrowLeft || touchControls.moveX < -0.3) moveX -= 1;
     if (keys.KeyD || keys.ArrowRight || touchControls.moveX > 0.3) moveX += 1;
     this.updateCruise(moveX || moveZ);
+    if (this.saga.holdsSpeed) this.cruise = 0;
     const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
     const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise);
     if (moveX || moveZ) {
@@ -2844,6 +2861,7 @@ class SpaceShooter {
   createEnemyBullet({ id, x, z, a, d }) {
     const enemy = this.enemies[id];
     const { boss, side } = enemy.data;
+    d *= this.threatOf(enemy);
     const mesh = createEnemyShot(boss, side);
     mesh.position.set(x, 5, z);
     const velocity = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(CONFIG.bullet.enemySpeed);
@@ -3004,9 +3022,9 @@ class SpaceShooter {
     this.audioManager.playCollision(position);
     if (enemy.dash) {
       this.playerVelocity.copy(position).sub(enemy.mesh.position).setY(0).normalize().multiplyScalar(2);
-      this.damagePlayer(enemy.data.zoneDamage, `Embestida de ${enemy.name}`);
+      this.damagePlayer(enemy.data.zoneDamage * this.threatOf(enemy), `Embestida de ${enemy.name}`);
     } else {
-      this.damagePlayer(enemy.data.shotDamage * (enemy.data.boss ? 2 : 0.7), `Choque con ${enemy.name}`);
+      this.damagePlayer(enemy.data.shotDamage * (enemy.data.boss ? 2 : 0.7) * this.threatOf(enemy), `Choque con ${enemy.name}`);
     }
   }
   updateBackground() {
@@ -3289,8 +3307,9 @@ class SpaceShooter {
     const goal = progress.mission && Progress.findMission(progress.mission);
     document.getElementById('missionHud').classList.toggle('hidden', !goal);
     if (goal) {
-      this.setText('missionText', goal.text);
-      this.setText('missionCount', goal.type === 'kill' ? `${progress.mission.done} de ${goal.count}` : '');
+      const isDone = this.isMissionDone();
+      this.setText('missionText', isDone ? `Cobra el trabajo en ${progress.mission.planet} o en la estación` : goal.text);
+      this.setText('missionCount', goal.type === 'kill' && !isDone ? `${progress.mission.done} de ${goal.count}` : '');
     }
 
     // Último golpe recibido y qué lo causó
@@ -3663,6 +3682,14 @@ class SpaceShooter {
     if (this.isBossNear) return quiet < 900;
     return quiet < 300 && this.tick - since < 3600;
   }
+  // Pelear contra algo de más nivel que uno pesa de los dos lados: pega más y se le hace menos daño.
+  // Hasta LEVEL_GAP.free niveles no cambia nada: la historia se puede seguir sin juntar experiencia aparte
+  levelGap(level) {
+    return Math.max(0, level - this.progress.level - LEVEL_GAP.free);
+  }
+  threatOf(enemy) {
+    return 1 + LEVEL_GAP.taken * this.levelGap(enemy.data.level);
+  }
   damageEnemy(enemy, amount, weapon = {}, silent = false) {
     if (enemy.health <= 0) return;
     const { type = 'kinetic', dot = 0 } = weapon;
@@ -3672,8 +3699,9 @@ class SpaceShooter {
     let edge = 1;
     if (enemy.health > enemy.data.maxHp * 0.75) edge += stats.first;
     if (this.playerShip.position.distanceTo(enemy.mesh.position) < 26 + enemy.hitRadius) edge += stats.close;
-    amount *= edge;
-    const dotDamage = dot && this.playerDamage(dot, weapon) * (1 + stats.dot);
+    const against = 1 / (1 + LEVEL_GAP.dealt * this.levelGap(enemy.data.level));
+    amount *= edge * against;
+    const dotDamage = dot && this.playerDamage(dot, weapon) * (1 + stats.dot) * against;
     if (this.net.connected && !enemy.data.local) this.net.hit(enemy.id, amount, type, dotDamage);
     else this.world.hit(enemy.id, amount, 'me', { type, dot: dotDamage });
     const factor = QFWorld.effectiveness(enemy.data.cls, type);
@@ -3778,7 +3806,9 @@ class SpaceShooter {
   followPlayer() {
     const { x, y, z } = this.playerShip.position;
     const isLanding = this.landingState !== 'none' && this.landingState !== 'warp';
-    this.lookAtGround(x, isLanding ? z - (y - 5) : z);
+    const lens = !isLanding && !this.warp && this.saga?.lens;
+    if (lens) this.lookAtGround(x + lens.x, z + lens.z);
+    else this.lookAtGround(x, isLanding ? z - (y - 5) : z);
   }
 
   // El mapa da la vuelta: lleva una posición al lado que queda más cerca de la nave
@@ -4083,8 +4113,27 @@ class SpaceShooter {
     if (!mission) return;
     const goal = Progress.findMission(mission);
     if (goal.type !== type || goal.target !== target) return;
+    const total = goal.count || 1;
+    if (mission.done >= total) return; // ya está: falta cobrarlo
     mission.done++;
-    if (mission.done < (goal.count || 1)) return;
+    if (mission.done < total) return;
+    this.progress.save();
+    if (type === 'visit') {
+      this.collectMission(null, true); // se cumple aterrizando
+      return;
+    }
+    this.showNotification(`Trabajo listo: cóbralo en ${mission.planet} o en la estación`, true);
+    this.audioManager.chime([1, 3, 5], 0.08);
+  }
+  isMissionDone() {
+    const { mission } = this.progress;
+    return Boolean(mission) && mission.done >= (Progress.findMission(mission).count || 1);
+  }
+  // Los trabajos se cobran al aterrizar en el planeta que los dio o al entrar a la estación
+  collectMission(place, isStation) {
+    const { mission } = this.progress;
+    if (!this.isMissionDone() || (!isStation && place !== mission.planet)) return;
+    const goal = Progress.findMission(mission);
     this.progress.mission = null;
     this.addScrap(goal.reward);
     this.showNotification(`Trabajo terminado: +${goal.reward} de chatarra`, true);
@@ -4138,7 +4187,7 @@ class SpaceShooter {
       radius: r,
       life: t,
       total: t,
-      damage: d,
+      damage: d * this.threatOf(enemy),
       origin,
       source
     });

@@ -92,7 +92,8 @@
     mortar: { name: 'Mortero', tip: 'Los proyectiles caen donde está la marca' },
     storm: { name: 'Tormenta', tip: 'Los rayos caen en las marcas violetas' },
     grid: { name: 'Red iónica', tip: 'Un anillo de rayos te rodea: escapa entre dos marcas' },
-    flood: { name: 'Marea ácida', tip: 'Donde cae queda ácido: no te quedes ahí' }
+    flood: { name: 'Marea ácida', tip: 'Donde cae queda ácido: no te quedes ahí' },
+    jump: { name: 'Salto', tip: 'Aparece donde está la marca y dispara en círculo' }
   };
   const CHARGE_WINDUP = 55;
 
@@ -116,6 +117,22 @@
     { name: 'Bastión', orbit: 90, angle: Math.PI, speed: 0.6, pace: 0.42, every: 55, damage: 30 },
     { name: 'Vigía', orbit: 62, angle: 1.4, speed: 1, pace: -0.5, every: 30, damage: 10 }
   ];
+
+  // ---------- Lo propio de cada mapa ----------
+  // Cada sistema suma algo nuevo (features, en SYSTEMS). Todo va lejos de las órbitas: en los bordes del mapa, que da la vuelta.
+  // La esquina de arriba a la derecha queda libre: en el mapa ampliado la tapa el botón de cerrar.
+  // haven: refugio, una segunda zona segura con dos naves de guardia y un mercado mejor que el del sistema
+  // tanker: da vueltas alrededor del refugio. Aguanta mucho, no se repara mientras lo peleen y persigue de lejos: se lo puede
+  //   llevar hasta la zona segura, entrar a recargar y volver a salir. escort: naves que llama con Refuerzos
+  // holes: agujeros negros. blobs: cuántos salen. to: agujero con el que está unido. tide: por momentos atrae mucho más
+  const HAVEN_PATROL = [
+    { name: 'Guardia', orbit: 84, angle: 0.6, speed: 0.8, pace: 0.4, every: 26, damage: 10 },
+    { name: 'Guardia', orbit: 84, angle: 0.6 + Math.PI, speed: 0.8, pace: 0.4, every: 26, damage: 10 }
+  ];
+  const TANKER = { hp: 2.2, speed: 0.34, range: 85, route: 330, chase: 270, leash: 780, linger: 1500, calm: 3 * 60 * 60, respawn: 15 * 60 * 60, scrap: 260 };
+  const BLOB = { hp: 520, speed: 0.42, range: 105, orbit: 88, chase: 260, leash: 400, respawn: 5 * 60 * 60, scrap: 60, jumpEvery: 270, jumpTime: 62 };
+  // crash: parte de la vida total que cuesta caer. reach: hasta dónde atrae, en radios. pull: gravedad en el borde
+  const HOLE = { radius: 26, reach: 10, pull: 0.17, crash: 0.35, slip: 0.08, tide: 24 };
 
   // guards: una letra de TYPES por nave
   const planet = (name, radius, distance, start, guards, boss) => ({ name, radius, distance, start, guards, boss });
@@ -189,6 +206,10 @@
       needs: ['helios'],
       suns: [sun('blue', 78)],
       station: [520, 2.5],
+      features: {
+        haven: { name: 'Refugio Nyx', at: [-1240, -1240] },
+        tanker: { name: 'Tanker', level: 18, cls: 'armored', attacks: ['mortar', 'charge'] }
+      },
       planets: [
         planet('Micelia', 50, 290, 2.4, 'ssssff', boss('Tejedora de Esporas', 'scout', 'light', 17, ['summon'])),
         planet('Fungaria', 44, 740, 0.4, 'ddddss', boss('Coloso de Ocre', 'heavy', 'armored', 9, ['charge', 'mortar'])),
@@ -220,6 +241,11 @@
       needs: ['vesper'],
       suns: [sun('orange', 58, 70), sun('white', 20, 130, 2.1), sun('red', 28, 140, 4.2)],
       station: [575, 0.6],
+      features: {
+        haven: { name: 'Refugio Keth', at: [-1330, -1330] },
+        tanker: { name: 'Tanker blindado', level: 55, cls: 'armored', attacks: ['summon', 'mortar', 'charge'], escort: 'hhii' },
+        holes: [{ at: [1350, 1350], level: 58, blobs: 2 }]
+      },
       planets: [
         planet(
           'Keth Menor',
@@ -265,6 +291,7 @@
       needs: ['nyx'],
       suns: [sun('white', 36)],
       station: [540, -2.3],
+      features: { holes: [{ at: [1190, 1190], level: 34, blobs: 2 }] },
       planets: [
         planet('Coralia', 44, 310, 4, 'ssssii', boss('Farera Coral', 'scout', 'light', 26, ['spiral', 'summon'])),
         planet('Sonara', 54, 770, 1.6, 'iiiidd', boss('Eco Mayor', 'interceptor', 'shielded', 27, ['storm', 'charge'])),
@@ -288,6 +315,12 @@
       needs: ['lyra'],
       suns: [sun('red', 66)],
       station: [560, 3.6],
+      features: {
+        holes: [
+          { at: [1240, 1240], level: 42, blobs: 1, to: 1 },
+          { at: [-1410, -260], level: 42, blobs: 1, to: 0 }
+        ]
+      },
       planets: [
         planet('Castra', 48, 330, 0.7, 'hhssss', boss('Custodio de Castra', 'heavy', 'armored', 29, ['mortar', 'summon'])),
         planet('Nimbra', 58, 800, 3.4, 'iiiippd', boss('Doctora Nimbra', 'purplediamond', 'shielded', 30, ['storm', 'spiral'])),
@@ -312,6 +345,11 @@
       still: true, // los soles no giran: cada bando tiene su lado del mapa
       suns: [sun('blue', 70, 1000, Math.PI), sun('green', 64, 1000, 0)],
       station: [1100, Math.PI / 2],
+      features: {
+        haven: { name: 'Refugio Vharok', at: [0, -1180] },
+        tanker: { name: 'Tanker de guerra', level: 82, cls: 'armored', attacks: ['summon', 'grid', 'mortar', 'charge'], escort: 'hhiipp' },
+        holes: [{ at: [1840, 1700], level: 86, blobs: 3, tide: true }]
+      },
       front: { away: 75, orbit: 24, guards: 'iipph', level: 70 },
       planets: [
         held('ion', 0, planet('Voltaria', 42, 270, 0.5, 'iiiipp', boss('Heraldo Ion', 'interceptor', 'shielded', 32, ['storm', 'charge']))),
@@ -366,9 +404,15 @@
       this.suns = this.system.suns.map((config) => ({ ...SUNS[config.kind], ...config, x: 0, z: 0, flaring: 0 }));
       const [away, side] = this.system.station;
       this.station = { x: Math.cos(side) * away, z: Math.sin(side) * away };
-      this.patrol = PATROL.map((config, id) => ({
+      const { haven, tanker, holes = [] } = this.system.features ?? {};
+      this.haven = haven ? { x: haven.at[0], z: haven.at[1], name: haven.name } : null;
+      this.havens = [this.station, this.haven].filter(Boolean); // zonas seguras
+      this.holes = holes.map((config) => ({ ...HOLE, ...config, x: config.at[0], z: config.at[1], surge: 0 }));
+      const guardians = [...PATROL.map((config) => [config, this.station]), ...(haven ? HAVEN_PATROL.map((config) => [config, this.haven]) : [])];
+      this.patrol = guardians.map(([config, base], id) => ({
         ...config,
         id,
+        base,
         damage: foeHp(config.damage, this.system.levels[0]),
         x: 0,
         z: 0,
@@ -434,7 +478,79 @@
         planet.boss.hp = 0; // aparece al caer la guardia
       });
       this.fronts = this.system.front ? this.createFronts(this.system.front) : [];
+      // Van al final por lo mismo: los números de los demás no cambian
+      this.lairs = [...this.holes.map((hole) => this.createNest(hole)), ...(tanker ? [this.createTanker(tanker)] : [])];
       this.updateOrbits();
+    }
+
+    // Los blobs giran alrededor de su agujero. Un planeta de mentira hace de punto de reunión, igual que en createFronts
+    createNest(hole) {
+      const { level } = hole;
+      const nest = { config: { name: 'Agujero negro', radius: 0 }, level, x: hole.x, z: hole.z, hole };
+      nest.ships = Array.from({ length: hole.blobs }, (_, slot) =>
+        this.addEnemy(nest, {
+          rogue: 'blob',
+          name: 'Blob',
+          ship: 'scout',
+          cls: ['shielded', 'light', 'armored'][slot % 3],
+          type: 'blob',
+          hp: foeHp(BLOB.hp, level, HULL_EDGE),
+          speed: BLOB.speed,
+          range: BLOB.range,
+          weapon: 'burst',
+          shotDamage: foeDamage(22, level),
+          zoneDamage: foeDamage(85, level),
+          score: 800 * level,
+          scrap: foeScrap(BLOB.scrap, level),
+          angle: (slot * Math.PI * 2) / hole.blobs,
+          orbit: BLOB.orbit,
+          spin: 0.22 / BLOB.orbit
+        })
+      );
+      return nest;
+    }
+    createTanker({ name, level, cls, attacks, escort = '' }) {
+      const { x, z } = this.haven;
+      const lair = { config: { name, radius: 0, boss: { name, attacks } }, level, x, z };
+      const tanker = this.addEnemy(lair, {
+        boss: true,
+        rogue: 'tanker',
+        titan: false,
+        raging: false,
+        type: 'boss',
+        ship: 'heavy',
+        name,
+        cls,
+        hp: Math.round(foeHp(BOSS.hp, level, BOSS_EDGE) * TANKER.hp),
+        speed: TANKER.speed,
+        range: TANKER.range,
+        weapon: 'boss',
+        shotDamage: foeDamage(36, level, BOSS_EDGE),
+        zoneDamage: foeDamage(130, level, BOSS_EDGE),
+        score: 3000 * level,
+        scrap: foeScrap(TANKER.scrap, level),
+        angle: 0,
+        orbit: TANKER.route,
+        spin: 0.13 / TANKER.route
+      });
+      // La escolta no vuela con él: aparece cuando pide refuerzos
+      [...escort].forEach((type) => {
+        const stats = TYPES[type];
+        this.addEnemy(lair, {
+          ...stats,
+          rogue: 'escort',
+          type,
+          hp: foeHp(stats.hp, level, HULL_EDGE),
+          shotDamage: foeDamage(stats.weapon === 'heavy' ? 40 : 15, level),
+          score: stats.score * level,
+          scrap: foeScrap(stats.scrap, level),
+          angle: 0,
+          orbit: TANKER.route,
+          spin: 0.13 / TANKER.route
+        }).hp = 0;
+      });
+      lair.ships = [tanker];
+      return lair;
     }
 
     addEnemy(planet, props) {
@@ -497,7 +613,7 @@
     }
 
     isSafe(x, z) {
-      return this.gap(this.station, { x, z }) < SAFE_RADIUS;
+      return this.havens.some((base) => this.gap(base, { x, z }) < SAFE_RADIUS);
     }
     // Distancia por el camino más corto, que puede cruzar el borde del mapa
     gap(a, b) {
@@ -509,9 +625,11 @@
       return ((((value + this.half) % side) + side) % side) - this.half;
     }
 
-    // Nivel de peligro: el del planeta con la órbita más cercana. 0 en la zona segura
+    // Nivel de peligro: el de un agujero negro o un Tanker si está cerca y, si no, el del planeta con la órbita más cercana. 0 en las zonas seguras
     dangerAt(x, z) {
       if (this.isSafe(x, z)) return 0;
+      const lair = this.lairs.find((item) => this.gap(item, { x, z }) < (item.hole ? HOLE.radius * HOLE.reach : TANKER.route + 90));
+      if (lair) return lair.level;
       let nearest = Infinity;
       let [level] = this.system.levels;
       this.planets.forEach((planet) => {
@@ -541,6 +659,11 @@
         // Llamarada: crece y se apaga en el último tercio de cada ciclo
         const cycle = sun.flare ? (this.ticks / 60 / sun.flare) % 1 : 0;
         sun.flaring = cycle > 0.66 ? Math.sin(((cycle - 0.66) / 0.34) * Math.PI) : 0;
+      });
+      // Marea: el agujero se enciende y atrae mucho más durante unos segundos
+      this.holes.forEach((hole) => {
+        const cycle = hole.tide ? (this.ticks / 60 / HOLE.tide) % 1 : 0;
+        hole.surge = cycle > 0.68 ? Math.sin(((cycle - 0.68) / 0.32) * Math.PI) : 0;
       });
       this.planets.forEach((planet) => {
         const { distance, start } = planet.config;
@@ -574,8 +697,8 @@
       const angle = ship.angle + (ship.pace / ship.orbit) * this.ticks;
       const way = Math.sign(ship.pace);
       return {
-        x: this.station.x + Math.cos(angle) * ship.orbit,
-        z: this.station.z + Math.sin(angle) * ship.orbit,
+        x: ship.base.x + Math.cos(angle) * ship.orbit,
+        z: ship.base.z + Math.sin(angle) * ship.orbit,
         r: Math.atan2(-Math.sin(angle) * way, Math.cos(angle) * way)
       };
     }
@@ -600,6 +723,22 @@
       this.stepShots();
       this.planets.forEach((planet) => this.stepPlanet(planet, targets));
       this.stepFronts(targets);
+      this.stepLairs();
+    }
+    // Vuelven solos: los blobs salen otra vez del agujero
+    stepLairs() {
+      this.lairs.forEach(({ ships }) => {
+        ships.forEach((ship) => {
+          if (ship.hp > 0) return;
+          ship.backIn = (ship.backIn ?? RESPAWN) - 1;
+          if (ship.backIn > 0) return;
+          this.revive(ship);
+          ship.linger = 0;
+          if (ship.rogue !== 'blob') return;
+          ship.state = RETREAT;
+          Object.assign(ship, { x: ship.planet.x, z: ship.planet.z });
+        });
+      });
     }
 
     // Velocidad de un jugador. En el servidor su posición llega cada varios pasos: se mide entre una y otra
@@ -649,20 +788,16 @@
 
     // Va contra los enemigos que persiguen a alguien hasta la estación y no se aleja de ella
     stepPatrol() {
-      const { station } = this;
-      const fromStation = (ship) => this.gap(station, ship);
-      const intruders = this.enemies.filter((enemy) => {
-        if (enemy.hp <= 0) return false;
-        return fromStation(enemy) < (enemy.state === ORBIT ? SAFE_RADIUS + 20 : ALERT_RADIUS);
-      });
+      const intruders = this.enemies.filter(({ hp }) => hp > 0);
       this.patrol.forEach((ship) => {
         let prey = null;
         let distance = Infinity;
         intruders.forEach((enemy) => {
+          if (this.gap(ship.base, enemy) >= (enemy.state === ORBIT ? SAFE_RADIUS + 20 : ALERT_RADIUS)) return;
           const d = this.gap(ship, enemy);
           if (d < distance) [prey, distance] = [enemy, d];
         });
-        const away = fromStation(ship);
+        const away = this.gap(ship.base, ship);
         if (ship.state === RETREAT && away > SAFE_RADIUS) prey = null; // primero vuelve a la zona segura
         if (prey && away < LEASH_RADIUS) ship.state = ATTACK;
         else if (ship.state === ATTACK) ship.state = RETREAT;
@@ -676,8 +811,8 @@
       this.shots = this.shots.filter((shot) => {
         if (shot.at > this.ticks) return true;
         if (!this.enemies[shot.id]) return false;
-        const { players, boss } = this.enemies[shot.id];
-        this.hit(shot.id, boss ? shot.damage * 0.25 : shot.damage, shot.by, { type: shot.type, players });
+        const { players, boss, rogue } = this.enemies[shot.id];
+        this.hit(shot.id, boss || rogue ? shot.damage * 0.25 : shot.damage, shot.by, { type: shot.type, players });
         return false;
       });
     }
@@ -781,16 +916,68 @@
       });
       const { planet } = enemy;
       const fromHome = seen(this.wrap(enemy.x - planet.x), this.wrap(enemy.z - planet.z));
-      const leash = planet.config.radius + (enemy.boss ? BOSS_LEASH : CHASE_LEASH);
+      const own = enemy.rogue === 'blob' ? BLOB : enemy.rogue ? TANKER : null;
+      const chase = own?.chase ?? CHASE;
+      const leash = planet.config.radius + (own?.leash ?? (enemy.boss ? BOSS_LEASH : CHASE_LEASH));
       const sight = target?.planet ? CHASE : enemy.range + 35 * enemy.fierce; // las flotas en guerra se ven de lejos
       if (distance < sight * (enemy.state === RETREAT ? 0.8 : 1) && fromHome < leash * 0.8) enemy.state = ATTACK;
-      if (enemy.state === ATTACK && (distance > CHASE || fromHome > leash)) {
+      if (enemy.state === ATTACK && (distance > chase || fromHome > leash)) {
         enemy.state = RETREAT;
         enemy.action = null;
       }
-      if (enemy.state === ATTACK) this.stepAttack(enemy, target, distance);
+      if (enemy.rogue === 'tanker') this.watchTanker(enemy, fromHome > leash);
+      if (enemy.state === ATTACK && enemy.rogue === 'blob') this.stepBlob(enemy, target, distance);
+      else if (enemy.state === ATTACK) this.stepAttack(enemy, target, distance);
       else if (enemy.state === RETREAT) this.stepRetreat(enemy);
-      else if (enemy.boss && enemy.hp < enemy.maxHp) enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp / 5500);
+      else if (enemy.boss && enemy.hp < enemy.maxHp && !(enemy.calm > 0)) enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp / 5500);
+    }
+
+    // calm: pasos que faltan para que empiece a repararse. linger: cuánto se queda esperando a quien se le escapó
+    watchTanker(tanker, isTooFar) {
+      if (tanker.state === ATTACK) {
+        tanker.calm = TANKER.calm;
+        tanker.linger = TANKER.linger;
+      } else if (tanker.calm > 0) tanker.calm--;
+      if (isTooFar) tanker.linger = 0;
+    }
+    // Un blob se acerca flotando, dispara y cada tanto salta: avisa con una marca, desaparece y sale ahí
+    stepBlob(blob, target, distance) {
+      const gap = distance || 1;
+      if (blob.action) {
+        const { action } = blob;
+        action.t++;
+        this.glide(blob, 0, 0);
+        if (action.t < BLOB.jumpTime) return;
+        Object.assign(blob, { x: action.x, z: action.z, vx: 0, vz: 0, action: null, cooldown: 40 });
+        for (let i = 0; i < 12; i++) this.shoot(blob, blob.r + (i * Math.PI) / 6);
+        return;
+      }
+      const near = 30;
+      const wave = Math.sin(this.ticks / 26 + blob.id) * 0.9;
+      const [ux, uz] = [this.wrap(target.x - blob.x) / gap, this.wrap(target.z - blob.z) / gap];
+      const push = distance > near ? 1 : -0.4;
+      const speed = blob.speed * (distance > 60 ? 1.7 : 1);
+      this.glide(blob, (ux * push - uz * wave) * speed, (uz * push + ux * wave) * speed);
+      blob.r = this.aimAt(blob, target, distance);
+      this.keepOutside(blob);
+      blob.cooldown--;
+      if (blob.cooldown <= 0 && distance < 95) {
+        for (let i = -1; i <= 1; i++) this.shoot(blob, blob.r + i * 0.2);
+        blob.cooldown = 74;
+      }
+      if (blob.attackIn > BLOB.jumpEvery || !blob.attackIn) blob.attackIn = Math.round(BLOB.jumpEvery * (0.5 + (blob.id % 3) * 0.2));
+      if (--blob.attackIn > 0) return;
+      blob.attackIn = BLOB.jumpEvery;
+      // Cae cerca de donde va a estar su presa, nunca adentro de una zona segura
+      const angle = Math.random() * Math.PI * 2;
+      const spot = {
+        x: this.wrap(target.x + (target.vx || 0) * BLOB.jumpTime * 0.7 + Math.cos(angle) * 16),
+        z: this.wrap(target.z + (target.vz || 0) * BLOB.jumpTime * 0.7 + Math.sin(angle) * 16)
+      };
+      if (this.isSafe(spot.x, spot.z)) return;
+      blob.action = { kind: 'jump', t: 0, ...spot };
+      this.events.push({ e: 'attack', id: blob.id, k: 'jump', t: BLOB.jumpTime });
+      this.events.push({ e: 'zone', id: blob.id, k: 'jump', x: round(spot.x), z: round(spot.z), r: 13, t: BLOB.jumpTime, d: blob.zoneDamage });
     }
 
     stepAttack(enemy, target, distance) {
@@ -799,7 +986,7 @@
         return;
       }
       const { fierce } = enemy;
-      const near = enemy.titan ? 36 : enemy.boss ? 22 : target.planet ? 20 : 6;
+      const near = enemy.titan || enemy.rogue === 'tanker' ? 36 : enemy.boss ? 22 : target.planet ? 20 : 6;
       let dx = this.wrap(target.x - enemy.x) / (distance || 1);
       let dz = this.wrap(target.z - enemy.z) / (distance || 1);
       const aim = this.aimAt(enemy, target, distance);
@@ -826,7 +1013,7 @@
         const ox = enemy.x - other.x;
         const oz = enemy.z - other.z;
         const d = Math.hypot(ox, oz);
-        if (d >= 12 || d === 0) return;
+        if (d >= 12 || d === 0 || enemy.rogue === 'tanker') return;
         const push = Math.max(0.3, ((12 - d) / 12) * 2);
         dx += (ox / d) * push;
         dz += (oz / d) * push;
@@ -875,10 +1062,10 @@
       if (boss.cooldown <= 0) {
         const fan = boss.titan ? 4 : 2;
         for (let i = -fan; i <= fan; i++) this.shoot(boss, aim + i * 0.16);
-        boss.cooldown = BOSS.shotEvery * (boss.raging ? 0.6 : 1);
+        boss.cooldown = BOSS.shotEvery * (boss.raging ? 0.6 : boss.rogue ? 0.65 : 1);
       }
       if (--boss.attackIn > 0) return;
-      boss.attackIn = BOSS.attackEvery * (boss.raging ? 0.55 : boss.titan ? 0.8 : 1);
+      boss.attackIn = BOSS.attackEvery * (boss.raging ? 0.55 : boss.titan || boss.rogue ? 0.8 : 1);
       const { attacks } = boss.planet.config.boss;
       const kind = attacks[boss.attackTurn++ % attacks.length];
       const announce = (t, props) => this.events.push({ e: 'attack', id: boss.id, k: kind, t, ...props });
@@ -986,6 +1173,12 @@
     }
 
     stepRetreat(enemy) {
+      if (enemy.linger > 0) {
+        enemy.linger--;
+        this.glide(enemy, 0, 0);
+        this.keepOutside(enemy);
+        return;
+      }
       const home = this.home(enemy);
       const dx = this.wrap(home.x - enemy.x);
       const dz = this.wrap(home.z - enemy.z);
@@ -1003,16 +1196,16 @@
       this.keepOutside(enemy);
     }
 
-    // Saca a la nave de los cuerpos y de la zona segura
+    // Saca a la nave de los cuerpos y de las zonas seguras
     keepOutside(enemy) {
-      const { station } = this;
-      const dx = this.wrap(enemy.x - station.x);
-      const dz = this.wrap(enemy.z - station.z);
-      const d = Math.hypot(dx, dz) || 1;
-      if (d < SAFE_RADIUS) {
-        enemy.x = station.x + (dx / d) * SAFE_RADIUS;
-        enemy.z = station.z + (dz / d) * SAFE_RADIUS;
-      }
+      this.havens.forEach((base) => {
+        const dx = this.wrap(enemy.x - base.x);
+        const dz = this.wrap(enemy.z - base.z);
+        const d = Math.hypot(dx, dz) || 1;
+        if (d >= SAFE_RADIUS) return;
+        enemy.x = base.x + (dx / d) * SAFE_RADIUS;
+        enemy.z = base.z + (dz / d) * SAFE_RADIUS;
+      });
       this.keepOffBodies(enemy, enemy.titan ? 18 : enemy.boss ? 9 : 3);
     }
     keepOffBodies(ship, margin) {
@@ -1053,11 +1246,13 @@
       if (enemy.hp > 0) return;
       enemy.hp = 0;
       enemy.state = ORBIT;
+      enemy.linger = 0;
       enemy.dots = [];
       enemy.action = null;
       this.events.push({ e: 'kill', id: enemy.id, x: round(enemy.x), z: round(enemy.z), who: [...enemy.hitBy] });
       const { planet } = enemy;
-      if (enemy.front || enemy.local) return;
+      if (enemy.rogue) enemy.backIn = enemy.rogue === 'blob' ? BLOB.respawn : TANKER.respawn;
+      if (enemy.front || enemy.local || enemy.rogue) return;
       planet.respawnIn = RESPAWN;
       if (enemy.boss) {
         planet.bossIn = BOSS_RESPAWN;
@@ -1080,7 +1275,7 @@
     }
     pull(id, x, z, amount) {
       const enemy = this.enemies[id];
-      if (!enemy || enemy.hp <= 0 || enemy.boss) return;
+  if (!enemy || enemy.hp <= 0 || enemy.boss || enemy.rogue === 'blob') return;
       if (enemy.state === ORBIT) enemy.state = ATTACK;
       const dx = this.wrap(x - enemy.x);
       const dz = this.wrap(z - enemy.z);
@@ -1165,6 +1360,8 @@
     TYPE_LIST,
     CLASSES,
     ATTACKS,
+    HOLE,
+    BLOB,
     CHARGE_WINDUP,
     effectiveness,
     systemOf

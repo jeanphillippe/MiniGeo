@@ -1091,7 +1091,7 @@ class MinimapManager {
     );
     let planet = null;
     let nearest = Infinity;
-    [...game.planets, game.station].forEach((candidate) => {
+    [...game.planets, ...game.holes, ...game.docks].forEach((candidate) => {
       const distance = Math.hypot(x - candidate.center.x, z - candidate.center.z);
       if (distance > candidate.config.radius + 25 || distance > nearest) return;
       nearest = distance;
@@ -1251,6 +1251,8 @@ class MinimapManager {
       ctx.stroke();
     });
     area(station.center, QFWorld.SAFE_RADIUS * 1.2, look.safe, 0.7);
+    if (game.haven) area(game.haven.center, QFWorld.SAFE_RADIUS * 1.2, HAVEN_COLOR, 0.6);
+    game.holes.forEach(({ center, config, data }) => area(center, config.radius * data.reach, 0x8a3cff, 0.55 + 0.4 * data.surge, 1));
     game.threatAreas.forEach(({ planet, radius, hostile }) => {
       if (hostile) area(planet.center, radius * 1.15, look.threat, 0.85, 1);
       else area(planet.center, radius * 0.8, 0x50c8ff, 0.45, 1);
@@ -1291,29 +1293,60 @@ class MinimapManager {
         ctx.fillText(side.name.toUpperCase(), at(sun)[0], 16 - this.height / 2);
       });
     }
-    // Estación: rombo, con su patrulla
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(spot[0], spot[1] - 5);
-    ctx.lineTo(spot[0] + 5, spot[1]);
-    ctx.lineTo(spot[0], spot[1] + 5);
-    ctx.lineTo(spot[0] - 5, spot[1]);
-    ctx.fill();
-    if (labels) {
-      ctx.font = '600 11px Oxanium, system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('Estación', spot[0] + 9, spot[1] - 4);
-    }
+    // Agujeros negros: un disco oscuro con aro
+    game.holes.forEach(({ center, config }) => {
+      const [x, y] = at(center);
+      const radius = Math.max(expanded ? 4 : 3, config.radius * scale * 1.3);
+      ctx.fillStyle = '#000000';
+      ctx.strokeStyle = '#c77dff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (labels) this.drawLabel('Agujero negro', x, y, radius);
+    });
+    // Estación y refugio: rombos, con su patrulla
+    game.docks.forEach((dock) => {
+      const [x, y] = at(dock.center);
+      ctx.fillStyle = dock.isHaven ? '#ffc861' : '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5);
+      ctx.lineTo(x + 5, y);
+      ctx.lineTo(x, y + 5);
+      ctx.lineTo(x - 5, y);
+      ctx.fill();
+      if (labels && dock.isHaven) this.drawLabel('Refugio', x, y, 5);
+      else if (labels) {
+        ctx.font = '600 11px Oxanium, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Estación', x + 9, y - 4);
+      }
+    });
     world.patrol.forEach((ship) => {
       if (!expanded || ship.state !== 0) circle(ship, 1.5, '#8dffd8');
     });
     game.saga.actors.forEach((actor) => actor.mark && circle(actor, 3.4, actor.mark));
     // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
     enemies.forEach(({ health, data, attacking }) => {
-      if (health <= 0 || (!data.boss && data.state === 0)) return;
+      if (health <= 0 || (!data.boss && data.rogue !== 'blob' && data.state === 0)) return;
       if (data.stealth) return; // no figura en el radar
-      circle(data, data.titan ? 6 : data.boss ? 4 : 1.8, data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
+      if (data.rogue === 'blob') {
+        circle(data, 2.6, '#c77dff');
+        return;
+      }
+      circle(data, data.titan ? 6 : data.rogue === 'tanker' ? 5 : data.boss ? 4 : 1.8, data.rogue === 'tanker' ? '#ffd23a' : data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
     });
+  }
+  // Nombre centrado arriba del punto, o abajo si se saldría del mapa
+  drawLabel(text, x, y, radius) {
+    const { ctx, width, height } = this;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 11px Oxanium, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const half = ctx.measureText(text).width / 2 + 3;
+    const isLow = y - radius - 16 < -height / 2;
+    ctx.fillText(text, Math.max(half - width / 2, Math.min(width / 2 - half, x)), isLow ? y + radius + 13 : y - radius - 6);
   }
   clearWaypoint() {
     this.waypoint = null;
@@ -1444,6 +1477,9 @@ const UPGRADES = {
 const UPGRADE_COSTS = [40, 80, 150, 260, 420, 700, 1100, 1700, 2600, 3900, 5600, 8000];
 const WEAPON_PRICE = 350;
 // Diferencia de nivel con un enemigo. free: niveles sin efecto. taken y dealt: cuánto sube lo que pega y baja lo que recibe por cada uno más
+const HAVEN_COLOR = 0xffb84a;
+const HAVEN_SCALE = 0.72;
+const MARKET = { size: 3, minutes: 15, price: 8, above: 4 }; // mercado del refugio. above: niveles por encima del planeta más difícil del sistema
 const LEVEL_GAP = { free: 3, taken: 0.1, dealt: 0.07 };
 
 // Progreso del jugador, guardado en este navegador
@@ -1468,6 +1504,7 @@ class Progress {
     this.items = { health: 0, speed: 0, damage: 0 }; // cápsulas de uso guardadas
     this.visited = []; // planetas visitados, para los textos de la historia
     this.conquered = []; // planetas con el jefe vencido: se puede aterrizar aunque vuelva la guardia
+    this.market = null; // lo que vende el refugio: { system, until, items }
     this.mission = null; // trabajo en curso: { id, planet, done }
     this.saga = { chapter: 0, step: 0 }; // por dónde va la historia (SAGA, en story.js)
   }
@@ -1510,6 +1547,9 @@ class Progress {
       .map(({ system, danger }) => ({ system, danger: Math.max(1, number(isOld ? danger * 4.5 : danger, QFWorld.TOP_FOE)) }))
       .slice(0, CARGO.capsules);
     Object.keys(ITEMS).forEach((key) => (progress.items[key] = number(data.items?.[key], ITEM_MAX)));
+    if (Object.hasOwn(QFWorld.SYSTEMS, data.market?.system) && Number.isFinite(data.market.until)) {
+      progress.market = { system: data.market.system, until: data.market.until, items: list(data.market.items).map((item) => Artifacts.clean(item)).filter(Boolean).slice(0, MARKET.size) };
+    }
     progress.visited = names(data.visited);
     progress.conquered = names(data.conquered);
     // Las partidas anteriores empiezan la historia nueva desde el principio, con todo lo que ya tenían
@@ -1631,6 +1671,7 @@ class PlanetMenu {
       workshop: () => this.workshopRows(),
       shop: () => [this.repairRow(), ...this.weaponRows(SHOP_WEAPONS)],
       armory: () => [this.repairRow(), ...this.weaponRows(STATION_WEAPONS[progress.system])],
+      market: () => this.marketRows(),
       missions: () => this.missionRows(),
       loadout: () => this.gear.render(),
       book: () => this.game.book.rows(this)
@@ -1706,6 +1747,37 @@ class PlanetMenu {
       ['map', 'Mapa']
     ]);
     this.show(tab);
+  }
+  openHaven() {
+    this.setTabs([
+      ['market', 'Mercado'],
+      ['workshop', 'Taller'],
+      ['loadout', 'Equipo'],
+      ['book', 'Diario']
+    ]);
+  }
+  // Artefactos de más nivel que los del sistema. Quedan guardados: salir y volver a entrar no los cambia
+  marketRows() {
+    const { game } = this;
+    const { progress } = game;
+    const { name } = game.world.system;
+    const list = game.stockMarket();
+    const minutes = Math.max(1, Math.ceil((progress.market.until - Date.now()) / 60000));
+    return [
+      this.repairRow(),
+      this.note(`Artefactos de más nivel que los de ${name}. ${list.length ? 'Cambian' : 'No queda ninguno: llegan otros'} en ${minutes} min.`),
+      ...list.map((item) => {
+        const cost = game.marketPrice(item);
+        const limit = maxArtifactLevel(progress.level);
+        const lines = item.lines.map(([key, value]) => modText(key, value));
+        if (item.quirk) lines.push(`★ ${quirkText(item.quirk)}`);
+        if (item.level > limit) lines.push(`Puedes usarlo desde el nivel ${item.level - (limit - progress.level)}`);
+        const row = this.row(`${Artifacts.name(item)}, nivel ${item.level}`, lines.join('\n'), `◆ ${cost}`, () => game.buyArtifact(item), progress.scrap >= cost && !game.cargo.isFull);
+        row.classList.add('market-row');
+        row.querySelector('strong').style.color = cssColor(Artifacts.color(item));
+        return row;
+      })
+    ];
   }
   // En vuelo: solo lo que se lleva encima
   openGear() {
@@ -1794,20 +1866,32 @@ class Enemy {
     this.data = data;
     this.id = data.id;
     // Fuera de Helios las guardias tienen aspecto y nombre propios
-    this.name = (!data.boss && ENEMY_TEMPLATES[data.side || system]?.[data.cls].name) || data.name;
-    this.hitRadius = data.titan ? 15 : data.boss ? 8 : 3;
+    this.name = (!data.boss && data.rogue !== 'blob' && ENEMY_TEMPLATES[data.side || system]?.[data.cls].name) || data.name;
+    this.hitRadius = data.titan ? 15 : data.rogue === 'tanker' ? 13 : data.rogue === 'blob' ? 6 : data.boss ? 8 : 3;
     this.windup = 0; // pasos que faltan para que el jefe embista
     this.dash = 0; // pasos que le quedan de embestida
     this.numbers = null; // daño acumulado que todavía no se mostró
     this.mesh = ShipFactory.createEnemy(data, system);
     this.mesh.position.set(data.x, 5, data.z);
-    if (data.boss) this.mesh.scale.setScalar(data.titan ? TITAN_SCALE : BOSS_SCALE);
+    if (data.boss) this.mesh.scale.setScalar(data.titan ? TITAN_SCALE : data.rogue === 'tanker' ? TANKER_SCALE : BOSS_SCALE);
+    if (data.rogue === 'blob') this.mesh.scale.setScalar(BLOB_SCALE);
+    this.leap = 0; // pasos que faltan para que el blob aparezca en la marca
   }
   get health() {
     return this.data.hp;
   }
   get attacking() {
     return this.data.state === 1;
+  }
+  // Un blob late, sale chico del agujero y se encoge antes de saltar
+  wobble() {
+    const { data, mesh } = this;
+    const time = performance.now() / 1000 + data.id;
+    const born = Math.min(1, 0.15 + Math.hypot(data.x - data.planet.x, data.z - data.planet.z) / 70);
+    if (this.leap > 0) this.leap--;
+    const shrink = this.leap > 0 ? Math.max(0.12, (this.leap - 20) / 42) : 1;
+    const size = BLOB_SCALE * born * shrink;
+    mesh.scale.set(size * (1 + 0.09 * Math.sin(time * 5)), size * (1 + 0.12 * Math.sin(time * 4 + 2)), size * (1 - 0.09 * Math.sin(time * 5)));
   }
   // smooth: en cooperativo las posiciones llegan 10 veces por segundo y hay que suavizarlas
   // near: lleva una posición del mapa al lado más cercano a la nave propia
@@ -1824,6 +1908,7 @@ class Enemy {
     const factor = smooth && !appeared && distance < 30 ? 0.2 : 1;
     mesh.position.x += (x - mesh.position.x) * factor;
     mesh.position.z += (z - mesh.position.z) * factor;
+    if (data.rogue === 'blob') this.wobble();
     const turn = data.r - mesh.rotation.y;
     mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.25;
     if (this.windup > 0 && --this.windup === 0) this.dash = 35;
@@ -1886,6 +1971,10 @@ class SpaceShooter {
     this.eventLogger.logSystem(`Nuevo objetivo: ${targetName}`);
   }
 
+  // Donde se puede entrar sin que sea un planeta
+  get docks() {
+    return [this.station, this.haven].filter(Boolean);
+  }
   updatePlanets() {
     this.planets.forEach(({ mesh, air, body, sun, center, config }) => {
       const { x, z } = body || sun;
@@ -1901,7 +1990,8 @@ class SpaceShooter {
       SUNLIGHT.suns.value[i].x = x;
       SUNLIGHT.suns.value[i].y = z;
     });
-    this.station.mesh.userData.tick();
+    this.docks.forEach(({ mesh }) => mesh.userData.tick());
+    this.holes.forEach(({ mesh, data }) => mesh.userData.tick(data.surge));
     this.threatAreas.forEach((area) => {
       const { planet, mesh, radius } = area;
       area.hostile = this.enemies.some((enemy) => enemy.data.planet === planet.body && enemy.health > 0);
@@ -2119,6 +2209,9 @@ class SpaceShooter {
 
     this.planets = [];
     this.station = null;
+    this.haven = null; // refugio: se entra igual que a la estación
+    this.holes = [];
+    this.freeUntil = 0; // paso hasta el que los agujeros negros no atraen, después de caer en uno
     this.threatAreas = []; // área de cada planeta en el piso y en el mapa
     this.scenery = []; // todo lo que se cambia al viajar a otro sistema
     this.enemies = [];
@@ -2238,7 +2331,7 @@ class SpaceShooter {
     });
   }
   renderLandingPrompts() {
-    [...this.planets, this.station].forEach((planet) => {
+    [...this.planets, ...this.docks].forEach((planet) => {
       let prompt = this.landingPrompts.get(planet);
       const isVisible =
         this.landingState === 'none' &&
@@ -2280,7 +2373,7 @@ class SpaceShooter {
     if (!this.gameStarted || this.landingState !== 'none') return;
     if (!planet) {
       let nearestDistance = Infinity;
-      [...this.planets, this.station].forEach((candidate) => {
+      [...this.planets, ...this.docks].forEach((candidate) => {
         const distance = this.gapTo(candidate);
         if (distance > this.landingRange(candidate) || distance >= nearestDistance) return;
         if (!this.isPlanetLandable(candidate)) return;
@@ -2370,7 +2463,8 @@ class SpaceShooter {
     this.setText('takeOffBtn', isStation ? 'Salir' : 'Despegar');
     this.progress.save();
     this.collectMission(name, isStation);
-    if (isStation) {
+    if (this.landingTarget.isHaven) this.planetMenu.openHaven();
+    else if (isStation) {
       const scene = this.saga.docked();
       if (!scene) {
         this.openStarMap();
@@ -2844,6 +2938,7 @@ class SpaceShooter {
     const crash = this.pushOutOfPlanets(position, 3);
     if (crash) this.crashInto(crash);
     this.updateHeat(position);
+    this.updateHoles(position);
     this.wrapAround(position);
     let turn = 0;
     if (this.playerVelocity.length() > 0.1) {
@@ -3204,6 +3299,28 @@ class SpaceShooter {
     }
     progress.save();
     return result;
+  }
+  // ---------- Mercado del refugio ----------
+  stockMarket() {
+    const { progress, world } = this;
+    const { market } = progress;
+    if (market?.system === world.id && market.until > Date.now() && market.until < Date.now() + MARKET.minutes * 60000 + 5000) return market.items;
+    const danger = Math.max(...world.planets.map(({ level }) => level)) + MARKET.above;
+    const items = Array.from({ length: MARKET.size }, (_, id) => ({ id, ...Artifacts.create({ danger, source: 'boss', minLines: 3, luck: this.stats.loot }) }));
+    progress.market = { system: world.id, until: Date.now() + MARKET.minutes * 60000, items };
+    progress.save();
+    return items;
+  }
+  marketPrice(item) {
+    return Math.round((Artifacts.worth(item) * MARKET.price) / 10) * 10;
+  }
+  buyArtifact(item) {
+    const { market } = this.progress;
+    if (this.cargo.isFull || !market.items.includes(item) || !this.pay(this.marketPrice(item))) return;
+    market.items = market.items.filter((other) => other !== item);
+    const { id, ...rest } = item;
+    this.gainArtifact(rest, 'Compraste');
+    this.progress.save();
   }
   buyCargo(price) {
     if (!this.pay(price)) return;
@@ -3699,7 +3816,15 @@ class SpaceShooter {
     let edge = 1;
     if (enemy.health > enemy.data.maxHp * 0.75) edge += stats.first;
     if (this.playerShip.position.distanceTo(enemy.mesh.position) < 26 + enemy.hitRadius) edge += stats.close;
-    const against = 1 / (1 + LEVEL_GAP.dealt * this.levelGap(enemy.data.level));
+    let against = 1 / (1 + LEVEL_GAP.dealt * this.levelGap(enemy.data.level));
+    // Al Tanker hay que salir a pelearlo: dispararle desde la zona segura casi no le hace nada
+    if (enemy.data.rogue === 'tanker' && this.world.isSafe(this.playerShip.position.x, this.playerShip.position.z)) {
+      against *= 0.12;
+      if (this.tick >= (this.shellNotice ?? 0)) {
+        this.shellNotice = this.tick + 480;
+        this.showNotification('Desde la zona segura casi no le haces daño');
+      }
+    }
     amount *= edge * against;
     const dotDamage = dot && this.playerDamage(dot, weapon) * (1 + stats.dot) * against;
     if (this.net.connected && !enemy.data.local) this.net.hit(enemy.id, amount, type, dotDamage);
@@ -3877,6 +4002,50 @@ class SpaceShooter {
       this.heatCooldown = 240;
     });
   }
+  // Un agujero negro atrae cada vez más. Caer cuesta un tercio de la vida y te tira lejos; si está unido a otro, sales por ese
+  updateHoles(position) {
+    if (this.tick < this.freeUntil) return;
+    this.holes.forEach((hole) => {
+      const { data } = hole;
+      const dx = this.world.wrap(data.x - position.x);
+      const dz = this.world.wrap(data.z - position.z);
+      const distance = QFWorld.seen(dx, dz);
+      const reach = data.radius * data.reach;
+      if (distance > reach || this.tick < this.freeUntil) return;
+      const grip = 1 - (distance - data.radius) / (reach - data.radius);
+      const force = data.pull * Math.min(1, grip) ** 1.7 * (1 + data.surge);
+      const length = Math.hypot(dx, dz) || 1;
+      this.playerVelocity.x += (dx / length) * force;
+      this.playerVelocity.z += (dz / length) * force;
+      if (this.tick >= (this.holeNotice ?? 0)) this.showNotification(data.to === undefined ? 'Un agujero negro te atrae' : 'Un agujero negro te atrae: lleva al otro lado del mapa');
+      this.holeNotice = this.tick + 400;
+      if (distance < data.radius * 0.75) this.fallInto(hole, position);
+    });
+  }
+  fallInto(hole, position) {
+    const { data } = hole;
+    const exit = data.to === undefined ? hole : this.holes[data.to];
+    const isLinked = exit !== hole;
+    const angle = isLinked ? Math.atan2(this.playerVelocity.z, this.playerVelocity.x) : Math.random() * Math.PI * 2;
+    // Sale despedido: si está unido, junto al otro. Si no, justo afuera de donde atrae
+    const away = isLinked ? data.radius * 3 : data.radius * data.reach * 1.1;
+    const to = { x: this.world.wrap(exit.data.x + Math.cos(angle) * away), z: this.world.wrap(exit.data.z + Math.sin(angle) * away) };
+    this.freeUntil = this.tick + 210;
+    this.createExplosion(position, 12, 0x9a4cff);
+    this.audioManager.play('blink', { volume: 0.9, rate: 0.5, room: 0.5 });
+    this.jumpSky(position, to);
+    this.allies.forEach(({ mesh }) => {
+      mesh.position.x += to.x - position.x;
+      mesh.position.z += to.z - position.z;
+    });
+    position.set(to.x, 5, to.z);
+    this.playerVelocity.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(1.6);
+    this.cruise = 0;
+    this.createExplosion(position, 12, isLinked ? 0x5cc8ff : 0x9a4cff);
+    this.flashArea(position, 30, isLinked ? 0x5cc8ff : 0x9a4cff, 40);
+    this.damagePlayer((this.stats.health + this.stats.shield) * (isLinked ? data.slip : data.crash), 'Agujero negro', 'energy');
+    this.showNotification(isLinked ? 'Saliste por el otro agujero' : 'El agujero negro te escupió', true);
+  }
   // Lejos del combate la nave acelera sola: las distancias son grandes y así no se hacen largas
   updateCruise(isMoving) {
     this.quietTicks++;
@@ -3885,7 +4054,8 @@ class SpaceShooter {
       !isMoving ||
       this.quietTicks < 90 ||
       this.planets.some((planet) => this.gapTo(planet) < 45) ||
-      this.gapTo(this.station) < 20 ||
+      this.docks.some((dock) => this.gapTo(dock) < 20) ||
+      this.holes.some((hole) => this.gapTo(hole) < 170) ||
       // Con alguien detrás no hay crucero: primero hay que sacárselo de encima
       this.enemies.some(
         ({ health, attacking, mesh }) => health > 0 && mesh.position.distanceTo(position) < (attacking ? 150 : 95)
@@ -3953,6 +4123,10 @@ class SpaceShooter {
     else if (event.e === 'attack') {
       enemy.attack = { kind: event.k, until: this.tick + event.t + 40 };
       this.audioManager.play('warn', { at: event.x === undefined ? enemy.mesh.position : event, volume: 0.6, rate: event.k === 'charge' ? 0.75 : 1 });
+      if (event.k === 'jump') {
+        enemy.leap = event.t;
+        this.audioManager.play('blink', { at: enemy.mesh.position, volume: 0.7, rate: 0.6 });
+      }
       if (event.k === 'charge') {
         enemy.windup = event.t;
         this.createLane(enemy, event.a, event.t);
@@ -3970,7 +4144,7 @@ class SpaceShooter {
       this.showNotification(`${enemy.name} está a media vida y ataca más rápido`, true);
     } else if (event.e === 'kill') {
       const position = new THREE.Vector3(event.x, 5, event.z);
-      this.createExplosion(position, enemy.data.titan ? 26 : enemy.data.boss ? 14 : 5);
+      this.createExplosion(position, enemy.data.titan ? 26 : enemy.data.boss ? 14 : enemy.data.rogue === 'blob' ? 11 : 5, enemy.data.rogue === 'blob' ? 0xb45cff : undefined);
       this.audioManager.playExplosion(enemy.data.boss ? 2 : 1, position);
       if (this.isOurKill(event.who, position)) this.rewardKill(enemy, position);
     }
@@ -3984,6 +4158,28 @@ class SpaceShooter {
     if (this.landingState !== 'none' || position.distanceTo(this.playerShip.position) > 120) return false;
     return who.some((id) => this.chat.isInGroup(this.net.players.get(id)?.user));
   }
+  // Tanker y blobs: no son de ningún planeta y dejan mucho más
+  rewardRogue(enemy, position) {
+    const { rogue, scrap, level } = enemy.data;
+    const { progress, stats } = this;
+    const drop = (source, x, z) => {
+      const item = Artifacts.create({ danger: level, source, luck: stats.loot });
+      this.createArtifact(position.clone().add(new THREE.Vector3(x, 0, z)), 'artifact', 0, item);
+    };
+    this.createArtifact(position, 'scrap', scrap);
+    if (rogue === 'blob') {
+      drop('titan', 0, -6);
+      this.advanceMission('kill');
+    } else {
+      drop('titan', 0, -8);
+      drop('boss', -8, 4);
+      drop('boss', 8, 4);
+      this.createArtifact(position.clone().add(new THREE.Vector3(0, 0, 10)), 'crate', 0, { system: this.world.id, danger: level });
+      this.showNotification(`Destruiste el ${enemy.name}: recoge lo que dejó`, true);
+      this.audioManager.director?.won();
+    }
+    progress.save();
+  }
   rewardKill(enemy, position) {
     const { boss, titan, score, scrap, planet, level } = enemy.data;
     const { progress, stats } = this;
@@ -3995,6 +4191,10 @@ class SpaceShooter {
     }
     if (this.has('reactor')) this.player.energy = Math.min(stats.energy, this.player.energy + stats.energy / 4);
     this.eventLogger.logEnemyDefeated(enemy);
+    if (['blob', 'tanker'].includes(enemy.data.rogue)) {
+      this.rewardRogue(enemy, position);
+      return;
+    }
     this.createArtifact(position, 'scrap', scrap);
     if (Math.random() < 0.3) this.dropArtifact(position.clone().add(new THREE.Vector3(4, 0, 3)));
     // Artefactos: los jefes siempre dejan uno. En la guardia son raros, pero no hay malas rachas de más de diez derribos
@@ -4167,7 +4367,7 @@ class SpaceShooter {
 
   createZone({ k, x, z, r, t, d }, enemy) {
     const isStorm = k === 'storm' || k === 'grid'; // cae como rayo, no como proyectil
-    const color = { storm: 0xe69aff, grid: 0x5cd4ff, flood: 0xa8ff2e }[k] ?? 0xff8a2a;
+    const color = { storm: 0xe69aff, grid: 0x5cd4ff, flood: 0xa8ff2e, jump: 0xb45cff }[k] ?? 0xff8a2a;
     const mark = createArea(r * 1.25, color, 0.1);
     mark.position.set(x, 1, z);
     mark.renderOrder = -200;
@@ -4235,7 +4435,7 @@ class SpaceShooter {
       };
       const damage = this.landingState === 'none' ? damageAt(this.playerShip.position) : 0;
       if (damage) {
-        this.damagePlayer(damage, zone.source, isStorm ? 'energy' : zone.k === 'flood' ? 'corrosive' : 'kinetic');
+        this.damagePlayer(damage, zone.source, isStorm || zone.k === 'jump' ? 'energy' : zone.k === 'flood' ? 'corrosive' : 'kinetic');
         this.suffer(zone.side, damage * 0.4);
       }
       if (zone.k === 'flood') this.createPool(zone);
@@ -4361,6 +4561,7 @@ class SpaceShooter {
     this.renderItems();
     this.updateGearBadge();
     this.saga.begin();
+    this.introduce();
     this.setInitialWaypoint();
     this.chat.start();
     this.net.start();
@@ -4460,6 +4661,32 @@ class SpaceShooter {
       config: { radius, color: 0xffffff }
     };
     this.station.mesh.position.copy(this.station.center);
+    // Refugio: una estación más chica y de otro color
+    this.haven = null;
+    const { haven } = this.world;
+    if (haven) {
+      this.haven = {
+        isStation: true,
+        isHaven: true,
+        name: haven.name,
+        mesh: add(createStation(HAVEN_COLOR)),
+        center: new THREE.Vector3(haven.x, 0, haven.z),
+        config: { radius: radius * HAVEN_SCALE, color: HAVEN_COLOR }
+      };
+      this.haven.mesh.scale.setScalar(HAVEN_SCALE);
+      this.haven.mesh.position.copy(this.haven.center);
+      add(createArea(QFWorld.SAFE_RADIUS * 1.2, HAVEN_COLOR, 0.16)).position.set(haven.x, -1, haven.z);
+    }
+    this.holes = this.world.holes.map((data) => {
+      const hole = { data, name: 'Agujero negro', mesh: add(createHoleMesh(data, clouds)), center: new THREE.Vector3(data.x, 0, data.z), config: { radius: data.radius, color: 0x9a4cff } };
+      hole.mesh.position.copy(hole.center);
+      // Hasta dónde atrae
+      const reach = data.radius * data.reach;
+      const floor = add(createArea(reach, data.to === undefined ? 0x6a2cc8 : 0x1c6ad8, 0.3));
+      floor.position.set(data.x, -1, data.z);
+      floor.scale.set(reach, reach / QFWorld.TILT, 1);
+      return hole;
+    });
 
     add(createArea(QFWorld.SAFE_RADIUS * 1.2, safe, 0.2)).position.set(x, -1, z);
     const hostile = this.planets.filter(({ body }) => body);
@@ -4497,7 +4724,18 @@ class SpaceShooter {
     const { name, levels } = this.world.system;
     this.showNotification(`Sistema ${name}. Dificultad ${skyFor(levels[0]).name.toLowerCase()}`, true);
     this.saga.begin();
+    this.introduce();
     this.setInitialWaypoint();
+  }
+  // La primera vez en cada mapa, por radio: qué hay de nuevo
+  introduce() {
+    const { visited } = this.progress;
+    const flag = `map_${this.world.id}`;
+    const { intro } = MAPS[this.world.id];
+    if (!intro || visited.includes(flag) || this.saga.isBusy) return; // en plena misión no se interrumpe: queda para la próxima
+    visited.push(flag);
+    this.progress.save();
+    this.saga.radio.say(intro);
   }
 
   setStationWaypoint() {
@@ -4910,9 +5148,9 @@ class SpaceShooter {
   }
 
   updateBossHUD(x, z) {
-    const boss = this.enemies.find(
-      (e) => e.data.boss && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : 150)
-    );
+    const isShown = (e) => (e.data.boss || e.data.rogue === 'blob') && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : e.data.rogue === 'tanker' ? 190 : 150);
+    // Con más de uno cerca, el que está más próximo
+    const boss = this.enemies.filter(isShown).sort((a, b) => this.world.gap(a.data, { x, z }) - this.world.gap(b.data, { x, z }))[0];
     this.isBossNear = Boolean(boss);
     document.getElementById('bossHud').classList.toggle('hidden', !boss);
     document.getElementById('gameContainer').classList.toggle('in-boss', Boolean(boss));

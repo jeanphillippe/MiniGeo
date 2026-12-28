@@ -280,6 +280,7 @@ class AudioManager {
     // Las estrellas rugen al acercarse
     let heat = 0;
     if (isFlying) game.planets.forEach((body) => body.sun && (heat = Math.max(heat, 1 - game.gapTo(body) / (body.config.radius * 2.6))));
+    if (isFlying) game.holes.forEach((hole) => (heat = Math.max(heat, 0.85 - game.gapTo(hole) / (hole.config.radius * 7))));
     this.setLoop('star', Math.max(0, heat) ** 1.5 * 0.5, 300 + Math.max(0, heat) * 2600);
     const place = AMBIENCE[game.world.id];
     this.setLoop('wind', game.warp ? 0 : place.wind[1] * (isFlying ? 0.085 : 0.05), place.wind[0], 1, 1);

@@ -673,6 +673,34 @@ Object.assign(ENEMY_TEMPLATES, {
   }
 });
 // Jefes. Se dibujan 2,8 veces más grandes, y los superjefes 5
+const TANKER_SHAPE = {
+  body: 'box',
+  bodyWidth: 2.6,
+  bodyHeight: 1.8,
+  bodyLength: 10,
+  wingSpan: 6.6,
+  wingThick: 1.9,
+  wingPos: -0.6,
+  wingLength: 6.4,
+  wingSweep: 0,
+  wingTip: 1,
+  guns: 4,
+  fins: 2,
+  finSize: 1.1,
+  engineCount: 4,
+  engineSize: 0.7,
+  enginePosZ: -5,
+  engineSpacing: 1.1,
+  cockpitScale: 0.8,
+  cockpitY: 0.95,
+  cockpitZ: 3.4,
+  turrets: 6,
+  turretDist: 2.3,
+  primaryColor: 0x6f8a3a,
+  secondaryColor: 0x3a4430,
+  accentColor: 0xd8ff5a,
+  cockpitColor: 0xf0ffa0
+};
 const BOSS_TEMPLATES = {
   'Capataz Oxidado': {
     type: 'tie',
@@ -1057,6 +1085,30 @@ Object.assign(BOSS_TEMPLATES, {
     accentColor: 0xb06aff,
     cockpitColor: 0xe0c0ff
   },
+  // Tankers: un casco largo con depósitos a los costados y torretas arriba
+  Tanker: TANKER_SHAPE,
+  'Tanker blindado': { ...TANKER_SHAPE, turrets: 8, guns: 6, primaryColor: 0xa8662c, secondaryColor: 0x4a4038, accentColor: 0xffa63a, cockpitColor: 0xffd06a },
+  'Tanker de guerra': { ...TANKER_SHAPE, turrets: 10, guns: 8, fins: 4, primaryColor: 0x5a6472, secondaryColor: 0x2a2f3a, accentColor: 0xff4a6a, cockpitColor: 0xff8aa0 },
+  Blob: {
+    type: 'tie',
+    cockpit: 'sphere',
+    cockpitScale: 1.9,
+    panelCount: 7,
+    panelShape: 'circle',
+    panelSize: 0.75,
+    panelDist: 1.75,
+    panelThick: 1.1,
+    panelRotX: 90,
+    hasStruts: false,
+    core: 1.15,
+    spikes: 9,
+    spikeLength: 1.5,
+    spikeDist: 1.5,
+    primaryColor: 0x1c0f2e,
+    secondaryColor: 0x3d1d6a,
+    accentColor: 0xb45cff,
+    cockpitColor: 0xe2b0ff
+  },
   'Heraldo Ion': variant('Comandante Mercenario', { ...ION_COLORS, ring: 2.4, ringThick: 0.25, core: 0.7 }),
   'Rastrero Sarn': variant('Coloso de Ocre', { ...SARN_COLORS, spikes: 12 }),
   'Carcelera Galvan': variant('Arquitecto', { ...ION_COLORS, panelCount: 8, panelShape: 'square', panelSize: 1 }),
@@ -1108,6 +1160,8 @@ Object.assign(BOSS_TEMPLATES, {
 });
 const BOSS_SCALE = 2.8;
 const TITAN_SCALE = 5;
+const TANKER_SCALE = 3.5;
+const BLOB_SCALE = 2.1;
 // Naves de la patrulla de la estación, en el orden de PATROL (world.js): blanco y verde agua, como la zona segura
 const PATROL_COLORS = { primaryColor: 0xe8eef4, secondaryColor: 0x1f7a68, accentColor: 0x3dffc0, cockpitColor: 0x0e3a40 };
 const PATROL_TEMPLATES = [
@@ -1579,7 +1633,17 @@ class ShipFactory {
   static create(type) {
     return this.assemble(SHIP_TEMPLATES[type] || SHIP_TEMPLATES.fighter);
   }
-  static createEnemy({ ship, cls, boss, name, side }, system) {
+  static createEnemy({ ship, cls, boss, name, side, rogue }, system) {
+    if (rogue === 'blob') {
+      const blob = this.assemble(BOSS_TEMPLATES.Blob);
+      // Gelatina alrededor: late, y no gira con el cuerpo
+      const jelly = new THREE.Group();
+      jelly.add(createSprite(glowTexture(), blob.userData.size * 2.3, { color: 0x9a3cff, opacity: 0.75, additive: true, order: 7, face: true }));
+      jelly.add(createSprite(ringTexture(), blob.userData.size * 1.35, { color: 0x9a4cff, opacity: 0.5, additive: true, order: 8, face: true }));
+      blob.add(jelly);
+      blob.userData.bubble = jelly;
+      return blob;
+    }
     if (boss) return this.assemble(BOSS_TEMPLATES[name] || SHIP_TEMPLATES[ship]);
     const own = ENEMY_TEMPLATES[side || system]?.[cls];
     const mesh = this.assemble(own || { ...SHIP_TEMPLATES[ship], ...MERCENARY });

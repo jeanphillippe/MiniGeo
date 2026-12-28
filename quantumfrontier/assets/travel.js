@@ -90,7 +90,7 @@ class StarMap {
     document.getElementById('starDanger').style.color = riskColor(Math.min(...levels), this.game.progress.level);
     set('starFreed', `${free} de ${planets.length} liberados`);
     this.panel.style.setProperty('--sky', cssColor(sky.color));
-    set('starDetail', `${detail}.`);
+    set('starDetail', `${MAPS[id].brief ?? detail}.`);
     this.showWeapons(id);
     this.showFire();
     this.showLock();

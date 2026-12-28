@@ -530,6 +530,56 @@ function createSunMesh({ kind, radius }, clouds) {
   return mesh;
 }
 
+// Agujero negro: un disco sin luz, un aro fino que se curva alrededor y la materia que cae en espiral
+const HOLE_REACH = 5; // tamaño del dibujo, en radios
+function createHoleMesh({ radius, to }, clouds) {
+  // Los que están unidos a otro se ven celestes; los demás, del naranja al violeta
+  const [hot, cold] = to === undefined ? [0xffd9a0, 0x8a3cff] : [0xd8fbff, 0x1f8cff];
+  const uniforms = { map: { value: clouds }, time: { value: 0 }, surge: { value: 0 }, hot: { value: color3(hot) }, cold: { value: color3(cold) } };
+  const mesh = new THREE.Mesh(
+    facePlane,
+    new THREE.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: PLANET_VERTEX,
+      fragmentShader: `precision highp float;
+        varying vec2 vUv;
+        uniform sampler2D map; uniform float time, surge; uniform vec3 hot, cold;
+        void main() {
+          vec2 p = (vUv * 2.0 - 1.0) * ${HOLE_REACH.toFixed(1)};
+          float d = length(p);
+          float reach = max(0.0, d - 1.0);
+          // Dos capas que giran en espiral: más rápido cuanto más adentro. Se funden para que la vuelta no se note
+          float swirl = 0.0;
+          for (int i = 0; i < 2; i++) {
+            float age = fract(time * 0.05 + float(i) * 0.5);
+            float turn = 3.2 / (d * 0.55 + 0.25) + age * 9.0 / (d + 0.4);
+            vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p;
+            float grain = texture2D(map, q * 0.10 + float(i) * 0.37).r * 0.65 + texture2D(map, q * 0.31 + 0.2).r * 0.55;
+            swirl += grain * (1.0 - abs(age * 2.0 - 1.0));
+          }
+          float bands = smoothstep(0.42, 0.95, swirl);
+          float disk = bands * exp(-reach * (1.05 - 0.45 * surge)) * smoothstep(0.02, 0.35, reach);
+          float ring = exp(-pow((d - 1.10) / 0.055, 2.0)) * 1.25 + exp(-pow((d - 1.32) / 0.05, 2.0)) * 0.35;
+          float veil = exp(-reach * 0.85) * 0.30 * (1.0 + surge);
+          float edge = smoothstep(${HOLE_REACH.toFixed(1)}, 3.0, d);
+          vec3 light = mix(cold, hot, exp(-reach * 1.5)) * (disk * 1.7 * (1.0 + surge * 0.8) + veil) + hot * ring * (1.0 + surge * 0.6);
+          float inside = smoothstep(1.03, 0.97, d);
+          float alpha = clamp(max(disk * 1.3, max(ring, veil + 0.35 * exp(-reach * 0.7))), 0.0, 1.0) * edge;
+          gl_FragColor = vec4(mix(light, vec3(0.0), inside), mix(alpha, 1.0, inside));
+        }`
+    })
+  );
+  mesh.scale.setScalar(radius * HOLE_REACH);
+  mesh.renderOrder = -420;
+  mesh.userData.tick = (surging = 0) => {
+    uniforms.time.value = performance.now() / 1000;
+    uniforms.surge.value = surging;
+  };
+  return mesh;
+}
+
 // ---------- Estación, objetos y minas ----------
 // La estación mide unas diez naves de lado a lado. Ventanas, muelles y lanzaderas dan la escala
 function createStation(light) {

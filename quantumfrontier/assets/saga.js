@@ -142,7 +142,8 @@ class Actor {
     }
     const bodies = [
       ...world.suns.map((sun) => ({ spot: sun, reach: sun.radius * sun.heat * 1.4 + 10 })),
-      ...world.planets.map((planet) => ({ spot: planet, reach: planet.config.radius + 26 }))
+      ...world.planets.map((planet) => ({ spot: planet, reach: planet.config.radius + 26 })),
+      ...world.holes.map((hole) => ({ spot: hole, reach: hole.radius * hole.reach * 0.7 }))
     ];
     bodies.forEach(({ spot, reach }) => {
       if (world.gap(spot, goal) < reach) return; // es adonde va
@@ -744,7 +745,7 @@ class Saga {
   }
   // Aquí se completan las misiones que terminan en la estación. Devuelve qué leer, o nulo si no hay nada que entregar
   docked() {
-    if (!['carry', 'dock'].includes(this.step?.do)) return null;
+    if (!['carry', 'dock'].includes(this.step?.do) || this.game.landingTarget.isHaven) return null;
     const { scene, arrive = [], after } = this.step;
     const { title } = this.chapter;
     this.actors.forEach((actor) => this.leave(actor, null, 1));

@@ -4,6 +4,7 @@
  * SAGA: los capítulos, en orden. Cada uno es una lista de pasos que lleva saga.js. draft: provisional, todavía sin escribir en HISTORIA.md.
  * STORIES: qué se lee al aterrizar cuando no hay un paso de la historia en ese planeta.
  * PLANET_SERVICES: taller, tienda y trabajos.
+ * MAPS: lo nuevo de cada mapa y cómo se lo cuenta.
  *
  * Diálogos: [quién habla, qué dice].
  * Pasos (do):
@@ -832,6 +833,43 @@ const PLANET_SERVICES = {
     missions: [
       { id: 'matriz-1', text: 'Lleva comida a Trono Ion.', type: 'visit', target: 'Trono Ion', reward: 5000 },
       { id: 'matriz-2', text: 'Derriba 45 naves enemigas.', type: 'kill', count: 45, reward: 4000 }
+    ]
+  }
+};
+
+// Lo nuevo de cada mapa (features, en world.js). brief: qué se lee en el mapa estelar. intro: qué dicen por radio la primera vez
+const MAPS = {
+  helios: {},
+  nyx: {
+    brief: 'Bosques de hongos. Hay un refugio y un Tanker',
+    intro: [
+      ['Estación', 'Hay un refugio en una esquina del mapa. Venden artefactos mejores que los de aquí.'],
+      ['Estación', 'Un Tanker da vueltas alrededor del refugio. Si te supera, entra al refugio a recargar y vuelve a salir: él no se repara.']
+    ]
+  },
+  lyra: {
+    brief: 'Cristales con sonido. Hay un agujero negro',
+    intro: [
+      ['Estación', 'Hay un agujero negro en una esquina del mapa. Atrae a las naves: no te acerques demasiado.'],
+      ['Estación', 'De ahí salen blobs. Saltan de un lugar a otro y dejan los mejores artefactos.']
+    ]
+  },
+  vesper: {
+    brief: 'Laboratorios. Hay dos agujeros negros unidos',
+    intro: [['Rhea', 'En Vesper hay dos agujeros negros unidos. Si entras por uno, sales por el otro.']]
+  },
+  keth: {
+    brief: 'Hangares. Hay un refugio y un Tanker con escolta',
+    intro: [
+      ['Rhea', 'El Tanker de Keth pide refuerzos cuando lo atacan. Llévalo hasta el refugio y pelea ahí.'],
+      ['Rhea', 'También hay un agujero negro, en la esquina opuesta al refugio.']
+    ]
+  },
+  vharok: {
+    brief: 'Dos ejércitos. El agujero negro cambia de fuerza',
+    intro: [
+      ['Rhea', 'El agujero negro de Vharok tiene marea: cuando brilla más fuerte, atrae el doble. Aléjate antes.'],
+      ['Rhea', 'Al norte hay un refugio, y el Tanker de guerra no se aleja de ahí.']
     ]
   }
 };

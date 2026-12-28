@@ -59,7 +59,7 @@ const SCORES = {
   },
   vesper: {
     base: 65,
-    lead: ['trompetas', 'cuerdas'],
+    lead: ['trompas', 'cuerdas'],
     chords: '1m9 b6M7 2h 5 1m9 4m7 b6M7 5',
     theme: "-:1 5 1' 2' | b3':2 2':.5 1' 5:1 | b6:1.5 5:.5 4:1 2 | 7:2 5 | -:1 5 b3' 2' | 1':1.5 b3':.5 4':2 | b3':1 2' 1' 5 | 7:2 2'",
     battle: '1m b6 4m 5 1m b2 4m 5',
@@ -78,7 +78,7 @@ const SCORES = {
   },
   vharok: {
     base: 64,
-    lead: ['trompetas', 'cuerdas'],
+    lead: ['trompas', 'cuerdas'],
     march: true,
     deep: true,
     bell: true,
@@ -104,240 +104,293 @@ const SECTIONS = {
   coro: { key: 'or_coro', gain: 0.48, pan: 0, room: 0.65, attack: 0.16, release: 0.35 },
   arpa: { key: 'or_arpa', gain: 0.38, pan: -0.42, room: 0.4 },
   timbal: { key: 'or_timbal', soft: 'or_timbalp', gain: 0.85, pan: 0.05, room: 0.34 },
-  golpes: { gain: 1, pan: 0, room: 0.3 } // bombo, tambores, redoblante, platillos y gong
+  // De sintetizador: un bajo redondo que late, y la misma voz más arriba y más suave
+  pulso: { synth: true, gain: 0.16, pan: 0, room: 0.12, bright: 520, fall: 0.16 },
+  brillo: { synth: true, gain: 0.05, pan: 0.35, room: 0.6, bright: 1300, fall: 0.22 },
+  golpes: { gain: 1, pan: 0, room: 0.42 } // bombo, tambores, redoblante, platillos y gong
 };
-const DRUM_LEVELS = { bd_gran: 0.8, pc_tambor: 0.75, sn_marcha: 0.36, pc_choque: 0.42, pc_gong: 0.5, pc_yunque: 0.3, fx_ola: 0.5, fx_redoble: 0.5 };
+const DRUM_LEVELS = { sub: 0.55, bd_gran: 0.8, pc_tambor: 0.7, sn_marcha: 0.26, pc_choque: 0.26, pc_gong: 0.42, pc_yunque: 0.2, fx_ola: 0.34, fx_redoble: 0.4 };
 const SWELL_PEAK = 2.4; // segundos hasta el punto más fuerte de la ola de platillo
 
 /*
- * Arreglo de cada momento, con los datos del sistema. bars: compases que dura la vuelta. up: semitonos más arriba. slow: cada acorde dura el doble
+ * Arreglo de cada momento, con los datos del sistema. bars: compases que dura la vuelta. up: semitonos más arriba. slow: cada acorde dura el doble.
+ * soft: las notas largas entran y salen despacio. arc: la marea, puntos de 0 a 1 repartidos a lo largo de la vuelta (ver height)
  * Cada parte tiene un instrumento (de SECTIONS) y una forma de tocar:
  *   tune: melodía. oct: octavas de más. notes: acorde sostenido alrededor de esa nota MIDI (bass: solo la raíz)
  *   run: figura de semicorcheas sobre el acorde (0 raíz, 1 tercera, 2 quinta, 3 octava...), desde la nota low
  *   hit: golpes con fuerza de 1 a 9. on: compases en los que toca ('1-8,13'). min: cuántos enemigos hacen falta, de 0 a 1
- * drum: percusión. hit igual. at: en el primer tiempo de esos compases. into: la ola termina justo ahí
+ *   turn: 1 o 2, suena una vuelta sí y una no
+ * drum: percusión. hit igual. at: en el primer tiempo de esos compases. into: la ola termina justo ahí. sub: golpe grave de sintetizador
+ *
+ * Está pensada para escucharse mucho rato: poco agudo, casi sin platillos, acordes que se derriten uno en otro, y silencios.
+ * La emoción viene de la marea, que tarda uno o dos minutos en subir y bajar, y no de tocar siempre fuerte.
  */
 const RUN = {
-  low: ['0.00 0.00 0.00 2.10', '0.03 0.02 0.03 0.12'],
-  high: ['3.45 4.35 3.45 4.35', '5434 5434 5434 5434'],
-  harp: '0.2. 3.4. 5.4. 3.2.'
+  harp: '0... 2... 4... 3...',
+  heart: '0... ..0. .... ....',
+  steps: '0.0. 0.2. 0.0. 3.2.',
+  drive: '0.00 0.0. 0.00 2.1.'
 };
 const CUES = {
-  title: ({ slowHero }) => ({
-    bars: 16,
-    chords: [...HERO_CHORDS, ...HERO_CHORDS],
-    parts: [
-      { use: 'arpa', run: RUN.harp, low: 50, vol: 0.75, on: '1-8' },
-      { use: 'graves', bass: 38, vol: 0.55, on: '1-8' },
-      { use: 'cuerdas', notes: 66, vol: 0.4, on: '1-8', swell: true },
-      { use: 'coro', notes: 62, vol: 0.3, on: '5-8', swell: true },
-      { use: 'trompas', tune: TUNES.hero, vol: 0.62, on: '1-8' },
-      { drum: 'fx_ola', into: '1,9', vol: 0.9 },
-      { drum: 'fx_redoble', into: '9', vol: 0.8 },
-      { drum: 'pc_choque', at: '9,13', vol: 1 },
-      { drum: 'bd_gran', hit: '9... .... 6... ..5.', on: '9-16' },
-      { use: 'timbal', hit: '9... ..5. 7... 5.55', on: '9-16' },
-      { drum: 'sn_marcha', hit: '7..3 4.44 7..3 4.44', on: '9-16', vol: 0.8 },
-      { use: 'picbajo', run: '0.00 0.00 0.00 0.12', low: 38, vol: 0.8, on: '9-16' },
-      { use: 'picado', run: '3.45 4.35 3.45 4.35', low: 50, vol: 0.55, on: '9-16' },
-      { use: 'trompetas', tune: ['', '', ...TUNES.hero], vol: 0.85, on: '9-16' },
-      { use: 'trompas', tune: ['', '', ...TUNES.hero], vol: 0.9, on: '9-16' },
-      { use: 'cuerdas', tune: ['', '', ...TUNES.hero], oct: 1, vol: 0.62, on: '9-16' },
-      { use: 'trombones', notes: 50, vol: 0.55, on: '9-16' },
-      { use: 'graves', bass: 38, vol: 0.8, on: '9-16' },
-      { use: 'coro', notes: 64, vol: 0.62, on: '9-16' }
-    ]
-  }),
-  calm: ({ chords, theme, lead }) => ({
-    bars: 32,
+  // Casi tres minutos: nace de la nada, la melodía del viaje se oye lejos, sube hasta el centro y se va
+  title: () => ({
+    bars: 64,
     slow: true,
-    chords: [chords, chords],
+    soft: true,
+    arc: [0.4, 0.5, 0.56, 0.62, 0.72, 0.98, 1, 0.5],
+    chords: ['1m b6 b3 4', ...HERO_CHORDS, 'b6 b7 1m 5', ...HERO_CHORDS, '1m b6 4 1m', '1m b6 b7 1m'],
     parts: [
-      { use: 'coro', notes: 60, vol: 0.42, swell: true },
-      { use: 'graves', bass: 38, vol: 0.5 },
-      { use: 'cuerdas', notes: 67, vol: 0.34, swell: true, on: '9-32' },
-      { use: 'arpa', run: RUN.harp, low: 50, vol: 0.7, on: '9-16,25-32' },
-      { use: lead[1], tune: [theme], vol: 0.5, on: '1-16' },
-      { drum: 'fx_ola', into: '1,17', vol: 0.4 },
-      { use: 'timbal', hit: '3... .... .... ....', vol: 0.8, on: '1,9,17,25' }
+      { use: 'coro', notes: 58, vol: 0.36, swell: true, on: '1-8,25-32' },
+      { use: 'graves', bass: 38, vol: 0.55, swell: true, on: '5-32,49-60' },
+      { use: 'cuerdas', notes: 62, vol: 0.3, swell: true, on: '9-32' },
+      { use: 'trompas', tune: ['', TUNES.hero[0], '', '', '', '', '', ''], vol: 0.5 },
+      { use: 'cuerdas', tune: ['', '', TUNES.hero[1], '', '', '', '', ''], vol: 0.5 },
+      { use: 'arpa', run: RUN.harp, low: 50, vol: 0.42, on: '17-32,49-56' },
+      { use: 'pulso', run: RUN.heart, low: 38, vol: 0.55, on: '17-24' },
+      { use: 'pulso', run: '0.0. 0.0. 0.0. 0.0.', low: 38, vol: 0.7, on: '25-48' },
+      { use: 'brillo', run: '3.4. 5.4. 3.4. 5.4.', low: 50, vol: 0.7, on: '33-48' },
+      { use: 'timbal', hit: '2... 2... 3.3. 4455', on: '32', vol: 0.8 },
+      { drum: 'sub', at: '9,25,33,41,49', vol: 0.9 },
+      { drum: 'bd_gran', hit: '7... .... .... ....', on: '33,35,37,39,41,43,45,47' },
+      { drum: 'pc_tambor', hit: '.... .... ..4. 5...', on: '34,36,38,40,42,44,46,48', vol: 0.7 },
+      { drum: 'fx_ola', into: '33,41', vol: 0.75 },
+      { use: 'trompas', tune: ['', '', '', '', ...TUNES.hero, '', ''], vol: 0.85 },
+      { use: 'cuerdas', tune: ['', '', '', '', ...TUNES.hero, '', ''], oct: 1, vol: 0.55 },
+      { use: 'trombones', notes: 46, vol: 0.5, swell: true, on: '33-48' },
+      { use: 'graves', bass: 38, vol: 0.8, on: '33-48' },
+      { use: 'coro', notes: 62, vol: 0.62, swell: true, on: '33-48' },
+      { use: 'coro', notes: 56, vol: 0.4, swell: true, on: '49-62' },
+      { use: 'cuerdas', notes: 60, vol: 0.26, swell: true, on: '53-64' }
     ]
   }),
+  // Deriva: casi todo es espacio. La melodía del sistema pasa una vez por vuelta, y cada vuelta la canta otro
+  calm: ({ chords, theme, lead }) => ({
+    bars: 48,
+    slow: true,
+    soft: true,
+    arc: [0.45, 0.62, 0.78, 1, 0.8, 0.5],
+    chords: [chords, chords, chords],
+    parts: [
+      { use: 'coro', notes: 57, vol: 0.34, swell: true, on: '5-16,33-44' },
+      { use: 'graves', bass: 38, vol: 0.5, swell: true, on: '9-40' },
+      { use: 'cuerdas', notes: 61, vol: 0.3, swell: true, on: '13-36' },
+      { use: lead[1], tune: ['', '', theme, '', ''], vol: 0.5, turn: 1 },
+      { use: 'graves', tune: ['', '', theme, '', ''], most: 62, vol: 0.62, turn: 2 },
+      { use: 'arpa', run: RUN.harp, low: 50, vol: 0.4, on: '25-40' },
+      { use: 'trompas', notes: 53, vol: 0.32, swell: true, on: '29-34' },
+      { use: 'pulso', run: RUN.heart, low: 38, vol: 0.4, on: '17-36', turn: 2 },
+      { drum: 'sub', at: '1,17,33', vol: 0.55 }
+    ]
+  }),
+  // En marcha: late, avanza y respira. Ocho compases de melodía, ocho de cielo abierto, y otra vez más arriba
   travel: ({ chords, theme, lead, march }) => ({
-    bars: 16,
-    chords: [chords, chords],
+    bars: 32,
+    soft: true,
+    arc: [0.6, 0.74, 0.62, 0.78, 1, 0.95, 0.62, 0.52],
+    chords: [chords, chords, chords, chords],
     parts: [
-      { use: 'picbajo', run: '0..0 ..0. 2..2 ..1.', low: 38, vol: 0.62 },
-      { use: 'picado', run: '3.4. 5.4. 3.4. 5.4.', low: 50, vol: 0.4 },
+      { use: 'pulso', run: RUN.steps, low: 38, vol: 0.75 },
+      { use: 'brillo', run: '3... 4... 5... 4...', low: 50, vol: 0.6, on: '9-28' },
       { use: 'graves', bass: 38, vol: 0.6 },
-      { use: 'cuerdas', notes: 67, vol: 0.4, on: '1-8' },
-      { use: lead[0], tune: [theme], vol: 0.8, on: '1-8' },
-      { use: 'cuerdas', tune: ['', '', theme], oct: 1, vol: 0.62, on: '9-16' },
-      { use: 'trompas', notes: 57, vol: 0.5, on: '9-16', swell: true },
-      { use: 'coro', notes: 64, vol: 0.45, on: '9-16' },
-      { drum: 'fx_ola', into: '1,9', vol: 0.75 },
-      { drum: 'pc_choque', at: '1,9', vol: 0.55 },
-      { drum: 'bd_gran', hit: '7... .... ..4. ....' },
-      { use: 'timbal', hit: '.... .... .... 5.67', on: '4,8,12,16' },
-      ...(march ? [{ drum: 'sn_marcha', hit: '6..2 3.33 6..2 3.33', vol: 0.75 }] : [])
+      { use: 'cuerdas', notes: 60, vol: 0.32, swell: true, on: '1-16,25-32' },
+      { use: lead[0], tune: [theme, '', '', '', '', '', ''], vol: 0.6, turn: 1 },
+      { use: 'cuerdas', tune: [theme, '', '', '', '', '', ''], vol: 0.6, turn: 2 },
+      { use: 'coro', notes: 58, vol: 0.4, swell: true, on: '9-28' },
+      { use: 'picbajo', run: '0... 0.0. 0... 2...', low: 38, vol: 0.42, on: '13-24' },
+      { use: 'cuerdas', tune: ['', '', '', '', theme], oct: 1, vol: 0.52 },
+      { use: 'trompas', tune: ['', '', '', '', theme], vol: 0.62 },
+      { use: 'trombones', notes: 46, vol: 0.42, swell: true, on: '17-24' },
+      { drum: 'sub', at: '1,9,17,25', vol: 0.75 },
+      { drum: 'bd_gran', hit: '6... .... .... ..3.', on: '9-24' },
+      { drum: 'pc_tambor', hit: '.... .... 4... ..33', on: '17-24', vol: 0.65 },
+      { drum: 'fx_ola', into: '17', vol: 0.6 },
+      ...(march ? [{ drum: 'sn_marcha', hit: '4... 2.22 4... 2.22', on: '9-24', vol: 0.55 }] : [])
     ]
   }),
+  // Algo anda cerca: un latido, un coro que no resuelve y el enemigo muy abajo
   tension: ({ deep }) => ({
-    bars: 8,
-    chords: ['1m 1m b2 1m 1m b6m #4o 5'],
+    bars: 16,
+    soft: true,
+    arc: [0.55, 0.72, 0.9, 1],
+    chords: ['1m 1m b2 1m 1m b6m #4o 5', '1m 1m b2 1m 1m b6m #4o 5'],
     parts: [
-      { use: 'picbajo', run: '0.0. 0.0. 0.0. 0.01', low: 38, vol: 0.62 },
-      { use: 'graves', bass: 38, vol: 0.6, swell: true },
-      { use: 'cuerdas', notes: 73, vol: 0.3, swell: true, on: '3-8' },
-      { use: 'trombones', tune: [TUNES.enemy[0]], oct: -1, vol: 0.32, on: '1-4' },
-      { use: 'trombones', notes: 48, vol: 0.45, swell: true, on: '7-8' },
-      { use: 'timbal', hit: '6... 3... 6... 3.33', vol: 0.8 },
-      { drum: 'pc_gong', at: '1', vol: 0.45 },
-      { drum: 'fx_ola', into: '1,5', vol: 0.6 },
-      ...(deep ? [{ drum: 'pc_tambor', hit: '.... ..4. .... 4.45', vol: 0.7 }] : [])
+      { use: 'pulso', run: '0... 0... 0... 0...', low: 38, vol: 0.8 },
+      { use: 'picbajo', run: '0... .... 0... ..0.', low: 38, vol: 0.5 },
+      { use: 'graves', bass: 38, vol: 0.65, swell: true },
+      { use: 'coro', notes: 55, vol: 0.42, swell: true },
+      { use: 'cuerdas', notes: 66, vol: 0.2, swell: true, on: '5-8,11-16' },
+      { use: 'trombones', tune: ['', '', TUNES.enemy[0], ''], oct: -1, vol: 0.36 },
+      { use: 'trombones', notes: 44, vol: 0.4, swell: true, on: '7-8,15-16' },
+      { use: 'timbal', hit: '4... .... 3... ....', vol: 0.8, on: '5-16' },
+      { drum: 'sub', at: '1,5,9,13', vol: 0.75 },
+      { drum: 'pc_gong', at: '1', vol: 0.4 },
+      ...(deep ? [{ drum: 'pc_tambor', hit: '.... ..3. .... ..34', vol: 0.6, on: '9-16' }] : [])
     ]
   }),
+  // Pelea: empuja desde abajo. Los tambores y las cuerdas graves llevan el paso, y la melodía va en trompas, sin gritar
   fight: ({ battle, fight, march, deep, bell }) => ({
-    bars: 16,
-    chords: [battle, ...HERO_CHORDS],
+    bars: 32,
+    arc: [0.72, 0.84, 0.95, 1, 0.74, 0.84, 0.96, 1],
+    chords: [battle, battle, ...HERO_CHORDS, battle],
     parts: [
-      { use: 'picbajo', run: RUN.low[0], low: 38, vol: 0.95 },
-      { use: 'picado', run: RUN.high[0], low: 50, vol: 0.66, min: 0.15 },
-      { use: 'graves', bass: 38, vol: 0.55 },
-      { use: 'golpe', hit: '9... ..7. .... ....', on: '1,3,5,7,9,11,13' },
-      { use: 'golpe', hit: '8..7 ..7. .... ..8.', on: '2,4,6,8,15,16' },
-      { use: 'tpcorta', hit: '9..7 ..7. .... ....', on: '2,4,6,8,16', min: 0.3 },
-      { use: 'trompas', tune: [fight], vol: 0.95, on: '1-8' },
-      { use: 'trompetas', tune: [fight], vol: 0.7, on: '5-8' },
-      { use: 'trompetas', tune: ['', '', ...TUNES.hero], vol: 0.85, on: '9-16' },
-      { use: 'trompas', tune: ['', '', ...TUNES.hero], vol: 0.8, on: '9-16' },
-      { use: 'trombones', notes: 50, vol: 0.6, on: '9-16' },
-      { use: 'cuerdas', notes: 74, vol: 0.45, on: '5-16' },
-      { use: 'coro', notes: 64, vol: 0.6, on: '9-16' },
-      { use: 'timbal', hit: '9... ..6. 8... ....' },
-      { use: 'timbal', hit: '.... .... .... 6789', on: '4,8,12,16' },
-      { drum: 'bd_gran', hit: '8... .... 6... ....' },
-      { drum: 'pc_choque', at: '5,9,13', vol: 0.8 },
-      { drum: 'fx_ola', into: '1,9', vol: 0.8 },
-      ...(march ? [{ drum: 'sn_marcha', hit: '7.44 6.44 7.44 6666', vol: 0.7 }] : []),
-      ...(deep ? [{ drum: 'pc_tambor', hit: '8..6 ..7. 8..6 7.77', vol: 0.8 }] : []),
-      ...(bell ? [{ drum: 'pc_yunque', hit: '.... 7... .... 7...', on: '5-16', vol: 0.8 }] : [])
+      { use: 'picbajo', run: RUN.drive, low: 38, vol: 0.9 },
+      { use: 'pulso', run: '0.0. 0.0. 0.0. 0.0.', low: 38, vol: 0.9 },
+      { use: 'picado', run: '3.2. 3.4. 3.2. 5.4.', low: 44, vol: 0.4, min: 0.25 },
+      { use: 'graves', bass: 38, vol: 0.65 },
+      { use: 'trompas', tune: [fight], vol: 0.8, on: '1-8' },
+      { use: 'cuerdas', tune: ['', '', fight], vol: 0.6, on: '9-16' },
+      { use: 'trompas', tune: ['', '', fight], vol: 0.75, on: '9-16', turn: 2 },
+      { use: 'trompas', tune: ['', '', '', '', ...TUNES.hero, '', ''], vol: 0.95 },
+      { use: 'cuerdas', tune: ['', '', '', '', ...TUNES.hero, '', ''], oct: 1, vol: 0.55 },
+      { use: 'trombones', notes: 46, vol: 0.5, on: '9-24' },
+      { use: 'coro', notes: 60, vol: 0.6, swell: true, on: '9-32' },
+      { use: 'cuerdas', notes: 62, vol: 0.36, swell: true, on: '1-8,25-32' },
+      { use: 'golpe', hit: '7... .... .... ....', on: '1,5,9,13,17,21,25,29', vol: 0.8 },
+      { use: 'timbal', hit: '8... ..5. 6... ....' },
+      { use: 'timbal', hit: '.... .... .... 4567', on: '8,16,24,32' },
+      { drum: 'bd_gran', hit: '8... .... 5... ..3.' },
+      { drum: 'pc_tambor', hit: '..4. 5..4 ..4. 6.44', vol: 0.75, on: '5-32', min: 0.15 },
+      { drum: 'sub', at: '1,9,17,25', vol: 0.9 },
+      { drum: 'pc_choque', at: '17', vol: 0.7 },
+      { drum: 'fx_ola', into: '17', vol: 0.8 },
+      ...(march ? [{ drum: 'sn_marcha', hit: '5.22 4.22 5.22 4.33', vol: 0.65, on: '9-32' }] : []),
+      ...(deep ? [{ drum: 'pc_tambor', hit: '7... ..5. 7... 5.55', vol: 0.75 }] : []),
+      ...(bell ? [{ drum: 'pc_yunque', hit: '.... 6... .... 6...', on: '17-32', vol: 0.7 }] : [])
     ]
   }),
   boss: ({ battle, fight, bell }) => ({
-    bars: 16,
-    chords: [...ENEMY_CHORDS, battle],
+    bars: 32,
+    arc: [0.74, 0.86, 0.95, 1, 0.72, 0.85, 1, 0.96],
+    chords: [...ENEMY_CHORDS, battle, ...ENEMY_CHORDS, ...HERO_CHORDS],
     parts: [
-      { use: 'picbajo', run: RUN.low[1], low: 38, vol: 1 },
-      { use: 'picado', run: RUN.high[0], low: 50, vol: 0.6, on: '5-16' },
-      { use: 'graves', bass: 38, vol: 0.7 },
-      { use: 'trombones', tune: TUNES.enemy, oct: -1, vol: 1, on: '1-8' },
-      { use: 'trompas', tune: TUNES.enemy, vol: 0.75, on: '1-8' },
-      { use: 'coro', notes: 62, vol: 0.85, swell: true },
-      { use: 'trompetas', tune: ['', '', fight], vol: 0.9, on: '9-16' },
-      { use: 'trompas', tune: ['', '', fight], vol: 0.8, on: '9-16' },
-      { use: 'golpe', hit: '9... .... ..8. ....' },
-      { use: 'golpe', hit: '.... ..8. .... 8.8.', on: '9-16' },
-      { use: 'timbal', hit: '9... .... 7... 7.88' },
-      { drum: 'bd_gran', hit: '9... ..5. 8... ....' },
-      { drum: 'pc_tambor', hit: '9..7 ..7. 9..7 7.89' },
-      { drum: 'pc_gong', at: '1,5', vol: 0.8 },
-      { drum: 'pc_choque', at: '1,5,9,13', vol: 0.9 },
-      { drum: 'fx_ola', into: '1,9', vol: 0.9 },
-      ...(bell ? [{ drum: 'pc_yunque', hit: '7... .... 7... ....', vol: 0.9 }] : [])
+      { use: 'picbajo', run: '0.00 0.0. 0.00 0.12', low: 38, vol: 0.95 },
+      { use: 'pulso', run: '0.0. 0.0. 0.0. 0.0.', low: 38, vol: 1 },
+      { use: 'picado', run: '3.2. 3.4. 3.2. 5.4.', low: 44, vol: 0.42, on: '9-16,25-32' },
+      { use: 'graves', bass: 38, vol: 0.75 },
+      { use: 'trombones', tune: [...TUNES.enemy, '', '', ...TUNES.enemy, '', ''], oct: -1, vol: 0.95 },
+      { use: 'trompas', tune: ['', '', '', '', ...TUNES.enemy, '', ''], vol: 0.65 },
+      { use: 'coro', notes: 57, vol: 0.8, swell: true },
+      { use: 'trompas', tune: ['', '', fight], vol: 0.85, on: '9-16' },
+      { use: 'cuerdas', tune: ['', '', fight], vol: 0.55, on: '9-16' },
+      { use: 'trompas', tune: ['', '', '', '', '', '', ...TUNES.hero], vol: 0.95 },
+      { use: 'cuerdas', tune: ['', '', '', '', '', '', ...TUNES.hero], oct: 1, vol: 0.55 },
+      { use: 'golpe', hit: '9... .... .... ....', on: '1,3,5,7,17,19,21,23', vol: 0.85 },
+      { use: 'timbal', hit: '9... .... 6... 5.55' },
+      { drum: 'bd_gran', hit: '9... ..4. 7... ....' },
+      { drum: 'pc_tambor', hit: '7..5 ..5. 7..5 5.56', vol: 0.8 },
+      { drum: 'sub', at: '1,5,9,13,17,21,25,29', vol: 1 },
+      { drum: 'pc_gong', at: '1,17', vol: 0.7 },
+      { drum: 'pc_choque', at: '9,25', vol: 0.7 },
+      { drum: 'fx_ola', into: '9,25', vol: 0.8 },
+      ...(bell ? [{ drum: 'pc_yunque', hit: '6... .... 6... ....', vol: 0.75, on: '1-8,17-24' }] : [])
     ]
   }),
-  // Dos tonos arriba: cuatro compases del enemigo, cuatro del viaje, y otra vez
+  // Dos semitonos arriba: cuatro compases del enemigo, cuatro del viaje, y otra vez
   rage: ({ march }) => ({
     bars: 16,
     up: 2,
+    arc: [0.85, 1, 0.88, 1],
     chords: [ENEMY_CHORDS[0], HERO_CHORDS[0], ENEMY_CHORDS[1], HERO_CHORDS[1]],
     parts: [
-      { use: 'picbajo', run: '0000 0300 0000 0312', low: 38, vol: 1 },
-      { use: 'picado', run: RUN.high[1], low: 50, vol: 0.72 },
-      { use: 'graves', bass: 38, vol: 0.7 },
+      { use: 'picbajo', run: '0.00 0.00 0.00 0312', low: 38, vol: 1 },
+      { use: 'pulso', run: '0000 0000 0000 0000', low: 38, vol: 0.9 },
+      { use: 'picado', run: '3.45 4.35 3.45 4.35', low: 44, vol: 0.45 },
+      { use: 'graves', bass: 38, vol: 0.75 },
       { use: 'trombones', tune: [TUNES.enemy[0], '', TUNES.enemy[1], ''], oct: -1, vol: 1, on: '1-4,9-12' },
-      { use: 'trompas', tune: [TUNES.enemy[0], '', TUNES.enemy[1], ''], vol: 0.8, on: '1-4,9-12' },
-      { use: 'trompetas', tune: ['', TUNES.hero[0], '', TUNES.hero[1]], vol: 1, on: '5-8,13-16' },
-      { use: 'trompas', tune: ['', TUNES.hero[0], '', TUNES.hero[1]], vol: 0.9, on: '5-8,13-16' },
-      { use: 'cuerdas', tune: ['', TUNES.hero[0], '', TUNES.hero[1]], oct: 1, vol: 0.7, on: '5-8,13-16' },
-      { use: 'trombones', notes: 50, vol: 0.7, on: '5-8,13-16' },
-      { use: 'coro', notes: 66, vol: 0.95 },
-      { use: 'golpe', hit: '9..8 .... 9... 8.8.' },
-      { use: 'tpcorta', hit: '9..8 .... 9... 8.8.', on: '1-4,9-12' },
-      { use: 'timbal', hit: '9..7 ..7. 9..7 7899' },
-      { drum: 'bd_gran', hit: '9... 5... 9... 5.6.' },
-      { drum: 'pc_tambor', hit: '9.67 9.67 9.67 9789' },
-      { drum: 'pc_choque', at: '1,3,5,7,9,11,13,15', vol: 0.9 },
-      { drum: 'pc_gong', at: '1,9', vol: 0.7 },
-      { drum: 'fx_ola', into: '1,5,9,13', vol: 0.9 },
-      ...(march ? [{ drum: 'sn_marcha', hit: '8566 7566 8566 8888', vol: 0.75 }] : [])
+      { use: 'trompas', tune: [TUNES.enemy[0], '', TUNES.enemy[1], ''], vol: 0.75, on: '1-4,9-12' },
+      { use: 'trompas', tune: ['', TUNES.hero[0], '', TUNES.hero[1]], vol: 1, on: '5-8,13-16' },
+      { use: 'trompetas', tune: ['', TUNES.hero[0], '', TUNES.hero[1]], vol: 0.45, on: '5-8,13-16' },
+      { use: 'cuerdas', tune: ['', TUNES.hero[0], '', TUNES.hero[1]], oct: 1, vol: 0.6, on: '5-8,13-16' },
+      { use: 'trombones', notes: 46, vol: 0.6, on: '5-8,13-16' },
+      { use: 'coro', notes: 60, vol: 0.9 },
+      { use: 'golpe', hit: '9... .... 8... ....', on: '1,3,5,7,9,11,13,15' },
+      { use: 'timbal', hit: '9..6 ..6. 8..6 5678' },
+      { drum: 'bd_gran', hit: '9... 4... 8... 4.5.' },
+      { drum: 'pc_tambor', hit: '8.55 7.55 8.55 7667', vol: 0.85 },
+      { drum: 'sub', at: '1,5,9,13', vol: 1 },
+      { drum: 'pc_choque', at: '5,13', vol: 0.8 },
+      { drum: 'pc_gong', at: '1,9', vol: 0.6 },
+      { drum: 'fx_ola', into: '5,13', vol: 0.8 },
+      ...(march ? [{ drum: 'sn_marcha', hit: '6344 5344 6344 6555', vol: 0.65 }] : [])
     ]
   }),
   win: () => ({
     bars: 8,
+    arc: [0.9, 0.95, 1, 1],
     chords: ['1 b3 b7 4 b6 b7 1 1'],
     parts: [
-      { use: 'trompetas', tune: TUNES.triumph, vol: 1 },
-      { use: 'trompas', tune: TUNES.triumph, vol: 0.95 },
-      { use: 'cuerdas', tune: TUNES.triumph, oct: 1, vol: 0.7 },
-      { use: 'trombones', notes: 50, vol: 0.8 },
+      { use: 'trompas', tune: TUNES.triumph, vol: 1 },
+      { use: 'trompetas', tune: TUNES.triumph, vol: 0.5, on: '5-8' },
+      { use: 'cuerdas', tune: TUNES.triumph, oct: 1, vol: 0.62 },
+      { use: 'trombones', notes: 46, vol: 0.65 },
       { use: 'graves', bass: 38, vol: 0.85 },
-      { use: 'coro', notes: 66, vol: 0.85 },
-      { use: 'arpa', run: '0123 4567 8765 4321', low: 50, vol: 0.9, on: '1,5,7' },
-      { use: 'picado', run: '3.4. 5.4. 3.4. 5.4.', low: 50, vol: 0.55, on: '1-6' },
-      { use: 'golpe', hit: '9... .... ..7. ....', on: '1-6' },
-      { use: 'golpe', hit: '9..9 ..9. 9... ....', on: '7' },
-      { use: 'golpe', hit: '9... .... .... ....', on: '8' },
-      { use: 'timbal', hit: '9... ..6. 8... 6.66', on: '1-6' },
-      { use: 'timbal', hit: '9.77 7.77 7.77 8889', on: '7' },
+      { use: 'coro', notes: 62, vol: 0.8 },
+      { use: 'arpa', run: '0.1. 2.3. 4.5. 6.7.', low: 50, vol: 0.7, on: '1,5,7' },
+      { use: 'pulso', run: '0.0. 0.0. 0.0. 0.0.', low: 38, vol: 0.8, on: '1-7' },
+      { use: 'timbal', hit: '8... .... 6... ..5.', on: '1-6' },
+      { use: 'timbal', hit: '8... 5... 5.5. 6678', on: '7' },
       { use: 'timbal', hit: '9... .... .... ....', on: '8' },
-      { drum: 'bd_gran', hit: '9... .... 7... ....', on: '1-7' },
-      { drum: 'sn_marcha', hit: '7..3 4.44 7..3 4.44', on: '1-6', vol: 0.8 },
-      { drum: 'bd_gran', at: '8', vol: 1 },
-      { drum: 'pc_choque', at: '1,5,7,8', vol: 1 },
-      { drum: 'fx_ola', into: '5,7', vol: 0.8 }
+      { drum: 'bd_gran', hit: '8... .... 6... ....', on: '1-7' },
+      { drum: 'sub', at: '1,5,8', vol: 1 },
+      { drum: 'pc_choque', at: '1,8', vol: 0.8 },
+      { drum: 'fx_ola', into: '5,8', vol: 0.8 }
     ]
   }),
   station: ({ chords }) => ({
-    bars: 16,
+    bars: 32,
     slow: true,
-    chords: [chords],
-    parts: [{ use: 'cuerdas', notes: 67, vol: 0.26, swell: true, on: '5-16' }]
+    soft: true,
+    arc: [0.62, 0.8, 1, 0.8],
+    chords: [chords, chords],
+    parts: [
+      { use: 'cuerdas', notes: 60, vol: 0.28, swell: true, on: '5-28' },
+      { use: 'graves', bass: 38, vol: 0.4, swell: true, on: '9-24' },
+      { use: 'coro', notes: 57, vol: 0.26, swell: true, on: '17-32' }
+    ]
   }),
   story: () => ({
-    bars: 16,
+    bars: 32,
     slow: true,
-    chords: HERO_CHORDS,
+    soft: true,
+    arc: [0.6, 0.78, 1, 0.75],
+    chords: [...HERO_CHORDS, ...HERO_CHORDS],
     parts: [
-      { use: 'arpa', run: RUN.harp, low: 50, vol: 0.75 },
-      { use: 'graves', bass: 38, vol: 0.45 },
-      { use: 'cuerdas', notes: 66, vol: 0.4, swell: true },
-      { use: 'coro', notes: 62, vol: 0.3, swell: true, on: '9-16' },
-      { use: 'trompas', tune: TUNES.hero, vol: 0.5 }
+      { use: 'arpa', run: RUN.harp, low: 50, vol: 0.42 },
+      { use: 'graves', bass: 38, vol: 0.5, swell: true },
+      { use: 'cuerdas', notes: 60, vol: 0.34, swell: true },
+      { use: 'coro', notes: 57, vol: 0.32, swell: true, on: '9-32' },
+      { use: 'trompas', tune: [...TUNES.hero, '', ''], vol: 0.46 },
+      { use: 'cuerdas', tune: ['', '', ...TUNES.hero], vol: 0.5 }
     ]
   }),
   lost: () => ({
     bars: 16,
     slow: true,
+    soft: true,
+    arc: [0.8, 1, 0.8, 0.6],
     chords: ['1m b6 4m 5s', '1m b6 b2 5'],
     parts: [
-      { use: 'coro', notes: 58, vol: 0.6, swell: true },
-      { use: 'graves', bass: 38, vol: 0.6, swell: true },
-      { use: 'cuerdas', notes: 66, vol: 0.45, swell: true },
-      { drum: 'pc_gong', at: '1', vol: 0.8 }
+      { use: 'coro', notes: 55, vol: 0.55, swell: true },
+      { use: 'graves', bass: 38, vol: 0.65, swell: true },
+      { use: 'cuerdas', notes: 61, vol: 0.4, swell: true },
+      { drum: 'sub', at: '1,9', vol: 0.9 },
+      { drum: 'pc_gong', at: '1', vol: 0.6 }
     ]
   }),
   warp: () => ({
     bars: 8,
+    soft: true,
+    arc: [0.7, 1, 1, 0.8],
     chords: ['1s 1s b7s b7s 1s 1s b7s b7s'],
     parts: [
-      { use: 'picado', run: '3434 5454 3434 5454', low: 50, vol: 0.6 },
-      { use: 'picbajo', run: '0.0. 0.0. 0.0. 0.0.', low: 38, vol: 0.8 },
-      { use: 'coro', notes: 64, vol: 0.7, swell: true },
-      { use: 'trombones', notes: 50, vol: 0.7, swell: true },
-      { use: 'timbal', hit: '7... 7... 7... 7.77' },
-      { drum: 'fx_ola', into: '2,5', vol: 0.9 },
-      { drum: 'pc_choque', at: '2', vol: 0.8 }
+      { use: 'pulso', run: '0000 0000 0000 0000', low: 38, vol: 0.9 },
+      { use: 'brillo', run: '3.4. 5.4. 3.4. 5.4.', low: 50, vol: 0.9 },
+      { use: 'coro', notes: 60, vol: 0.75, swell: true },
+      { use: 'graves', bass: 38, vol: 0.8, swell: true },
+      { use: 'trombones', notes: 46, vol: 0.55, swell: true },
+      { use: 'timbal', hit: '5... .... 5... ..55' },
+      { drum: 'sub', at: '1,2,5', vol: 1 },
+      { drum: 'fx_ola', into: '2', vol: 0.8 }
     ]
   })
 };
@@ -413,7 +466,7 @@ class Orchestra {
   // key: el tono del archivo de la banda. Si se cambia ahí, la orquesta lo sigue
   write(system, create, key) {
     if (!system || !create) return null;
-    const { bars, chords: lines, parts, slow, up = 0 } = create(system);
+    const { bars, chords: lines, parts, slow, up = 0, arc, soft } = create(system);
     const pace = slow ? 2 : 1;
     const chords = readChords(lines);
     const chordAt = (bar) => chords[Math.floor((bar - 1) / pace) % chords.length];
@@ -428,7 +481,7 @@ class Orchestra {
     parts.forEach((part) => {
       const { use, drum, vol = 1, min } = part;
       const on = readBars(part.on, bars);
-      const send = (at, event) => add(at, { use, drum, min, ...event });
+      const send = (at, event) => add(at, { use, drum, min, turn: part.turn, soft, ...event });
       if (part.tune) {
         const tune = readTune(part.tune, pace).filter(({ at }) => on.includes(Math.floor(at / 4 + 1e-6) + 1));
         // Si no entra en el instrumento, baja la melodía entera
@@ -482,7 +535,18 @@ class Orchestra {
         beats[(beat - early + total) % total].push({ ...event, ahead: early, into: false });
       });
     });
-    return { beats, bars, chords: Array.from({ length: bars }, (_, i) => chordAt(i + 1)), up };
+    return { beats, bars, arc, chords: Array.from({ length: bars }, (_, i) => chordAt(i + 1)), up };
+  }
+
+  // Altura de la marea en un compás, de 0 a 1. El arco son puntos repartidos a lo largo de la vuelta, y al final vuelve al primero
+  height(system, moment, bar) {
+    const cue = this.cue(system, moment);
+    if (!cue?.arc) return 1;
+    const { arc, bars } = cue;
+    const place = ((bar % bars) / bars) * arc.length;
+    const from = Math.floor(place);
+    const k = place - from;
+    return arc[from] + (arc[(from + 1) % arc.length] - arc[from]) * k * k * (3 - 2 * k);
   }
 
   // ---------- Sonido ----------
@@ -507,8 +571,9 @@ class Orchestra {
   playBeat(cue, beat, time) {
     const { stepLength, intensity } = this.score;
     const length = stepLength * 4;
+    const turn = (Math.floor(beat / cue.beats.length) % 2) + 1;
     cue.beats[beat % cue.beats.length].forEach((event) => {
-      if (event.min && intensity < event.min) return;
+      if ((event.min && intensity < event.min) || (event.turn && event.turn !== turn)) return;
       const at = time + event.after * length;
       if (event.drum) {
         const wait = event.ahead ? event.ahead * length - (event.drum === 'fx_redoble' ? 1.6 : SWELL_PEAK) : 0;
@@ -516,7 +581,54 @@ class Orchestra {
       } else this.note(event, at, event.long * length);
     });
   }
+  // El golpe más grave: una onda que cae de tono y se apaga. Donde antes había un platillo, ahora se mueve el piso
+  boom(time, force) {
+    if (!this.stage) return;
+    const { ctx } = this.score;
+    const wave = ctx.createOscillator();
+    wave.type = 'triangle';
+    wave.frequency.setValueAtTime(112, time);
+    wave.frequency.exponentialRampToValueAtTime(44, time + 0.32);
+    wave.frequency.exponentialRampToValueAtTime(31, time + 2.6);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(force * DRUM_LEVELS.sub, time + 0.014);
+    gain.gain.setTargetAtTime(0, time + 0.05, 0.62);
+    wave.connect(gain);
+    gain.connect(this.stage.golpes);
+    wave.start(time);
+    wave.stop(time + 4);
+  }
+  // Voz de sintetizador que late: una onda llena con el filtro que se cierra enseguida
+  pulse({ use, midi, force }, time) {
+    const { gain: volume, bright, fall } = SECTIONS[use];
+    const { ctx } = this.score;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 2;
+    filter.frequency.setValueAtTime(bright * (0.55 + 0.45 * force), time);
+    filter.frequency.setTargetAtTime(bright * 0.22, time + 0.02, fall * 0.8);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(volume * force, time + 0.012);
+    gain.gain.setTargetAtTime(0, time + 0.03, fall);
+    filter.connect(gain);
+    gain.connect(this.stage[use]);
+    [-5, 5].forEach((detune) => {
+      const wave = ctx.createOscillator();
+      wave.type = 'sawtooth';
+      wave.frequency.value = midiHz(midi);
+      wave.detune.value = detune;
+      wave.connect(filter);
+      wave.start(time);
+      wave.stop(time + fall * 7);
+    });
+  }
   hit(key, time, force) {
+    if (key === 'sub') {
+      this.boom(time, force);
+      return;
+    }
     const buffer = this.score.sampler.hit(key, force > 0.55 ? 1 : 0.5);
     if (!buffer || !this.stage) return;
     const { ctx } = this.score;
@@ -529,8 +641,12 @@ class Orchestra {
     gain.connect(this.stage.golpes);
     source.start(time);
   }
-  note({ use, midi, force, swell, sings }, time, seconds) {
+  note({ use, midi, force, swell, sings, soft }, time, seconds) {
     const section = SECTIONS[use];
+    if (section.synth) {
+      if (this.stage) this.pulse({ use, midi, force }, time);
+      return;
+    }
     const found = this.score.sampler.note([force < 0.55 && section.soft ? section.soft : section.key], midi);
     if (!found || !this.stage) return;
     const { ctx } = this.score;
@@ -548,7 +664,9 @@ class Orchestra {
       source.start(start);
       return;
     }
-    const { attack, release } = section;
+    // En los momentos suaves todo entra y sale despacio, y cada nota se queda un poco sobre la que sigue
+    const attack = soft ? Math.min(seconds * 0.35, sings ? 0.22 : 1.3) : section.attack;
+    const release = soft ? (sings ? 0.45 : 1.1) : section.release;
     const end = start + Math.max(attack + 0.05, seconds);
     if (found.loop) {
       source.loop = true;
@@ -556,7 +674,7 @@ class Orchestra {
     }
     gain.gain.setValueAtTime(0, start);
     if (swell) {
-      gain.gain.linearRampToValueAtTime(peak * 0.45, start + attack * 2);
+      gain.gain.linearRampToValueAtTime(peak * 0.45, start + Math.min(attack * 2, seconds * 0.45));
       gain.gain.linearRampToValueAtTime(peak, start + seconds * 0.6);
       gain.gain.linearRampToValueAtTime(peak * 0.7, end);
     } else {

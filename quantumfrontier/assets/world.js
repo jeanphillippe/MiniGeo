@@ -15,7 +15,12 @@
   // o si él mismo se alejó más de CHASE_LEASH de la superficie de su planeta
   const CHASE = 230;
   const CHASE_LEASH = 420;
-  const BOSS_LEASH = 240;
+  // El jefe de un planeta persigue a quien lo provoca por todo el mapa: se lo puede llevar hasta la estación.
+  // home: hasta dónde pelea en su casa. Más lejos corre más, para no quedarse atrás. calm: pasos sin pelea antes de repararse
+  const BOSS_HUNT = { home: 240, chase: 280, haste: 1.75, linger: 900, calm: 60 * 60 };
+  // Cerca de una zona segura pesan menos los niveles de diferencia (quantumfrontier.js) y ayuda la patrulla, que no remata a los jefes
+  const COVER_RADIUS = 340;
+  const PATROL_STOP = 0.35;
   const CHASE_SPEED = 1.35; // cuánto más rápido va mientras corre detrás de alguien
   const ORBIT = 0;
   const ATTACK = 1;
@@ -615,6 +620,10 @@
     isSafe(x, z) {
       return this.havens.some((base) => this.gap(base, { x, z }) < SAFE_RADIUS);
     }
+    // Lo bastante cerca de la estación o de un refugio como para pelear con su ayuda
+    isCovered(x, z) {
+      return this.havens.some((base) => this.gap(base, { x, z }) < COVER_RADIUS);
+    }
     // Distancia por el camino más corto, que puede cruzar el borde del mapa
     gap(a, b) {
       return Math.hypot(this.wrap(b.x - a.x), this.wrap(b.z - a.z));
@@ -812,6 +821,7 @@
         if (shot.at > this.ticks) return true;
         if (!this.enemies[shot.id]) return false;
         const { players, boss, rogue } = this.enemies[shot.id];
+        if (shot.by === 'patrol' && boss && !rogue && this.enemies[shot.id].hp < this.enemies[shot.id].maxHp * PATROL_STOP) return false;
         this.hit(shot.id, boss || rogue ? shot.damage * 0.25 : shot.damage, shot.by, { type: shot.type, players });
         return false;
       });
@@ -877,6 +887,8 @@
       enemy.hp = hp;
       enemy.state = ORBIT;
       enemy.vx = enemy.vz = 0;
+      enemy.linger = enemy.calm = 0;
+      enemy.isAway = false;
       enemy.emp = 0;
       enemy.burst = 0;
       enemy.action = null;
@@ -907,7 +919,10 @@
       }
       let target = null;
       let distance = Infinity;
+      // A los grandes la patrulla no los distrae si no hay un jugador cerca: esperan un rato y se vuelven
+      const isHunter = enemy.boss && !targets.some((t) => t.base === undefined && this.gap(enemy, t) < BOSS_HUNT.chase);
       targets.forEach((t) => {
+        if (isHunter && t.base) return;
         const d = this.gap(enemy, t);
         if (d < distance) {
           target = t;
@@ -917,15 +932,16 @@
       const { planet } = enemy;
       const fromHome = seen(this.wrap(enemy.x - planet.x), this.wrap(enemy.z - planet.z));
       const own = enemy.rogue === 'blob' ? BLOB : enemy.rogue ? TANKER : null;
-      const chase = own?.chase ?? CHASE;
-      const leash = planet.config.radius + (own?.leash ?? (enemy.boss ? BOSS_LEASH : CHASE_LEASH));
+      const chase = own?.chase ?? (enemy.boss ? BOSS_HUNT.chase : CHASE);
+      const leash = planet.config.radius + (own?.leash ?? (enemy.boss ? Infinity : CHASE_LEASH));
       const sight = target?.planet ? CHASE : enemy.range + 35 * enemy.fierce; // las flotas en guerra se ven de lejos
       if (distance < sight * (enemy.state === RETREAT ? 0.8 : 1) && fromHome < leash * 0.8) enemy.state = ATTACK;
       if (enemy.state === ATTACK && (distance > chase || fromHome > leash)) {
         enemy.state = RETREAT;
         enemy.action = null;
       }
-      if (enemy.rogue === 'tanker') this.watchTanker(enemy, fromHome > leash);
+      if (enemy.boss) this.watchBoss(enemy, enemy.rogue ? TANKER : BOSS_HUNT, fromHome > leash);
+      enemy.isAway = enemy.boss && !enemy.rogue && fromHome > planet.config.radius + BOSS_HUNT.home;
       if (enemy.state === ATTACK && enemy.rogue === 'blob') this.stepBlob(enemy, target, distance);
       else if (enemy.state === ATTACK) this.stepAttack(enemy, target, distance);
       else if (enemy.state === RETREAT) this.stepRetreat(enemy);
@@ -933,12 +949,12 @@
     }
 
     // calm: pasos que faltan para que empiece a repararse. linger: cuánto se queda esperando a quien se le escapó
-    watchTanker(tanker, isTooFar) {
-      if (tanker.state === ATTACK) {
-        tanker.calm = TANKER.calm;
-        tanker.linger = TANKER.linger;
-      } else if (tanker.calm > 0) tanker.calm--;
-      if (isTooFar) tanker.linger = 0;
+    watchBoss(boss, { calm, linger }, isTooFar) {
+      if (boss.state === ATTACK) {
+        boss.calm = calm;
+        boss.linger = linger;
+      } else if (boss.calm > 0) boss.calm--;
+      if (isTooFar) boss.linger = 0;
     }
     // Un blob se acerca flotando, dispara y cada tanto salta: avisa con una marca, desaparece y sale ahí
     stepBlob(blob, target, distance) {
@@ -990,7 +1006,7 @@
       let dx = this.wrap(target.x - enemy.x) / (distance || 1);
       let dz = this.wrap(target.z - enemy.z) / (distance || 1);
       const aim = this.aimAt(enemy, target, distance);
-      const pace = enemy.speed * (distance > 34 ? CHASE_SPEED : 1) * (enemy.raging ? 1.35 : 1) * (1 + 0.35 * fierce);
+      const pace = enemy.speed * (distance > 34 ? CHASE_SPEED : 1) * (enemy.raging ? 1.35 : 1) * (1 + 0.35 * fierce) * (enemy.isAway && distance > 60 ? BOSS_HUNT.haste : 1);
       let speed = Math.min(pace, Math.max(0, distance - near * 0.7));
       if (distance <= near) {
         // Muy cerca: gira alrededor del objetivo

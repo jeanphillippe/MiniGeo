@@ -4,6 +4,7 @@
  * sistema está en assets/music/<sistema>.txt, en el formato de PAMPAD: se puede abrir, cambiar y volver a exportar desde ahí.
  * Cada uno de sus ocho tracks es un momento (Calma, Viaje, Tensión, Pelea, Jefe, Furia, Victoria, Estación).
  * Los .bin son las grabaciones de instrumentos: core (banda), orquesta, y uno por sistema (ver music/CREDITOS.txt).
+ * Debajo de todo hay un espacio de sintetizador que no se corta: una nota muy grave, un colchón que respira y campanas lejanas.
  * Índice: readTheme (lee el .txt) · Sampler (grabaciones) · Score (mezcla, pasos y transiciones)
  * Todo comparte tempo y compás, así un momento pasa al siguiente sin cortar la música. Quién decide el momento: sound.js.
  */
@@ -200,26 +201,28 @@ const VOICES = {
 const BASIC_VOICE = { BAJO: 'contrabajo', GUITARRA: 'electrica', ACORDES: 'vibrafono', MELODIA: 'vibrafono' };
 
 // ---------- Momentos ----------
-// track: letra del archivo. off: instrumentos de la banda que callan. cut: brillo de toda la música, en Hz. pad: colchón de sintetizador
+// track: letra del archivo. off: instrumentos de la banda que callan. band: volumen de la banda. cut: brillo de toda la música, en Hz
+// El espacio, hecho con sintetizador: pad (colchón), deep (nota grave que nunca para) y stars (campanas lejanas: posibilidad en cada tiempo)
 const RHYTHM = ['BOMBO', 'CAJA', 'HIHAT', 'PERCU'];
 const SUNG = ['ACORDES', 'MELODIA']; // lo que toca la orquesta
 const MOMENTS = {
-  title: { track: 'A', off: TRACKS, cut: 17000, pad: 0.35, level: 0.95 },
-  calm: { track: 'A', off: ['BAJO', ...SUNG], cut: 15000, pad: 0.55, level: 1 },
-  travel: { track: 'B', off: SUNG, cut: 18000, pad: 0.2, level: 1 },
-  tension: { track: 'C', off: SUNG, cut: 12000, pad: 0.3, level: 1 },
-  fight: { track: 'D', off: SUNG, cut: 20000, pad: 0, level: 0.9 },
-  boss: { track: 'E', off: SUNG, cut: 20000, pad: 0, level: 0.88 },
-  rage: { track: 'F', off: SUNG, cut: 20000, pad: 0, level: 0.8 },
-  win: { track: 'G', off: [...SUNG, 'GUITARRA'], cut: 20000, pad: 0, level: 0.85 },
-  station: { track: 'H', cut: 12000, pad: 0.35, level: 1.35 },
-  story: { track: 'H', off: TRACKS, cut: 9000, pad: 0.35, level: 1.25 },
-  lost: { track: 'A', off: TRACKS, cut: 4200, pad: 0.4, level: 1.3 },
-  warp: { track: 'A', off: TRACKS, cut: 14000, pad: 0.3, level: 0.9 }
+  title: { track: 'A', off: TRACKS, cut: 9000, pad: 0.8, deep: 0.8, stars: 0.16, level: 1.25 },
+  calm: { track: 'A', off: TRACKS, cut: 6500, pad: 1, deep: 0.8, stars: 0.2, level: 1.35 },
+  travel: { track: 'B', off: ['HIHAT', 'CAJA', 'GUITARRA', ...SUNG], band: 0.42, cut: 8500, pad: 0.7, deep: 0.55, stars: 0.12, level: 1.25 },
+  tension: { track: 'C', off: ['GUITARRA', ...SUNG], band: 0.5, cut: 5000, pad: 0.6, deep: 1, level: 1.2 },
+  fight: { track: 'D', off: SUNG, band: 0.5, cut: 9500, pad: 0.25, deep: 0.5, level: 0.95 },
+  boss: { track: 'E', off: SUNG, band: 0.5, cut: 9500, pad: 0.3, deep: 0.7, level: 0.92 },
+  rage: { track: 'F', off: SUNG, band: 0.5, cut: 11000, pad: 0.2, deep: 0.6, level: 0.88 },
+  win: { track: 'G', off: [...SUNG, 'GUITARRA', 'HIHAT'], band: 0.4, cut: 10000, pad: 0.4, deep: 0.5, level: 0.9 },
+  station: { track: 'H', off: ['PERCU'], band: 0.6, cut: 5500, pad: 0.7, deep: 0.45, stars: 0.1, level: 1.35 },
+  story: { track: 'H', off: TRACKS, cut: 6000, pad: 0.8, deep: 0.6, stars: 0.1, level: 1.3 },
+  lost: { track: 'A', off: TRACKS, cut: 2600, pad: 0.8, deep: 1, level: 1.4 },
+  warp: { track: 'A', off: TRACKS, cut: 8000, pad: 0.7, deep: 1, level: 1.1 }
 };
 // Los que entran en el próximo tiempo, sin esperar al compás
 const URGENT = ['fight', 'boss', 'rage', 'win', 'lost', 'warp'];
 const HOT = ['fight', 'boss', 'rage'];
+const ONCE = ['title', 'win', 'lost', 'warp', 'story']; // siempre desde el principio
 
 class Score {
   constructor(ctx, output) {
@@ -233,6 +236,7 @@ class Score {
     this.count = 0; // pasos desde que empezó el tema: 4 por tiempo, 16 por compás
     this.nextTime = 0;
     this.padChord = null;
+    this.places = {}; // en qué compás quedó cada momento: al volver sigue desde ahí, y no se escucha siempre el mismo comienzo
     this.orchestra = new Orchestra(this);
     this.buildMixer(output);
   }
@@ -251,7 +255,9 @@ class Score {
     this.filter.type = 'lowpass';
     this.filter.frequency.value = 9000;
     this.filter.Q.value = 0.4;
-    this.filter.connect(this.level);
+    // La marea: la música entera sube y baja despacio, en volumen y en brillo, según el arco de cada momento
+    this.tide = gain(1, this.level);
+    this.filter.connect(this.tide);
     // Color general: saca un poco de barro en los medios graves y abre los agudos
     const tone = (type, frequency, amount, to) => {
       const band = ctx.createBiquadFilter();
@@ -261,13 +267,14 @@ class Score {
       band.connect(to);
       return band;
     };
-    this.bus = gain(1, tone('highpass', 34, 0, tone('peaking', 240, -5.5, tone('highshelf', 3200, 6, this.filter))));
+    this.bus = gain(1, tone('highpass', 34, 0, tone('peaking', 240, -4, tone('highshelf', 3200, 0.5, this.filter))));
+    this.band = gain(1, this.bus);
     const hall = ctx.createConvolver();
-    hall.buffer = createHall(ctx, 3);
+    hall.buffer = createHall(ctx, 5.5);
     this.hall = gain(1, hall);
     // La orquesta ya viene ecualizada: entra después del color de la banda
-    this.stage = gain(1, tone('peaking', 100, -3.5, tone('highshelf', 3000, 5, this.filter)));
-    hall.connect(gain(0.9, this.stage));
+    this.stage = gain(1, tone('peaking', 100, -2, tone('highshelf', 3000, 0.5, this.filter)));
+    hall.connect(gain(1.15, this.stage));
     // Eco a tres semicorcheas, más opaco en cada vuelta
     this.echo = ctx.createDelay(1.5);
     const dull = tone('lowpass', 2600, 0, gain(0.38, this.echo));
@@ -284,13 +291,15 @@ class Score {
       GUITARRA: [1.05, 0.34, 0.28, 0.1],
       ACORDES: [1.25, -0.18, 0.45, 0.12],
       MELODIA: [1.25, 0.08, 0.5, 0.3],
-      PAD: [0.8, 0, 0.5, 0],
+      PAD: [0.8, 0, 0.6, 0],
+      DEEP: [1, 0, 0, 0],
+      STARS: [0.8, 0, 0.9, 0.6],
       ...Object.fromEntries(Object.entries(SECTIONS).map(([name, { pan, room }]) => [name, [1, pan, room, 0]]))
     };
     this.lanes = Object.fromEntries(
       Object.entries(places).map(([name, [volume, pan, room, echo]]) => {
         const lane = gain(volume);
-        const bus = SECTIONS[name] ? this.stage : this.bus;
+        const bus = SECTIONS[name] ? this.stage : TRACKS.includes(name) ? this.band : this.bus;
         const side = ctx.createStereoPanner?.();
         if (side) {
           side.pan.value = pan;
@@ -314,8 +323,8 @@ class Score {
       if (side) {
         side.pan.value = pan;
         output.connect(side);
-        side.connect(this.bus);
-      } else output.connect(this.bus);
+        side.connect(this.band);
+      } else output.connect(this.band);
       output.connect(gain(0.15, this.hall));
       return input;
     });
@@ -345,6 +354,7 @@ class Score {
     this.pending = null;
     this.count = 0;
     this.padChord = null;
+    this.places = {};
     this.nextTime = time;
     this.stepLength = 60 / theme.bpm / 4;
     this.echo.delayTime.setValueAtTime(this.stepLength * 3, time);
@@ -361,9 +371,17 @@ class Score {
     else this.pending = moment;
   }
   shape(time, speed) {
-    const { cut, level = 1 } = MOMENTS[this.moment];
+    const { level = 1, band = 1 } = MOMENTS[this.moment];
     this.level.gain.setTargetAtTime(level, time, speed);
-    this.filter.frequency.setTargetAtTime(Math.min(cut, this.ceiling ?? 20000), time, speed);
+    this.band.gain.setTargetAtTime(band, time, speed);
+    this.breathe(time, speed);
+  }
+  // Un punto de la marea: cuando sube, la música suena más fuerte y también más abierta
+  breathe(time, speed) {
+    const { cut } = MOMENTS[this.moment];
+    const height = this.orchestra.height(this.system, this.moment, this.count / 16);
+    this.tide.gain.setTargetAtTime(0.42 + 0.58 * height, time, speed);
+    this.filter.frequency.setTargetAtTime(Math.min(cut * (0.4 + 0.6 * height), this.ceiling ?? 20000), time, speed);
   }
   // Tapa la música: poca vida, menú abierto o combate en pausa
   muffle(ceiling, time) {
@@ -388,7 +406,9 @@ class Score {
     // Lo urgente entra en el próximo tiempo y ese tiempo pasa a ser el primero del compás. Lo demás espera el compás
     const isUrgent = URGENT.includes(this.pending) && !(HOT.includes(this.pending) && HOT.includes(this.moment));
     if (this.pending && count % (isUrgent ? 4 : 16) === 0) {
-      if (isUrgent) count = this.count = 0;
+      const isHeated = HOT.includes(this.pending) && HOT.includes(this.moment);
+      this.places[this.moment] = Math.ceil(count / 128) * 128; // de a ocho compases: nunca vuelve en la mitad de una frase
+      if (!isHeated) count = this.count = ONCE.includes(this.pending) ? 0 : (this.places[this.pending] ?? 0);
       this.change(this.pending, time);
     }
     const moment = MOMENTS[this.moment];
@@ -398,10 +418,13 @@ class Score {
     const chord = cue ? cue.chords[bar % cue.bars] : { root: 0, tones: [0, 3, 7] };
     this.lift = cue?.up || 0;
     if (cue && count % 4 === 0) this.orchestra.playBeat(cue, count / 4, time);
+    if (count % 16 === 0) this.breathe(time, this.stepLength * 8);
+    if (count % 4 === 0 && Math.random() < (moment.stars || 0)) this.playStar(time, chord);
     const padChord = `${this.moment}${chord.root}${chord.tones}`;
-    if (moment.pad && this.padChord !== padChord && (count % 16 === 0 || this.padChord === null)) {
+    if (this.padChord !== padChord && (count % 16 === 0 || this.padChord === null)) {
       this.padChord = padChord;
       this.playPad(time, chord, moment);
+      this.playDeep(time, chord, moment);
     }
     if (!part) return;
     TRACKS.forEach((track) => {
@@ -440,9 +463,10 @@ class Score {
     else if (isHot) this.strike(time, 0.85);
     else if (wasHot) this.orchestra.hit('bd_gran', time, 0.9); // el último golpe, y queda la sala
   }
-  // Entrada fuerte: platillos, bombo grande y timbal en la raíz
+  // Entrada fuerte: un golpe que se siente más de lo que se oye, bombo grande y timbal en la raíz
   strike(time, force) {
-    this.orchestra.hit('pc_choque', time, force);
+    this.orchestra.hit('sub', time, force);
+    this.orchestra.hit('pc_choque', time, force * 0.4);
     this.orchestra.hit('bd_gran', time, force);
     this.orchestra.note({ use: 'timbal', midi: 38 + (this.home % 12), force }, time, 1);
   }
@@ -552,30 +576,38 @@ class Score {
       this.playNote('MELODIA', style, 72 + this.theme.key + this.degree(scale, value), 0.2, volume, now + i * spacing);
     });
   }
-  // Colchón de sintetizador: las notas del acorde, cada una con dos ondas apenas desafinadas, una a cada lado
+  // Colchón de sintetizador: las notas del acorde, cada una con dos ondas apenas desafinadas, una a cada lado.
+  // Entra y sale muy despacio, así un acorde se derrite en el siguiente, y nunca se abre dos veces igual
   playPad(time, chord, moment) {
     const { ctx } = this;
-    const attack = 1.2;
+    const isHot = HOT.includes(this.moment);
     const seconds = 32 * this.stepLength;
+    const attack = isHot ? 0.8 : Math.min(2.6, seconds * 0.45);
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.Q.value = 0.7;
-    const bright = 1050;
-    filter.frequency.setValueAtTime(260, time);
-    filter.frequency.linearRampToValueAtTime(bright, time + seconds * 0.55);
-    filter.frequency.linearRampToValueAtTime(bright * 0.6, time + seconds);
+    filter.Q.value = 0.9;
+    const bright = 520 + Math.random() * 520;
+    filter.frequency.setValueAtTime(240, time);
+    filter.frequency.linearRampToValueAtTime(bright, time + seconds * (0.45 + Math.random() * 0.3));
+    filter.frequency.linearRampToValueAtTime(320, time + seconds + 4);
     const gain = ctx.createGain();
+    const peak = (moment.pad || 0) * 0.085;
     gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(moment.pad * 0.075, time + attack);
-    gain.gain.setValueAtTime(moment.pad * 0.075, time + Math.max(attack, seconds - 0.1));
-    gain.gain.setTargetAtTime(0, time + Math.max(attack, seconds - 0.1), 0.9);
+    gain.gain.linearRampToValueAtTime(peak, time + attack);
+    gain.gain.setTargetAtTime(0, time + Math.max(attack, seconds), 1.6);
     filter.connect(gain);
     gain.connect(this.lanes.PAD);
-    this.oldPad?.gain.cancelScheduledValues(time);
-    this.oldPad?.gain.setTargetAtTime(0, time, 0.8);
-    this.oldPad = gain;
+    if (this.oldPad) {
+      const { gain: last, from, to, rise, until } = this.oldPad;
+      // Sigue desde el volumen que tenía en ese instante, sin saltos
+      last.cancelScheduledValues(time);
+      const level = time < from + rise ? (to * (time - from)) / rise : time < until ? to : to * Math.exp((until - time) / 1.6);
+      last.setValueAtTime(level, time);
+      last.setTargetAtTime(0, time, isHot ? 0.4 : 1.5);
+    }
+    this.oldPad = { gain: gain.gain, from: time, to: peak, rise: attack, until: time + Math.max(attack, seconds) };
+    if (!peak) return;
     const root = this.home + 12 + chord.root;
-    const tones = chord.tones.map((tone) => near(root + tone, 59));
     const voice = (midi, type, detune, pan, volume) => {
       const wave = ctx.createOscillator();
       wave.type = type;
@@ -591,13 +623,68 @@ class Score {
         side.connect(filter);
       } else part.connect(filter);
       wave.start(time);
-      wave.stop(time + seconds + 5);
+      wave.stop(time + seconds + 8);
     };
-    tones.forEach((midi) => {
-      voice(midi, 'sawtooth', -8, -0.6, 0.55);
-      voice(midi, 'sawtooth', 8, 0.6, 0.55);
+    new Set(chord.tones.map((tone) => near(root + tone, 56))).forEach((midi) => {
+      voice(midi, 'sawtooth', -7, -0.75, 0.5);
+      voice(midi, 'sawtooth', 7, 0.75, 0.5);
     });
-    voice(near(root, 43), 'triangle', 0, 0, 0.5);
+    voice(near(root, 43), 'triangle', 0, 0, 0.55);
+  }
+  // La nota más grave de todas: suena siempre y se desliza de un acorde a otro. Son tres ondas: el fondo, su octava, que es
+  // la que llega a oírse en un teléfono, y otra apenas corrida, que hace que lata muy despacio
+  playDeep(time, chord, moment) {
+    const { ctx } = this;
+    if (!this.deep) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 420;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      filter.connect(gain);
+      gain.connect(this.lanes.DEEP);
+      const waves = [['sine', 1, 0.5, 0], ['triangle', 2, 0.3, -3], ['triangle', 2.004, 0.24, 3]].map(([type, times, volume, detune]) => {
+        const wave = ctx.createOscillator();
+        wave.type = type;
+        wave.detune.value = detune;
+        const part = ctx.createGain();
+        part.gain.value = volume;
+        wave.connect(part);
+        part.connect(filter);
+        wave.start(time);
+        return { wave, times };
+      });
+      this.deep = { waves, gain };
+      waves.forEach(({ wave, times }) => wave.frequency.setValueAtTime(midiHz(near(this.home + chord.root, 34)) * times, time));
+    }
+    const hz = midiHz(near(this.home + chord.root, 34));
+    this.deep.waves.forEach(({ wave, times }) => wave.frequency.setTargetAtTime(hz * times, time, 0.12));
+    this.deep.gain.gain.setTargetAtTime((moment.deep || 0) * 0.15, time, 0.9);
+  }
+  // Una campana lejana, con una nota del acorde. Cae cuando quiere: es lo que hace que ninguna vuelta sea igual a la otra
+  playStar(time, chord) {
+    const { ctx } = this;
+    const pick = chord.tones[Math.floor(Math.random() * chord.tones.length)];
+    const hz = midiHz(near(this.home + chord.root + pick, 78) + (Math.random() < 0.3 ? 12 : 0));
+    const start = time + Math.floor(Math.random() * 4) * this.stepLength;
+    const peak = 0.012 + Math.random() * 0.016;
+    const side = ctx.createStereoPanner?.();
+    if (side) {
+      side.pan.value = Math.random() * 1.6 - 0.8;
+      side.connect(this.lanes.STARS);
+    }
+    [[1, 1, 1.1], [2.0, 0.3, 0.6], [3.01, 0.1, 0.25]].forEach(([times, volume, fall]) => {
+      const wave = ctx.createOscillator();
+      wave.frequency.value = hz * times;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(peak * volume, start + 0.03);
+      gain.gain.setTargetAtTime(0, start + 0.03, fall);
+      wave.connect(gain);
+      gain.connect(side || this.lanes.STARS);
+      wave.start(start);
+      wave.stop(start + fall * 6);
+    });
   }
 }
 

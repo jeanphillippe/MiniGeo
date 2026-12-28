@@ -6,6 +6,8 @@ Cómo cambiar la música
     A Calma, B Viaje, C Tensión, D Pelea, E Jefe, F Furia, G Victoria, H Estación
   El tempo y el tono del .txt mandan también sobre la orquesta. Bajo y guitarra siguen los acordes de la orquesta.
   Las melodías, los acordes y los arreglos de la orquesta están escritos como texto en ../orchestra.js, con las reglas al principio.
+  Debajo de todo hay un espacio hecho con sintetizador (una nota muy grave que no para, un colchón y campanas lejanas). Cuánto hay de
+  cada cosa en cada momento está en MOMENTS, en ../music.js. La subida y la bajada de cada momento es su arc, en CUES, en ../orchestra.js.
   Los instrumentos que usa cada sistema están en su .bin. Si un tema pide uno que no está, suena el más parecido.
 
 De dónde salen las grabaciones

@@ -5,7 +5,7 @@
 # Los acordes y las melodías de cada momento son de la orquesta: ver ../orchestra.js. La melodía de la banda suena solo en la estación.
 
 NOMBRE: Quantum Frontier Vesper
-BPM: 92
+BPM: 74
 SWING: 12
 TONO: Fa menor
 CANCION: Ax2 Bx2 Cx1 Dx4 Ex4 Fx2 Gx2 Hx2

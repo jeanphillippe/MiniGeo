@@ -3801,7 +3801,10 @@ class SpaceShooter {
   }
   // Pelear contra algo de más nivel que uno pesa de los dos lados: pega más y se le hace menos daño.
   // Hasta LEVEL_GAP.free niveles no cambia nada: la historia se puede seguir sin juntar experiencia aparte
+  // Cerca de la estación o de un refugio la diferencia no cuenta: así, llevando a un jefe hasta ahí, varios de menos nivel pueden con él
   levelGap(level) {
+    const { x, z } = this.playerShip.position;
+    if (this.world.isCovered(x, z)) return 0;
     return Math.max(0, level - this.progress.level - LEVEL_GAP.free);
   }
   threatOf(enemy) {
@@ -3817,8 +3820,8 @@ class SpaceShooter {
     if (enemy.health > enemy.data.maxHp * 0.75) edge += stats.first;
     if (this.playerShip.position.distanceTo(enemy.mesh.position) < 26 + enemy.hitRadius) edge += stats.close;
     let against = 1 / (1 + LEVEL_GAP.dealt * this.levelGap(enemy.data.level));
-    // Al Tanker hay que salir a pelearlo: dispararle desde la zona segura casi no le hace nada
-    if (enemy.data.rogue === 'tanker' && this.world.isSafe(this.playerShip.position.x, this.playerShip.position.z)) {
+    // A los jefes y al Tanker hay que salir a pelearlos: dispararles desde la zona segura casi no les hace nada
+    if (enemy.data.boss && !enemy.data.local && this.world.isSafe(this.playerShip.position.x, this.playerShip.position.z)) {
       against *= 0.12;
       if (this.tick >= (this.shellNotice ?? 0)) {
         this.shellNotice = this.tick + 480;
@@ -5147,11 +5150,30 @@ class SpaceShooter {
     });
   }
 
+  // Un jefe que sale de su planeta: qué se puede hacer con eso. Una vez por persecución, y las primeras veces
+  tellHunt(boss) {
+    if (!boss || boss.data.rogue || boss.data.local || !boss.attacking) return;
+    const { data } = boss;
+    const { x, z } = this.playerShip.position;
+    const { name, radius } = data.planet.config;
+    const isAway = this.world.gap(data, data.planet) > radius + 260;
+    const isCovered = this.world.isCovered(x, z);
+    this.hunt = this.hunt?.name === name && this.tick - this.hunt.seen < 1800 ? this.hunt : { name, said: 0 };
+    this.hunt.seen = this.tick;
+    if (isAway && !isCovered && this.hunt.said === 0) {
+      this.hunt.said = 1;
+      this.showNotification(`${boss.name} te persigue: puedes llevarlo hasta la estación`);
+    } else if (isAway && isCovered && this.hunt.said < 2) {
+      this.hunt.said = 2;
+      this.showNotification('Cerca de la estación te ayuda la patrulla y el nivel no pesa', true);
+    }
+  }
   updateBossHUD(x, z) {
     const isShown = (e) => (e.data.boss || e.data.rogue === 'blob') && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : e.data.rogue === 'tanker' ? 190 : 150);
     // Con más de uno cerca, el que está más próximo
     const boss = this.enemies.filter(isShown).sort((a, b) => this.world.gap(a.data, { x, z }) - this.world.gap(b.data, { x, z }))[0];
     this.isBossNear = Boolean(boss);
+    this.tellHunt(boss);
     document.getElementById('bossHud').classList.toggle('hidden', !boss);
     document.getElementById('gameContainer').classList.toggle('in-boss', Boolean(boss));
     if (!boss) return;

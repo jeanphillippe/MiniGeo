@@ -98,17 +98,96 @@
       #gameContainer:not(.in-cockpit) > #cockpitHud {
         display: none;
       }
-      #gameContainer.in-cockpit > #narration {
-        top: calc(30% + env(safe-area-inset-top) * 0.5);
+      /* Las barras y el mapa pasan al vidrio: afuera quedan la misión y los botones */
+      .in-cockpit :is(#vitals, #levelTrack),
+      .in-cockpit #mapPanel:not(.expanded) #minimapCanvas {
+        display: none;
+      }
+      .in-cockpit #mapPanel:not(.expanded) #minimap {
+        aspect-ratio: auto;
+        height: 32px;
+      }
+      .in-cockpit #mapPanel:not(.expanded) :is(#minimapToggle, #eventsOpenBtn) {
+        top: 0;
+        width: 36px;
+        height: 32px;
+      }
+      .in-cockpit #mapPanel:not(.expanded) #sectorInfo {
+        position: static;
+        margin-top: 6px;
+      }
+      /* Los aros que se tocan son los de los mandos: el dibujo lo pone la mano */
+      .in-cockpit #dpad {
+        border: 1.5px solid rgb(111 240 255 / 0.5);
+        background: radial-gradient(circle, transparent 58%, rgb(111 240 255 / 0.1) 72%);
+        box-shadow: 0 0 14px rgb(111 240 255 / 0.18);
+      }
+      .in-cockpit #dpadInner {
+        opacity: 0;
+      }
+      .in-cockpit #fireBtn {
+        width: 96px;
+        height: 96px;
+        border: 1.5px solid rgb(255 120 130 / 0.6);
+        background: radial-gradient(circle, transparent 58%, rgb(255 90 104 / 0.12) 72%);
+        box-shadow: 0 0 14px rgb(255 90 104 / 0.2);
+      }
+      .in-cockpit #fireBtn:active {
+        background: radial-gradient(circle, transparent 52%, rgb(255 90 104 / 0.42) 74%);
+      }
+      .in-cockpit #fireBtn svg {
+        display: none;
+      }
+      .in-cockpit :is(.weapon-slot, .item-slot):not(.active) {
+        border-color: rgb(111 240 255 / 0.4);
+        background: rgb(6 30 42 / 0.5);
+      }
+      .in-cockpit #weaponName {
+        display: none;
+      }
+      #gameContainer.in-cockpit > #hitInfo {
+        top: 63%;
         bottom: auto;
+      }
+      #gameContainer.in-cockpit > #narration {
+        top: calc(17% + env(safe-area-inset-top));
+        bottom: auto;
+        background: rgb(4 24 34 / 0.6);
+      }
+      @media (orientation: portrait) and (max-width: 600px) {
+        #gameContainer.in-cockpit > #sagaHint {
+          max-width: 62vw;
+          top: calc(114px + var(--notch));
+          margin-left: 0;
+        }
+        #gameContainer.in-cockpit > #narration {
+          top: calc(138px + var(--notch));
+        }
+        #gameContainer.in-cockpit.in-boss > #sagaHint {
+          top: 58%;
+        }
+        /* Sin mapa hay lugar abajo de los botones: arriba se pisaba con la misión */
+        #gameContainer.in-cockpit.in-boss > #bossHud {
+          top: calc(112px + var(--notch));
+          width: 56vw;
+        }
+        #gameContainer.in-cockpit.in-boss > #narration {
+          top: calc(24% + env(safe-area-inset-top));
+        }
       }
       @media (orientation: landscape) {
         #gameContainer.in-cockpit > #narration {
-          top: 24%;
+          top: 9%;
+          max-width: 46vw;
         }
         #gameContainer.in-cockpit > #sagaHint {
-          top: 17%;
+          top: 57%;
           bottom: auto;
+          max-width: 40vw;
+          margin-left: 0;
+        }
+        #gameContainer.in-cockpit > #hitInfo {
+          top: 68%;
         }
       }
       /* Despegue: solo se ve la escena */
@@ -3413,20 +3492,21 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=23"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=23"></script>
-    <script src="./quantumfrontier/assets/art.js?v=23"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=23"></script>
-    <script src="./quantumfrontier/assets/story.js?v=23"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=23"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=23"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=23"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=23"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=23"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=23"></script>
-    <script src="./quantumfrontier/assets/music.js?v=23"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=23"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=23"></script>
-    <script src="./quantumfrontier/assets/install.js?v=23"></script>
+    <script src="./quantumfrontier/assets/world.js?v=24"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=24"></script>
+    <script src="./quantumfrontier/assets/art.js?v=24"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=24"></script>
+    <script src="./quantumfrontier/assets/story.js?v=24"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=24"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=24"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=24"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=24"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=24"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=24"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=24"></script>
+    <script src="./quantumfrontier/assets/music.js?v=24"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=24"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=24"></script>
+    <script src="./quantumfrontier/assets/install.js?v=24"></script>
   </body>
 </html>

@@ -2421,7 +2421,7 @@ class SpaceShooter {
       prompt.style.display = '';
       if (this.cockpit.isOn) {
         prompt.style.left = '50%';
-        prompt.style.top = `${viewHeight() * 0.24}px`;
+        prompt.style.top = `${viewHeight() * (viewHeight() > window.innerWidth ? 0.2 : 0.12)}px`;
         return;
       }
       const point = this.toScreen(this.playerShip.position);
@@ -2493,8 +2493,8 @@ class SpaceShooter {
     if (this.tick % 2 === 0) this.createTrail();
   }
   // ---------- Despegue ----------
-  // Empieza en una toma amplia de la estación o el planeta, la nave enciende los motores y sale, y la cámara se va
-  // cerrando sobre ella hasta quedar en la distancia de juego.
+  // Empieza en una toma amplia de la estación o el planeta, la nave enciende los motores y sale, y la cámara
+  // la va siguiendo hasta quedar en la distancia de juego.
   // end: dónde termina. isDebut: abre la partida, así que no viene de ningún cartel. then: qué hacer al terminar
   takeOff(target, direction, { end = null, duration, isDebut = false, then = null } = {}) {
     const { isStation, config } = target;
@@ -2543,15 +2543,13 @@ class SpaceShooter {
     ship.position.lerpVectors(from, end, path);
     // Curva hacia la cámara, para rodear el planeta en vez de atravesarlo
     if (!isStation) ship.position.addScaledVector(VIEW, Math.sin(path * Math.PI) * config.radius * 0.7);
-    ship.scale.setScalar(0.3 + 0.7 * smooth(0.1, 0.75));
+    ship.scale.setScalar(0.3 + 0.7 * smooth(0.1, 0.62));
     ship.rotation.y = Math.atan2(way.x, way.z);
     ship.rotation.z = push ? 0.16 * Math.sin(push * Math.PI * 2) * (1 - push) : 0;
-    // Toma amplia, plano medio y distancia de juego
-    const medium = 1.4;
+    // De la toma amplia a la distancia de juego, sin pasarse: se acerca una sola vez, mientras la nave sale, y el último tramo va con la cámara quieta
     const start = launch.isDebut ? launch.wide * 0.86 : launch.close;
     let zoom = start + (launch.wide - start) * smooth(0, 0.16);
-    zoom += (medium - zoom) * smooth(0.26, 0.7);
-    zoom += (1 - zoom) * smooth(0.78, 1);
+    zoom += (1 - zoom) * smooth(0.18, 0.66);
     this.setZoom(zoom);
     const focus = smooth(0.14, 0.52);
     const { x, y, z } = ship.position;
@@ -3095,25 +3093,23 @@ class SpaceShooter {
     if (keys.KeyA || keys.ArrowLeft || touchControls.moveX < -0.3) moveX -= 1;
     if (keys.KeyD || keys.ArrowRight || touchControls.moveX > 0.3) moveX += 1;
     const { cockpit } = this;
-    if (cockpit.isOn) {
-      // Desde adentro los costados giran la nave, adelante empuja y atrás frena
-      const turnInput = keys.KeyA || keys.ArrowLeft || keys.KeyD || keys.ArrowRight ? moveX : Math.abs(touchControls.moveX) > 0.12 ? touchControls.moveX : 0;
-      cockpit.input = { moveX: turnInput, moveZ };
-      this.playerShip.rotation.y -= cockpit.step(turnInput);
-      const push = moveZ < 0 ? 1 : moveZ > 0 ? -COCKPIT.back : 0;
-      const way = this.getPlayerDirection();
-      [moveX, moveZ] = [way.x * push, way.z * push];
+    // Desde adentro los costados giran la nave, adelante empuja y atrás frena (ver cockpit.js)
+    const steer = cockpit.isOn && cockpit.read(keys, touchControls);
+    if (steer) {
+      this.playerShip.rotation.y -= cockpit.step(steer, this.playerVelocity.length());
+      [moveX, moveZ] = [0, steer.push];
     }
     this.updateCruise(moveX || moveZ);
     if (this.saga.holdsSpeed || this.saga.drag < 1) this.cruise = 0;
     const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
     const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag;
-    if (moveX || moveZ) {
-      const acceleration = (CONFIG.player.acc * boost) / Math.max(1, Math.hypot(moveX, moveZ));
+    if (steer) cockpit.thrust(this.playerVelocity, steer, CONFIG.player.maxSpeed * boost);
+    else if (moveX || moveZ) {
+      const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
       this.playerVelocity.x += moveX * acceleration;
       this.playerVelocity.z += moveZ * acceleration;
     }
-    this.playerVelocity.multiplyScalar(CONFIG.player.friction).clampLength(0, CONFIG.player.maxSpeed * boost);
+    if (!steer) this.playerVelocity.multiplyScalar(CONFIG.player.friction).clampLength(0, CONFIG.player.maxSpeed * boost);
     const position = this.playerShip.position;
     position.add(this.playerVelocity);
     position.y = 5;
@@ -3331,12 +3327,7 @@ class SpaceShooter {
     this.allies.forEach(({ mesh }) => ShipFactory.setThrust(mesh, 0.6));
   }
   updateMinimap() {
-    // Desde la cabina el mapa gira con la nave: lo que está adelante queda arriba
-    const { canvas, expanded } = this.minimapManager;
-    if (this.cockpit.isOn) {
-      const { y } = this.playerShip.rotation;
-      canvas.style.transform = expanded ? '' : `rotate(${-Math.atan2(Math.sin(y), -Math.cos(y) * MAP_TILT)}rad)`;
-    }
+    if (this.cockpit.isOn && !this.minimapManager.expanded) return; // desde la cabina está el radar
     this.minimapManager.update(
       this.playerShip.position,
       this.playerShip.rotation.y,
@@ -3787,6 +3778,26 @@ class SpaceShooter {
     dpad.addEventListener('touchstart', moveDpad);
     dpad.addEventListener('touchmove', moveDpad);
     fireBtn.addEventListener('touchstart', setFiring(true));
+    // Desde la cabina, sin soltar el disparo se apunta: el dedo que arrastra gira la nave
+    let thumb = null;
+    const place = ({ targetTouches: [touch] }) => ({ x: touch.clientX, y: touch.clientY });
+    fireBtn.addEventListener('touchstart', (e) => (thumb = place(e)));
+    fireBtn.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const spot = place(e);
+      if (this.cockpit.isOn && thumb) this.cockpit.drag(spot.x - thumb.x, spot.y - thumb.y);
+      thumb = spot;
+    });
+    // Lo mismo sobre el vidrio, con un dedo o con el mouse
+    const glass = this.renderer.domElement;
+    let finger = null;
+    glass.addEventListener('pointerdown', (e) => (finger = this.cockpit.isOn ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null));
+    glass.addEventListener('pointermove', (e) => {
+      if (finger?.id !== e.pointerId || !this.cockpit.isOn) return;
+      this.cockpit.drag(e.clientX - finger.x, e.clientY - finger.y);
+      Object.assign(finger, { x: e.clientX, y: e.clientY });
+    });
+    ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, (e) => finger?.id === e.pointerId && (finger = null)));
     // Safari puede acercar la página con dos toques rápidos o con dos dedos
     ['gesturestart', 'dblclick'].forEach((type) => document.addEventListener(type, (e) => e.preventDefault()));
     ['touchend', 'touchcancel'].forEach((type) => {

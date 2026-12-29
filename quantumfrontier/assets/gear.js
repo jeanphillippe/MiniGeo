@@ -406,7 +406,8 @@ class GearPanel {
     this.section = 'artifacts';
     this.family = 'all';
     this.limit = null; // filtro: muestra solo los artefactos hasta este nivel. Nulo: todos
-    this.isSure = false; // ya tocó una vez Reciclar los que se ven
+    this.kind = 0; // filtro: hasta cuántas líneas, o sea hasta qué color. 0: todos
+    this.isSure = false; // ya tocó una vez Reciclar
     this.selected = null; // número de artefacto, o 'capsule'
     this.target = null; // con todo lleno: cuál saldría
     this.opened = null; // lo que salió de la última cápsula
@@ -415,6 +416,7 @@ class GearPanel {
   // Al salir, todo lo nuevo deja de estar marcado
   leave() {
     this.opened = this.selected = this.target = this.limit = null;
+    this.kind = 0;
     this.isSure = false;
     this.places = {};
     if (this.menu.tab === 'loadout') this.game.cargo.markSeen();
@@ -489,7 +491,7 @@ class GearPanel {
     const item = cargo.find(this.selected);
     if (item) item.seen = true;
     const plan = this.plan(item);
-    return node('div', 'gear-board', this.slots(plan), this.bag(), this.result(plan), this.detail(item, plan));
+    return node('div', 'gear-board', this.slots(plan), this.bag(), this.result(plan), this.cleaner(), this.detail(item, plan));
   }
   // Espacios de la nave, con los que faltan abrir
   slots(plan) {
@@ -569,7 +571,6 @@ class GearPanel {
         : 'Todavía no tienes artefactos. Los sueltan los enemigos y los jefes, y también se encuentran al aterrizar por primera vez en un planeta y al cumplir misiones.';
       card.classList.add('blank');
       card.append(node('p', '', text));
-      if (this.stored.length > 1) this.levelFilter(card);
       return card;
     }
     card.style.setProperty('--rare', cssColor(Artifacts.color(item)));
@@ -618,55 +619,81 @@ class GearPanel {
     const { artifacts, equipped } = this.game.progress;
     return artifacts.filter((item) => !equipped.includes(item.id) && (this.family === 'all' || this.groupOf(item) === this.family));
   }
-  // Filtro por nivel, para vaciar la bodega de lo que ya quedó viejo. Se recicla lo que se ve, menos los protegidos
-  levelFilter(card) {
+  // Una sola forma de vaciar la bodega, igual en la estación, en los planetas y en vuelo: se elige hasta qué color y hasta qué
+  // nivel, la bodega muestra solo eso, y el botón recicla lo que se ve. Los protegidos no se tocan nunca, y al elegir un color
+  // tampoco los que traen una cualidad o son superiores
+  isShown({ level, lines, grade, quirk }) {
+    if (this.limit !== null && level > this.limit) return false;
+    return !this.kind || (lines.length <= this.kind && !grade && !quirk);
+  }
+  cleaner() {
     const { game } = this;
     const { stored } = this;
+    const kinds = [
+      [0, 'Todos'],
+      [1, 'Grises'],
+      [2, 'Azules', 'Grises y azules'],
+      [3, 'Verdes', 'Grises, azules y verdes']
+    ];
+    const chips = node('div', 'clean-kinds', node('span', '', 'Limpiar'));
+    kinds.forEach(([kind, label, title = label]) => {
+      const chip = this.button(label, () => {
+        this.kind = kind;
+        this.isSure = false;
+        this.places['gear-bag'] = 0;
+      });
+      if (kind) chip.style.setProperty('--kind', cssColor(RARITY[kind - 1].color));
+      chip.classList.toggle('active', kind === this.kind);
+      chip.title = title;
+      chip.setAttribute('aria-label', title);
+      chip.setAttribute('aria-pressed', kind === this.kind);
+      chips.append(chip);
+    });
     const levels = stored.map(({ level }) => level);
-    const [least, most] = [Math.min(...levels), Math.max(...levels)];
+    const [least, most] = levels.length ? [Math.min(...levels), Math.max(...levels)] : [0, 0];
     const slider = document.createElement('input');
     Object.assign(slider, { type: 'range', min: least, max: most, value: this.limit ?? most, disabled: least === most });
-    slider.setAttribute('aria-label', 'Mostrar artefactos hasta este nivel');
+    slider.setAttribute('aria-label', 'Reciclar artefactos hasta este nivel');
     const label = node('span');
-    const button = node('button');
-    const seen = () => stored.filter(({ level }) => this.limit === null || level <= this.limit);
+    const go = node('button', 'clean-go');
     const show = () => {
-      const list = seen();
-      const gone = list.filter(({ kept }) => !kept);
+      const isIdle = this.limit === null && !this.kind;
+      const gone = isIdle ? [] : stored.filter((item) => this.isShown(item) && !item.kept);
       const special = gone.filter(({ quirk, grade }) => quirk || grade).length;
-      label.replaceChildren(this.limit === null ? 'Todos los niveles' : `Hasta nivel ${this.limit}`, node('b', '', `${list.length} de ${stored.length}`));
+      label.textContent = this.limit === null ? 'Todo nivel' : `Hasta nv ${this.limit}`;
+      go.disabled = !gone.length;
+      go.classList.toggle('sure', this.isSure);
       const worth = gone.reduce((sum, item) => sum + Artifacts.worth(item), 0);
-      button.hidden = this.limit === null;
-      button.disabled = !gone.length;
-      button.classList.toggle('sure', this.isSure);
-      button.textContent = !gone.length
-        ? 'Los que ves están protegidos'
-        : this.isSure
-          ? `¿Seguro? Se van ${gone.length}${special ? `, ${special} con ★ o superior` : ''}`
-          : `Reciclar ${gone.length === 1 ? 'el que ves' : `los ${gone.length} que ves`}: ◆\u00a0${worth}`;
-      // Sin armar la lista de nuevo: si no, la barra se escapa del dedo
-      this.menu.panel.querySelectorAll('.gear-grid [data-level]').forEach((icon) => (icon.hidden = this.limit !== null && Number(icon.dataset.level) > this.limit));
+      if (!gone.length) go.textContent = isIdle ? 'Elige qué reciclar' : 'Nada para reciclar';
+      else if (this.isSure) go.textContent = special ? `¿Seguro? ${special} con ★` : `¿Seguro? Se van ${gone.length}`;
+      else go.textContent = `Reciclar ${gone.length}: ◆\u00a0${short(worth)}`;
+      return gone;
     };
     slider.addEventListener('input', () => {
       const value = Number(slider.value);
       this.limit = value >= most ? null : value;
       this.isSure = false;
       show();
+      // Sin armar la lista de nuevo: si no, la barra se escapa del dedo
+      this.menu.panel.querySelectorAll('.gear-grid [data-id]').forEach((icon) => (icon.hidden = !this.isShown(game.cargo.find(Number(icon.dataset.id)))));
     });
-    button.addEventListener('click', () => {
+    go.addEventListener('click', () => {
       if (!this.isSure) {
         this.isSure = true;
         show();
         return;
       }
-      game.cargo.recycle(seen());
+      const gone = show();
+      if (gone.some(({ id }) => id === this.selected)) this.selected = null;
+      game.cargo.recycle(gone);
       game.audioManager.play('recycle', { volume: 0.6 });
       this.isSure = false;
       this.limit = null;
+      this.kind = 0;
       this.menu.render();
     });
     show();
-    card.append(node('div', 'level-filter', label, slider, button));
+    return node('div', 'gear-clean', chips, node('div', 'clean-level', label, slider), go);
   }
   capsuleDetail(card) {
     const { capsules } = this.game.progress;
@@ -712,8 +739,8 @@ class GearPanel {
     const list = this.stored.sort((a, b) => Artifacts.power(b) - Artifacts.power(a));
     const grid = node('div', 'gear-grid', ...list.map((item) => this.icon(item, () => this.pick(item.id === this.selected ? null : item.id))));
     [...grid.children].forEach((icon, i) => {
-      icon.dataset.level = list[i].level;
-      icon.hidden = this.limit !== null && list[i].level > this.limit;
+      icon.dataset.id = list[i].id;
+      icon.hidden = !this.isShown(list[i]);
     });
     if (capsules.length) {
       const capsule = this.button('', () => this.pick('capsule'));
@@ -728,25 +755,8 @@ class GearPanel {
     return node('div', 'gear-side', filters, node('div', 'gear-bag', grid.children.length ? grid : this.menu.note('Nada guardado de este tipo.'), this.bulkRow()));
   }
   bulkRow() {
-    const { cargo, progress } = this.game;
-    const spare = (most) =>
-      progress.artifacts.filter(({ id, lines, kept, grade, quirk }) => lines.length <= most && !kept && !grade && !quirk && !cargo.isEquipped(id));
+    const { progress } = this.game;
     const row = node('div', 'gear-bulk');
-    [
-      ['grises', 1],
-      ['grises y azules', 2]
-    ].forEach(([label, most]) => {
-      const list = spare(most);
-      if (!list.length || (most === 2 && list.length === spare(1).length)) return;
-      const total = list.reduce((sum, item) => sum + Artifacts.worth(item), 0);
-      row.append(
-        this.button(`Reciclar ${list.length} ${label}: ◆\u00a0${total}`, () => {
-          if (list.some(({ id }) => id === this.selected)) this.selected = null;
-          cargo.recycle(list);
-          this.game.audioManager.play('recycle', { volume: 0.6 });
-        })
-      );
-    });
     if (!progress.bigCargo) {
       const { bigSize, price } = CARGO;
       row.append(this.button(`Ampliar a ${bigSize}: ◆\u00a0${price}`, () => this.game.buyCargo(price), progress.scrap >= price));

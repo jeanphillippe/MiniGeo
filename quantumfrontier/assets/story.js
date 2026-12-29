@@ -51,7 +51,7 @@ const SAGA = [
         scene: 'La nave VIP aterriza a tu lado y bajan los 20 pasajeros.',
         lines: [['Bruno', 'Llegamos todos. ¿Y Rhea?']],
         after:
-          'Rhea no contesta la radio: la darkship se la llevó.\n\nEn tu nave quedó su bitácora. Dice que la darkship es de unos secuestradores y que el Capataz Oxidado trabaja para ellos: tiene encerrados a doce mineros en este planeta.\n\nMejora la nave en el Taller y vence al Capataz. La bitácora está en Equipo, en la pestaña Diario.'
+          'Rhea no contesta la radio: la darkship se la llevó.\n\nEn tu nave quedó su bitácora. Dice que la darkship es de unos secuestradores y que el Capataz Oxidado trabaja para ellos: tiene encerrados a doce mineros en este planeta.\n\nMejora la nave en el Taller y vence al Capataz. La bitácora está en la pestaña Diario, al lado de Equipo.'
       }
     ]
   },

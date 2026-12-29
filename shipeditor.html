@@ -298,7 +298,7 @@
     </dialog>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=5"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=6"></script>
     <script>
       // [clave, nombre, mínimo, máximo, paso] · lista de opciones · 'color' · 'check'
       const SHAPES = {
@@ -422,6 +422,9 @@
             ["ringPods", "Módulos del anillo", 0, 14, 1],
             ["turrets", "Torretas", 0, 12, 1],
             ["turretDist", "Distancia de torretas", 0.5, 6, 0.1],
+            ["tanks", "Depósitos por lado", 0, 3, 1, "classic"],
+            ["tankSize", "Grosor de depósitos", 0.3, 2, 0.05, "classic"],
+            ["tankLength", "Largo de depósitos", 1, 9, 0.1, "classic"],
             ["spikes", "Púas o patas", 0, 14, 1],
             ["spikeLength", "Largo de púas", 0.4, 5, 0.1],
             ["spikeDist", "Distancia de púas", 0, 5, 0.1],

@@ -164,6 +164,29 @@ function createSprite(
   return mesh;
 }
 
+// El erizo: un cuerpo redondo con púas largas alrededor. Fue la primera nave de los blobs
+const HEDGEHOG = {
+  type: 'tie',
+  cockpit: 'sphere',
+  cockpitScale: 1.9,
+  panelCount: 7,
+  panelShape: 'circle',
+  panelSize: 0.75,
+  panelDist: 1.75,
+  panelThick: 1.1,
+  panelRotX: 90,
+  hasStruts: false,
+  core: 1.15,
+  spikes: 9,
+  spikeLength: 1.5,
+  spikeDist: 1.5,
+  primaryColor: 0x1c0f2e,
+  secondaryColor: 0x3d1d6a,
+  accentColor: 0xb45cff,
+  cockpitColor: 0xe2b0ff
+};
+const ION_HEDGEHOG = { ...HEDGEHOG, primaryColor: 0xeaf4ff, secondaryColor: 0x1f4a9a, accentColor: 0x5cd0ff, cockpitColor: 0x9af0ff };
+
 // ---------- Plantillas ----------
 // Lo que una plantilla no dice toma estos valores
 const SHIP_DEFAULTS = {
@@ -192,6 +215,9 @@ const SHIP_DEFAULTS = {
   engineSize: 0.4,
   enginePosZ: -2,
   engineSpacing: 1,
+  tanks: 0, // depósitos cilíndricos por lado
+  tankSize: 0.9,
+  tankLength: 5,
   hasCockpit: true,
   cockpit: 'sphere',
   cockpitScale: 0.6,
@@ -606,42 +632,39 @@ Object.assign(ENEMY_TEMPLATES, {
     })
   },
   // Dominio Ion: placas blancas, anillos y luz celeste
+  // Las vuela la IA: el erizo de los primeros blobs, en los colores del Dominio. Cada clase con su silueta
   ion: {
-    light: restyle(SHIP_TEMPLATES.fighter, {
+    light: {
+      ...ION_HEDGEHOG,
       name: 'Chispa Ion',
-      primaryColor: 0xeaf4ff,
-      secondaryColor: 0x1f4a9a,
-      accentColor: 0x5cd0ff,
-      cockpitColor: 0x0c2a5a
-    }),
-    shielded: restyle(ENEMY_TEMPLATES.keth.shielded, {
+      scale: 0.62,
+      panelCount: 5,
+      spikes: 5
+    },
+    shielded: {
+      ...ION_HEDGEHOG,
       name: 'Custodio Ion',
-      scale: 1,
-      cockpit: 'sphere',
-      cockpitScale: 1.5,
-      panelCount: 4,
-      panelShape: 'hexagon',
-      panelSize: 1.5,
-      ring: 2.8,
+      scale: 0.72,
+      ring: 2.9,
+      ringThick: 0.24,
       ringPods: 8,
-      core: 1,
       primaryColor: 0xe4f0ff,
-      secondaryColor: 0x2a5ab8,
-      accentColor: 0x6ae0ff,
-      cockpitColor: 0x9af0ff
-    }),
-    armored: restyle(ENEMY_TEMPLATES.keth.armored, {
+      accentColor: 0x6ae0ff
+    },
+    armored: {
+      ...ION_HEDGEHOG,
       name: 'Batería Ion',
-      ring: 2.6,
-      ringThick: 0.3,
-      guns: 2,
+      scale: 0.8,
+      cockpit: 'dodecahedron',
+      cockpitScale: 2.3,
+      core: 1.5,
+      spikes: 12,
       turrets: 4,
-      turretDist: 1.8,
-      primaryColor: 0xcfe0f4,
+      turretDist: 1.7,
+      primaryColor: 0xb4c8e4,
       secondaryColor: 0x1c3c80,
-      accentColor: 0x4ab8ff,
-      cockpitColor: 0x7ae8ff
-    })
+      accentColor: 0x4ab8ff
+    }
   },
   // Enjambre Sarn: caparazones oscuros, púas y luz ácida
   sarn: {
@@ -674,16 +697,17 @@ Object.assign(ENEMY_TEMPLATES, {
 });
 // Jefes. Se dibujan 2,8 veces más grandes, y los superjefes 5
 const TANKER_SHAPE = {
-  body: 'box',
+  // Proa afinada y depósitos redondos a los costados: con alas rectas parecía un avión sin terminar
+  nose: 0.55,
   bodyWidth: 2.6,
   bodyHeight: 1.8,
   bodyLength: 10,
-  wingSpan: 6.6,
-  wingThick: 1.9,
-  wingPos: -0.6,
-  wingLength: 6.4,
-  wingSweep: 0,
-  wingTip: 1,
+  hasWings: false,
+  wingPos: 1.6,
+  wingLength: 3,
+  tanks: 2,
+  tankSize: 0.82,
+  tankLength: 5.6,
   guns: 4,
   fins: 2,
   finSize: 1.1,
@@ -692,8 +716,8 @@ const TANKER_SHAPE = {
   enginePosZ: -5,
   engineSpacing: 1.1,
   cockpitScale: 0.8,
-  cockpitY: 0.95,
-  cockpitZ: 3.4,
+  cockpitY: 0.8,
+  cockpitZ: 2.2,
   turrets: 6,
   turretDist: 2.3,
   primaryColor: 0x6f8a3a,
@@ -1096,27 +1120,9 @@ Object.assign(BOSS_TEMPLATES, {
   Tanker: TANKER_SHAPE,
   'Tanker blindado': { ...TANKER_SHAPE, turrets: 8, guns: 6, primaryColor: 0xa8662c, secondaryColor: 0x4a4038, accentColor: 0xffa63a, cockpitColor: 0xffd06a },
   'Tanker de guerra': { ...TANKER_SHAPE, turrets: 10, guns: 8, fins: 4, primaryColor: 0x5a6472, secondaryColor: 0x2a2f3a, accentColor: 0xff4a6a, cockpitColor: 0xff8aa0 },
-  // La primera nave de los blobs. Ya no la usan (ver createCell): queda para elegirla en shipeditor.html
-  Blob: {
-    type: 'tie',
-    cockpit: 'sphere',
-    cockpitScale: 1.9,
-    panelCount: 7,
-    panelShape: 'circle',
-    panelSize: 0.75,
-    panelDist: 1.75,
-    panelThick: 1.1,
-    panelRotX: 90,
-    hasStruts: false,
-    core: 1.15,
-    spikes: 9,
-    spikeLength: 1.5,
-    spikeDist: 1.5,
-    primaryColor: 0x1c0f2e,
-    secondaryColor: 0x3d1d6a,
-    accentColor: 0xb45cff,
-    cockpitColor: 0xe2b0ff
-  },
+  // El erizo: la primera nave de los blobs, que ahora son células (ver createCell). De aquí salen las naves
+  // que vuela la IA: la última darkship (IA_SHIP, en missions.js) y la guardia del Dominio Ion
+  Blob: HEDGEHOG,
   'Heraldo Ion': variant('Comandante Mercenario', { ...ION_COLORS, ring: 2.4, ringThick: 0.25, core: 0.7 }),
   'Rastrero Sarn': variant('Coloso de Ocre', { ...SARN_COLORS, spikes: 12 }),
   'Carcelera Galvan': variant('Arquitecto', { ...ION_COLORS, panelCount: 8, panelShape: 'square', panelSize: 1 }),
@@ -1409,6 +1415,20 @@ class ShipFactory {
       const fin = wingGeometry(cfg.finSize * 2, 0.2, l * 0.26, l * 0.14, 0.45, 1).rotateZ(Math.PI / 2);
       add('secondary', fin, [x, h * 0.35, -l * 0.34], [0, 0, lean]);
     }
+    // Depósitos con las puntas redondas, abrazados por dos aros
+    for (let i = 0; i < cfg.tanks * 2; i++) {
+      const side = i % 2 ? -1 : 1;
+      const row = Math.floor(i / 2);
+      const { tankSize: r } = cfg;
+      const long = cfg.tankLength * (1 - row * 0.22);
+      const at = [side * (w * 0.5 + r * (0.75 + row * 1.7)), -h * 0.1 - row * 0.12, cfg.wingPos - 1.6 - row * 0.35];
+      add(row ? 'secondary' : 'primary', new THREE.CylinderGeometry(r, r, long, 14), at, [Math.PI / 2, 0, 0]);
+      [1, -1].forEach((end) => {
+        add('secondary', new THREE.SphereGeometry(r, 14, 10), [at[0], at[1], at[2] + (end * long) / 2]);
+        add('metal', new THREE.TorusGeometry(r * 1.03, r * 0.1, 6, 18), [at[0], at[1], at[2] + end * long * 0.27]);
+      });
+      add('glow', new THREE.SphereGeometry(r * 0.16, 8, 6), [at[0], at[1] + r * 0.98, at[2]]);
+    }
     const { engineSpacing: e, engineSize, enginePosZ: z } = cfg;
     const spots = {
       0: [],
@@ -1634,6 +1654,7 @@ class ShipFactory {
         face: true
       });
       flare.position.set(x, y, z - radius * 0.4);
+      flame.userData.flare = flare;
       ship.add(flare);
       return flame;
     });
@@ -1701,14 +1722,25 @@ class ShipFactory {
         // Lo más grande es el casco: se quema, pero no se cae
         let wide = 0;
         for (let i = from; i < to; i += 3) wide = Math.max(wide, Math.hypot(array[i] - middle[0], array[i + 2] - middle[2]));
-        pieces.push({ mesh, from, to, center: middle, isHull: wide > ship.userData.size * 0.24 });
+        const away = Math.hypot(middle[0], middle[2]);
+        const { size } = ship.userData;
+        pieces.push({ mesh, from, to, wide, center: middle, isHull: wide > size * 0.24 || (away < size * 0.06 && wide > size * 0.05) });
       });
     });
     ship.userData.pieces = pieces;
     return pieces;
   }
-  // Arranca piezas: las borra de la nave y devuelve cada una como malla suelta, en coordenadas de la nave
-  static pluck(ship, list) {
+  // Arranca piezas: las borra de la nave y devuelve cada una como malla suelta, en coordenadas de la nave.
+  // Donde estaban queda la rotura: el casco abollado y un muñón de chapas retorcidas
+  static pluck(ship, chosen) {
+    const all = this.piecesOf(ship);
+    // Con una pieza se va lo que tenía pegado: la luz de un motor, el cañón de una torreta
+    const isStuck = (piece) =>
+      !piece.isHull && chosen.some(({ center, wide }) => wide > piece.wide && Math.hypot(...center.map((value, i) => value - piece.center[i])) < wide * 1.1);
+    const list = [...chosen, ...all.filter((piece) => !chosen.includes(piece) && isStuck(piece))];
+    this.douse(ship, list);
+    this.dent(ship, chosen);
+    this.addStumps(ship, chosen);
     ship.userData.pieces = this.piecesOf(ship).filter((piece) => !list.includes(piece));
     return list.map(({ mesh, from, to, center }) => {
       const geometry = new THREE.BufferGeometry();
@@ -1724,6 +1756,90 @@ class ShipFactory {
       piece.position.set(...center);
       return piece;
     });
+  }
+  // Un motor arrancado no sigue echando fuego
+  static douse(ship, list) {
+    ship.userData.flames.forEach((flame) => {
+      const { radius, z = flame.position.z, flare } = flame.userData;
+      const { x, y } = flame.position;
+      if (!list.some(({ center, wide }) => wide > radius && Math.hypot(center[0] - x, center[1] - y, center[2] - z) < radius * 2.4)) return;
+      flame.visible = flare.visible = false;
+    });
+  }
+  // Abolla lo que quedó alrededor de cada rotura: los bordes rectos se doblan hacia adentro
+  static dent(ship, list) {
+    const { size } = ship.userData;
+    const spots = list.filter(({ wide }) => wide > size * 0.03).map(({ center }) => center);
+    if (!spots.length) return;
+    const reach = size * 0.2;
+    // El mismo punto se corre siempre igual, así las caras vecinas no se separan
+    const noise = (x, y, z) => {
+      const value = Math.sin(Math.round(x * 50) * 12.9898 + Math.round(y * 50) * 78.233 + Math.round(z * 50) * 37.719) * 43758.5453;
+      return value - Math.floor(value);
+    };
+    const meshes = new Set(this.piecesOf(ship).map(({ mesh }) => mesh));
+    meshes.forEach((mesh) => {
+      const { position, normal } = mesh.geometry.attributes;
+      const { array } = position;
+      const [a, b, c, side, face] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+      for (let i = 0; i < array.length; i += 9) {
+        let isBent = false;
+        for (let v = i; v < i + 9; v += 3) {
+          const [x, y, z] = [array[v], array[v + 1], array[v + 2]];
+          const near = Math.min(...spots.map((spot) => Math.hypot(x - spot[0], y - spot[1], z - spot[2])));
+          if (near > reach || (!x && !z)) continue;
+          isBent = true;
+          const force = (1 - near / reach) * (0.25 + 0.75 * noise(x, y, z));
+          const pull = 1 - 0.3 * force;
+          array[v] = x * pull + (noise(z, x, y) - 0.5) * size * 0.045 * force;
+          array[v + 1] = y * (1 - 0.45 * force);
+          array[v + 2] = z * pull + (noise(y, z, x) - 0.5) * size * 0.045 * force;
+        }
+        if (!isBent) continue;
+        a.fromArray(array, i);
+        b.fromArray(array, i + 3);
+        c.fromArray(array, i + 6);
+        face.subVectors(c, b).cross(side.subVectors(a, b)).normalize();
+        for (let v = i; v < i + 9; v += 3) face.toArray(normal.array, v);
+      }
+      position.needsUpdate = normal.needsUpdate = true;
+    });
+  }
+  // Chapas rotas y una brasa donde se arrancó cada pieza grande
+  static addStumps(ship, list) {
+    const { size } = ship.userData;
+    const torn = list.filter(({ wide }) => wide > size * 0.045).slice(0, 7);
+    if (!torn.length) return;
+    const shards = [];
+    const embers = [];
+    const random = (from, to) => from + Math.random() * (to - from);
+    torn.forEach(({ center, wide }) => {
+      const [x, y, z] = center;
+      const away = Math.hypot(x, z) || 1;
+      const big = Math.min(wide, size * 0.13);
+      const root = [x * Math.max(0.3, 1 - (wide * 0.55) / away), y * 0.6, z * Math.max(0.3, 1 - (wide * 0.55) / away)];
+      const out = Math.atan2(x, z);
+      for (let i = 0; i < 5; i++) {
+        const long = big * random(0.6, 1.5);
+        shards.push(
+          new THREE.ConeGeometry(big * random(0.12, 0.3), long, 3)
+            .scale(1, 1, 0.4)
+            .rotateY(random(0, 6))
+            .translate(0, long * 0.35, 0)
+            .rotateX(Math.PI / 2 - random(-0.5, 0.7))
+            .rotateY(out + random(-0.9, 0.9))
+            .translate(...root)
+        );
+      }
+      embers.push(new THREE.IcosahedronGeometry(big * 0.22, 0).translate(...root));
+    });
+    const add = (parts, material) => {
+      const geometry = mergeParts(parts);
+      geometry.userData = {}; // es solo de esta nave: se borra con ella
+      ship.add(new THREE.Mesh(geometry, material));
+    };
+    add(shards, new THREE.MeshStandardMaterial({ color: 0x2a2523, metalness: 0.7, roughness: 0.6, map: platingTexture(), side: THREE.DoubleSide }));
+    add(embers, new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
   }
   // Lo que está a menos de reach de un punto [x, z]
   static tear(ship, [x, z], reach) {
@@ -1745,7 +1861,8 @@ class ShipFactory {
     return lost;
   }
   static char(ship) {
-    ship.children.forEach((mesh) => mesh.userData.isPart && mesh.material.color.lerp(color3(0x14100e), 0.2));
+    // Las luces se apagan mucho más despacio que la chapa
+    ship.children.forEach((mesh) => mesh.userData.isPart && mesh.material.color.lerp(color3(0x14100e), mesh.material.isMeshBasicMaterial ? 0.05 : 0.2));
   }
   // power: 0 a 1, cuánto empujan los motores
   static setThrust(ship, power) {
@@ -1926,7 +2043,7 @@ function cleanTemplate(source) {
       if (SHIP_CHOICES[key].includes(value)) template[key] = value;
     } else if (Number.isFinite(value)) {
       if (key.endsWith('Color')) template[key] = Math.max(0, Math.min(0xffffff, Math.floor(value)));
-      else if (/Count$|^guns$|^fins$|^spikes$|^turrets$|^ringPods$/.test(key))
+      else if (/Count$|^guns$|^fins$|^tanks$|^spikes$|^turrets$|^ringPods$/.test(key))
         template[key] = Math.max(0, Math.min(16, Math.floor(value)));
       else if (/Rot|Angle|Dihedral/.test(key)) template[key] = Math.max(-180, Math.min(180, value));
       else template[key] = Math.max(-12, Math.min(12, value));
@@ -1985,12 +2102,33 @@ class ShipPreview {
     this.camera.position.set(0, 60, 60);
     this.camera.lookAt(0, 0, 0);
   }
+  // La nave que queda girando. Se dibuja con spin
+  show(template) {
+    this.hide();
+    this.ship = ShipFactory.assemble(template);
+    this.frame(this.ship.userData.size * 0.66);
+    this.scene.add(this.ship);
+  }
+  spin(angle, thrust = 0.35) {
+    this.ship.rotation.y = angle;
+    ShipFactory.setThrust(this.ship, thrust);
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement;
+  }
+  hide() {
+    if (!this.ship) return;
+    this.scene.remove(this.ship);
+    this.ship.traverse((child) => child.material?.dispose());
+    this.ship = null;
+  }
+  frame(half) {
+    Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half });
+    this.camera.updateProjectionMatrix();
+  }
   render(template) {
     const ship = ShipFactory.assemble(template);
     ship.rotation.y = 0.6;
-    const half = ship.userData.size * 0.64;
-    Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half });
-    this.camera.updateProjectionMatrix();
+    this.frame(ship.userData.size * 0.64);
     this.scene.add(ship);
     this.renderer.render(this.scene, this.camera);
     this.scene.remove(ship);
@@ -1998,6 +2136,7 @@ class ShipPreview {
     return this.renderer.domElement;
   }
   dispose() {
+    this.hide();
     this.reflections.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

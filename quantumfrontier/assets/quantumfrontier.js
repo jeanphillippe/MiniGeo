@@ -572,7 +572,14 @@ const EXCLUSIVE_WEAPONS = (() => {
 
 const STEP = 1000 / 60;
 // Celular: el chat y el mapa ampliado usan el mismo lugar
-const isSmallScreen = () => window.innerWidth <= 600 || window.innerHeight <= 500;
+// Instalado en iPhone, la página mide de menos: le falta el alto de la barra de estado, y abajo quedaba una franja negra
+function viewHeight() {
+  const { innerWidth, innerHeight, screen, navigator } = window;
+  if (!navigator.standalone) return innerHeight;
+  const full = (innerWidth > innerHeight ? Math.min : Math.max)(screen.width, screen.height);
+  return full > innerHeight && full - innerHeight <= 64 ? full : innerHeight;
+}
+const isSmallScreen = () => window.innerWidth <= 600 || viewHeight() <= 500;
 function hashStringToHue(str) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
@@ -1640,6 +1647,11 @@ class Progress {
   }
 }
 
+// Lo del jugador es igual en todos lados: Equipo y, al lado, Diario
+const OWN_TABS = [
+  ['loadout', 'Equipo'],
+  ['book', 'Diario']
+];
 // Pestañas que aparecen al aterrizar: Historia, Taller, Tienda y Trabajos
 class PlanetMenu {
   constructor(game) {
@@ -1657,7 +1669,7 @@ class PlanetMenu {
     const tabs = [['story', 'Historia']];
     if (this.services.workshop) tabs.push(['workshop', 'Taller']);
     if (this.services.shop) tabs.push(['shop', 'Tienda']);
-    tabs.push(['missions', 'Trabajos'], ['loadout', 'Equipo']);
+    tabs.push(['missions', 'Trabajos'], ...OWN_TABS);
     this.setTabs(tabs);
   }
   show(tab) {
@@ -1751,8 +1763,7 @@ class PlanetMenu {
       ...(tab === 'story' ? [['story', 'Historia']] : []),
       ['armory', 'Armería'],
       ['workshop', 'Taller'],
-      ['loadout', 'Equipo'],
-      ...(tab === 'story' ? [] : [['book', 'Diario']]), // con Historia no entran todas en un celular
+      ...OWN_TABS,
       ['map', 'Mapa']
     ]);
     this.show(tab);
@@ -1762,8 +1773,7 @@ class PlanetMenu {
       ...(tab === 'story' ? [['story', 'Historia']] : []),
       ['market', 'Mercado'],
       ['workshop', 'Taller'],
-      ['loadout', 'Equipo'],
-      ...(tab === 'story' ? [] : [['book', 'Diario']])
+      ...OWN_TABS
     ]);
     this.show(tab);
   }
@@ -1793,10 +1803,7 @@ class PlanetMenu {
   // En vuelo: solo lo que se lleva encima
   openGear() {
     this.gear.section = 'artifacts';
-    this.setTabs([
-      ['loadout', 'Equipo'],
-      ['book', 'Diario']
-    ]);
+    this.setTabs(OWN_TABS);
   }
 
   setTabs(tabs) {
@@ -2051,6 +2058,7 @@ class SpaceShooter {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setClearColor(0x000000);
     this.fx = new Particles(this.scene);
+    this.smoke = new Smoke(this.scene);
     Baker.start(this.renderer);
     this.resize();
     document.getElementById('gameContainer').appendChild(this.renderer.domElement);
@@ -2153,7 +2161,7 @@ class SpaceShooter {
     this.setText('waypointLabel', Math.round(distance));
     const point = arrow.position.clone().addScaledVector(way, 5.2).project(this.camera);
     const x = (point.x * 0.5 + 0.5) * window.innerWidth;
-    const y = (point.y * -0.5 + 0.5) * window.innerHeight;
+    const y = (point.y * -0.5 + 0.5) * viewHeight();
     label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
   }
 
@@ -2364,7 +2372,7 @@ class SpaceShooter {
       if (tag.textContent !== player.name) tag.textContent = player.name;
       tag.classList.toggle('group', player.isGroup);
       const x = (point.x * 0.5 + 0.5) * window.innerWidth;
-      const y = (point.y * -0.5 + 0.5) * window.innerHeight;
+      const y = (point.y * -0.5 + 0.5) * viewHeight();
       tag.style.transform = `translate(${x.toFixed(1)}px, ${(y + 26).toFixed(1)}px) translateX(-50%)`;
     });
     if (this.tick % 15) return;
@@ -2409,7 +2417,7 @@ class SpaceShooter {
       const point = this.playerShip.position.clone().project(this.camera);
       prompt.style.display = '';
       prompt.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth}px`;
-      prompt.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight - lift}px`;
+      prompt.style.top = `${(point.y * -0.5 + 0.5) * viewHeight() - lift}px`;
     });
   }
   startLanding(planet = null) {
@@ -2450,6 +2458,10 @@ class SpaceShooter {
       this.followPlayer();
       return;
     }
+    if (this.landingState === 'taking_off') {
+      this.updateTakeoff(center);
+      return;
+    }
     const duration = isStation ? this.landingDuration * 0.3 : this.landingDuration;
     this.landingProgress = Math.min((Date.now() - this.landingStartTime) / duration, 1);
     const progress = this.easeInOutCubic(this.landingProgress);
@@ -2465,28 +2477,119 @@ class SpaceShooter {
         this.landingState = 'landed';
         this.showDialogue();
       }
-    } else {
-      const { x, z } = this.takeoffDirection;
-      const away = (config.radius + (isStation ? 16 : 14)) / QFWorld.seen(x, z);
-      const end = this.landingTarget.center.clone().addScaledVector(this.takeoffDirection, away);
-      end.y = 5;
-      ship.position.lerpVectors(center, end, progress);
-      ship.scale.setScalar(0.05 + this.landingProgress * 0.95);
-      ship.rotation.y = Math.atan2(this.takeoffDirection.x, this.takeoffDirection.z);
-      this.setZoom(close + (1 - close) * progress);
-      if (this.landingProgress >= 1) {
-        this.landingState = 'none';
-        this.landingTarget = null;
-        this.playerVelocity.copy(this.takeoffDirection).multiplyScalar(0.5);
-        ship.position.y = 5;
-        this.followPlayer();
-        return;
-      }
     }
     // Curva hacia la cámara, para rodear el planeta en vez de atravesarlo
     ship.position.addScaledVector(VIEW, Math.sin(progress * Math.PI) * config.radius * 0.7);
     this.followPlayer();
     if (this.tick % 2 === 0) this.createTrail();
+  }
+  // ---------- Despegue ----------
+  // Empieza en una toma amplia de la estación o el planeta, la nave enciende y sale entre el humo, y la cámara se va
+  // cerrando sobre ella hasta quedar en la distancia de juego.
+  // end: dónde termina. isDebut: abre la partida, así que no viene de ningún cartel. then: qué hacer al terminar
+  takeOff(target, direction, { end = null, duration, isDebut = false, then = null } = {}) {
+    const { isStation, config } = target;
+    const away = (config.radius + (isStation ? 24 : 14)) / QFWorld.seen(direction.x, direction.z);
+    this.landingState = 'taking_off';
+    this.landingTarget = target;
+    this.landingStartTime = Date.now();
+    this.landingProgress = 0;
+    this.takeoffDirection = direction;
+    this.playerVelocity.set(0, 0, 0);
+    this.launch = {
+      reach: end ? { x: end.x - target.center.x, z: end.z - target.center.z } : { x: direction.x * away, z: direction.z * away },
+      duration: duration ?? (isStation ? 3000 : 4600),
+      isDebut,
+      then,
+      close: this.camera.zoom,
+      // Entra el planeta completo a lo ancho
+      wide: isStation ? 0.66 : Math.max(0.42, Math.min(0.85, this.camera.right / (config.radius + 14))),
+      lit: false
+    };
+    this.showCinema(true, isDebut);
+    this.audioManager.playTakeoff();
+  }
+  showCinema(isOn, canSkip = false) {
+    const { classList } = document.getElementById('gameContainer');
+    classList.toggle('cinema', isOn);
+    classList.toggle('can-skip', isOn && canSkip);
+  }
+  skipTakeoff() {
+    if (this.launch?.isDebut && this.landingProgress > 0.06) this.landingStartTime = -Infinity;
+  }
+  updateTakeoff(from) {
+    const { launch, landingTarget, takeoffDirection: way, playerShip: ship } = this;
+    const { isStation, config, center } = landingTarget;
+    const time = Math.min((Date.now() - this.landingStartTime) / launch.duration, 1);
+    this.landingProgress = time;
+    const smooth = (start, end) => {
+      const share = Math.max(0, Math.min(1, (time - start) / (end - start)));
+      return share * share * (3 - 2 * share);
+    };
+    // Primero junta empuje y después sale cada vez más rápido
+    const hold = 0.2;
+    const push = Math.max(0, (time - hold) / (1 - hold));
+    const path = push ** 1.9;
+    const end = new THREE.Vector3(center.x + launch.reach.x, 5, center.z + launch.reach.z);
+    ship.position.lerpVectors(from, end, path);
+    // Curva hacia la cámara, para rodear el planeta en vez de atravesarlo
+    if (!isStation) ship.position.addScaledVector(VIEW, Math.sin(path * Math.PI) * config.radius * 0.7);
+    ship.scale.setScalar(0.3 + 0.7 * smooth(0.1, 0.75));
+    ship.rotation.y = Math.atan2(way.x, way.z);
+    ship.rotation.z = push ? 0.16 * Math.sin(push * Math.PI * 2) * (1 - push) : 0;
+    // Toma amplia, plano medio y distancia de juego
+    const medium = 1.4;
+    const start = launch.isDebut ? launch.wide * 0.86 : launch.close;
+    let zoom = start + (launch.wide - start) * smooth(0, 0.16);
+    zoom += (medium - zoom) * smooth(0.26, 0.7);
+    zoom += (1 - zoom) * smooth(0.78, 1);
+    this.setZoom(zoom);
+    const focus = smooth(0.14, 0.52);
+    const { x, y, z } = ship.position;
+    // El temblor del encendido
+    const shake = time > 0.1 && time < 0.5 ? (0.5 - time) * 0.9 : 0;
+    this.lookAtGround(
+      center.x + (x - center.x) * focus + (Math.random() - 0.5) * shake,
+      center.z + (z - (y - 5) - center.z) * focus + (Math.random() - 0.5) * shake
+    );
+    this.thrust = time < 0.08 ? 0.1 : 0.4 + 1.1 * Math.min(1, push * 2.4);
+    this.launchSmoke(time, hold);
+    if (time < 1) return;
+    this.landingState = 'none';
+    this.landingTarget = null;
+    this.launch = null;
+    ship.scale.setScalar(1);
+    ship.position.copy(end);
+    this.playerVelocity.set(way.x, 0, way.z).multiplyScalar(launch.isDebut ? 0.35 : 0.5);
+    this.setZoom(1);
+    this.followPlayer();
+    this.showCinema(false);
+    launch.then?.();
+  }
+  // Al encender, el humo se abre hacia los costados. Después queda una columna que se va deshaciendo
+  launchSmoke(time, hold) {
+    const { launch, playerShip: ship, smoke } = this;
+    const { x, y, z } = ship.position;
+    const size = ship.scale.x;
+    const back = ship.rotation.y + Math.PI;
+    const tail = ship.userData.size * 0.5 * size;
+    const at = [x + Math.sin(back) * tail, y - 1, z + Math.cos(back) * tail];
+    if (time > 0.06 && !launch.lit) {
+      launch.lit = true;
+      this.flashArea({ x: at[0], z: at[2] - (y - 5) }, 9, ship.userData.light, 30);
+    }
+    if (time > 0.06 && time < hold + 0.12) {
+      for (let i = 0; i < 2; i++) {
+        const side = back + (Math.random() - 0.5) * 3.4;
+        const speed = 0.12 + Math.random() * 0.2;
+        smoke.emit(...at, { vx: Math.sin(side) * speed, vz: Math.cos(side) * speed, size: 1.4 + Math.random(), grow: 4.2, life: 70 + Math.random() * 50, opacity: 0.6, heat: 0.9 });
+      }
+    } else if (time >= hold && time < 0.86 && this.tick % 2 === 0) {
+      const side = back + (Math.random() - 0.5) * 0.7;
+      smoke.emit(...at, { vx: Math.sin(side) * 0.07, vz: Math.cos(side) * 0.07, size: (0.9 + Math.random() * 0.5) * size, grow: 3.4, life: 55 + Math.random() * 35, opacity: 0.5 * (1 - time * 0.7), heat: 1 });
+    }
+    if (time > 0.06) this.createTrail();
+    if (time > hold) this.createTrail();
   }
   findSafeTakeoffDirection({ center, body }) {
     // Hacia afuera de los soles: los planetas no comparten órbita, así que ese lado está libre
@@ -2567,10 +2670,7 @@ class SpaceShooter {
     this.planetMenu.gear.leave();
     this.updateGearBadge();
     this.setAction(null);
-    this.landingState = 'taking_off';
-    this.landingStartTime = Date.now();
-    this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget);
-    this.audioManager.playTakeoff();
+    this.takeOff(this.landingTarget, this.findSafeTakeoffDirection(this.landingTarget));
     if (this.landingTarget.isHaven) this.saga.leftHaven();
     if (this.landingTarget.isStation) return;
     this.saga.tookOff();
@@ -2751,6 +2851,7 @@ class SpaceShooter {
     this.updateRecovery();
     this.updateAcid();
     this.fx.update();
+    this.smoke.update();
     this.updateAllies();
     this.updateBullets();
     this.updateEnemyBullets();
@@ -3008,6 +3109,7 @@ class SpaceShooter {
 
   createEnemyBullet({ id, x, z, a, d }) {
     const enemy = this.enemies[id];
+    enemy.firedAt = this.tick;
     const { boss, side } = enemy.data;
     d *= this.threatOf(enemy);
     const mesh = createEnemyShot(boss, side);
@@ -3184,7 +3286,7 @@ class SpaceShooter {
     this.playerBubble.position.set(x, 6, z);
     this.playerBubble.material.opacity *= 0.93;
     ShipFactory.refresh(this.playerShip);
-    if (!this.warp) {
+    if (!this.warp && !this.launch) {
       const push = Math.min(1.5, this.playerVelocity.length() / CONFIG.player.maxSpeed);
       this.thrust = push + (1 - Math.min(1, push)) * (0.1 + 0.07 * Math.sin(this.tick * 0.06)); // motores en espera
     }
@@ -3581,6 +3683,7 @@ class SpaceShooter {
       }
       if (!this.gameStarted || this.landingState === 'landed') return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      if (this.launch && ['Space', 'Escape'].includes(e.code)) this.skipTakeoff();
       this.keys[e.code] = true;
       if (e.repeat) return;
       if (e.code === 'Space') this.fireQueued = true;
@@ -3608,6 +3711,7 @@ class SpaceShooter {
       if (e.persisted && this.gameStarted) this.net.start();
     });
     window.addEventListener('resize', () => this.resize());
+    document.addEventListener('pointerdown', () => this.skipTakeoff());
     this.setupMobileControls();
     this.updateMenu();
   }
@@ -3662,7 +3766,8 @@ class SpaceShooter {
     const selector = node('div');
     selector.id = 'shipSelector';
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 420;
+    canvas.width = canvas.height = 480;
+    canvas.className = 'ship-view';
     const about = node('div', 'ship-about');
     const list = node('div', 'ship-list');
     const best = { health: 1600, shield: 500, energy: 140, speed: 1.4 };
@@ -3670,8 +3775,7 @@ class SpaceShooter {
     const pick = (type) => {
       const ship = SHIPS[type];
       const { role, tip } = perksOf(type);
-      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      this.renderShipPreview(canvas, type);
+      this.previews.show(SHIP_TEMPLATES[type]);
       const bars = Object.entries(labels).map(([key, label]) => {
         const meter = document.createElement('meter');
         meter.max = best[key];
@@ -3684,9 +3788,9 @@ class SpaceShooter {
         node('h2', '', ship.name, node('span', '', role)),
         node('p', '', tip),
         node('div', 'ship-bars', ...bars),
-        perkList(type),
-        go
+        perkList(type)
       );
+      fly.replaceChildren(go);
       [...list.children].forEach((button) => button.classList.toggle('active', button.dataset.ship === type));
     };
     Object.keys(SHIPS).forEach((type) => {
@@ -3699,12 +3803,48 @@ class SpaceShooter {
       button.addEventListener('click', () => pick(type));
       list.append(button);
     });
-    selector.append(node('div', 'ship-stage', canvas, about), list);
+    const fly = node('div', 'ship-fly');
+    // Las demás naves van pegadas a la grande: se ven sin bajar
+    selector.append(node('div', 'ship-stage', canvas, list, about), fly);
     document.body.append(selector);
     pick(SHIPS.custom ? 'custom' : 'player');
+    this.spinPreview(canvas);
+  }
+  // La nave gira sola, y también se la puede girar arrastrando
+  spinPreview(canvas) {
+    const { previews } = this;
+    const ctx = canvas.getContext('2d');
+    let angle = 0.6;
+    let speed = 0.012;
+    let grip = null; // dónde está el dedo
+    canvas.addEventListener('pointerdown', (e) => {
+      grip = e.clientX;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (grip === null) return;
+      speed = (e.clientX - grip) * 0.016;
+      angle += speed;
+      grip = e.clientX;
+    });
+    ['pointerup', 'pointercancel'].forEach((type) => canvas.addEventListener(type, () => (grip = null)));
+    let last = performance.now();
+    const draw = (now) => {
+      if (this.previews !== previews) return; // ya eligió
+      const steps = Math.min(4, (now - last) / STEP);
+      last = now;
+      if (grip === null) {
+        angle += speed * steps;
+        speed += (0.012 * (Math.sign(speed) || 1) - speed) * 0.04 * steps;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(previews.spin(angle), 0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(draw);
+    };
+    draw(last);
   }
   renderShipPreview(canvas, type) {
-    this.previews ??= new ShipPreview();
+    this.previews ??= new ShipPreview(480);
     canvas.getContext('2d').drawImage(this.previews.render(SHIP_TEMPLATES[type]), 0, 0, canvas.width, canvas.height);
   }
   selectShip(shipType) {
@@ -3740,7 +3880,9 @@ class SpaceShooter {
   }
 
   resize() {
-    const aspectRatio = window.innerWidth / window.innerHeight;
+    document.documentElement.style.setProperty('--vh', `${viewHeight()}px`);
+    document.documentElement.classList.toggle('app', Boolean(window.navigator.standalone));
+    const aspectRatio = window.innerWidth / viewHeight();
     // En pantallas angostas se aleja, para que entren la nave y un jefe a la vez
     const distance = Math.max(50, 35 / aspectRatio);
     this.camera.left = -distance * aspectRatio;
@@ -3748,7 +3890,7 @@ class SpaceShooter {
     this.camera.top = distance;
     this.camera.bottom = -distance;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(window.innerWidth, viewHeight());
     this.setZoom(this.camera.zoom);
   }
 
@@ -4641,6 +4783,14 @@ class SpaceShooter {
     this.renderItems();
     this.updateGearBadge();
     this.saga.begin();
+    // Toda partida empieza saliendo de la estación. En el tutorial la salida la pide saga.js, hacia donde esperan los demás
+    if (!this.launch) {
+      const { x, z } = this.playerShip.position;
+      const { center } = this.station;
+      const way = new THREE.Vector3(this.world.wrap(x - center.x), 0, this.world.wrap(z - center.z));
+      const end = { x: center.x + way.x, z: center.z + way.z };
+      this.takeOff(this.station, way.normalize(), { end, duration: 4200, isDebut: true });
+    }
     this.introduce();
     this.setInitialWaypoint();
     this.chat.start();
@@ -5120,7 +5270,7 @@ class SpaceShooter {
     element.textContent = text;
     element.style.color = cssColor(color);
     element.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 30}px`;
-    element.style.top = `${(point.y * -0.5 + 0.5) * window.innerHeight}px`;
+    element.style.top = `${(point.y * -0.5 + 0.5) * viewHeight()}px`;
     layer.append(element);
     setTimeout(() => element.remove(), 900);
   }
@@ -5318,6 +5468,9 @@ class SpaceShooter {
     this.zones = [];
     this.charges = [];
     this.fx.clear();
+    this.smoke.clear();
+    this.launch = null;
+    this.showCinema(false);
     this.setZoom(1);
     const lists = ['allies', 'debris', 'bullets', 'enemyBullets', 'lanes', 'pools', 'artifacts', 'mines', 'clouds'];
     [...lists, 'empBursts', 'explosions', 'flashes'].forEach((list) => {

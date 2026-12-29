@@ -1075,6 +1075,59 @@ class Particles {
   }
 }
 
+// ---------- Humo ----------
+// Las partículas de arriba son luces: se suman al fondo. Este humo lo tapa, crece y se deshace. Para despegues
+class Smoke {
+  constructor(scene, count = 90) {
+    this.next = 0;
+    this.items = Array.from({ length: count }, () => {
+      const mesh = new THREE.Mesh(
+        facePlane,
+        new THREE.MeshBasicMaterial({ alphaMap: puffTexture(), transparent: true, depthWrite: false, opacity: 0 })
+      );
+      mesh.renderOrder = 4;
+      mesh.visible = false;
+      scene.add(mesh);
+      return { mesh, life: 0 };
+    });
+  }
+  // grow: cuántas veces su tamaño llega a medir. heat: 0 a 1, cuánto lo enciende el motor al nacer
+  emit(x, y, z, { vx = 0, vz = 0, size = 2, grow = 3, life = 90, opacity = 0.5, color = 0xaab2c0, heat = 0 }) {
+    const item = this.items[this.next];
+    this.next = (this.next + 1) % this.items.length;
+    Object.assign(item, { vx, vz, size, grow, life, total: life, opacity, heat, tint: color3(color) });
+    item.mesh.position.set(x, y, z);
+    item.mesh.setRotationFromAxisAngle(VIEW, Math.random() * Math.PI * 2);
+    item.tint.multiplyScalar(0.7 + Math.random() * 0.4);
+    item.mesh.visible = true;
+    this.draw(item);
+  }
+  draw({ mesh, life, total, size, grow, opacity, heat, tint }) {
+    const age = 1 - life / total;
+    mesh.scale.setScalar(size * (1 + (grow - 1) * (1 - (1 - age) ** 2)));
+    mesh.material.opacity = opacity * Math.min(1, age * 9) * (1 - age) ** 1.3;
+    mesh.material.color.copy(tint).lerp(color3(0xffb070), heat * Math.max(0, 1 - age * 3.5));
+  }
+  update() {
+    this.items.forEach((item) => {
+      if (item.life <= 0) return;
+      item.life--;
+      item.mesh.position.x += item.vx;
+      item.mesh.position.z += item.vz;
+      item.vx *= 0.965;
+      item.vz *= 0.965;
+      this.draw(item);
+      if (item.life <= 0) item.mesh.visible = false;
+    });
+  }
+  clear() {
+    this.items.forEach((item) => {
+      item.life = 0;
+      item.mesh.visible = false;
+    });
+  }
+}
+
 // ---------- Íconos de armas ----------
 // Trazos sobre una grilla de 24 por 24
 const WEAPON_ICONS = {

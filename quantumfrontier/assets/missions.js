@@ -30,14 +30,18 @@ const HULK = { ...ENEMY_TEMPLATES.ion.armored, primaryColor: 0x7a828e, secondary
 const LAMP = { reach: 78, wide: 0.34, spin: 0.011 }; // reflectores: largo, medio ángulo y velocidad
 const RINGS = [[255, 350], [85, 160]]; // anillos de sensores: de dónde a dónde
 // La última darkship. Las piezas están en unidades de su plantilla: x hacia la derecha, z hacia adelante
-const LAST_SCALE = 15;
+// La nave de la IA: el erizo de los primeros blobs, en negro y rojo. No se parece a las que llevan un piloto encerrado
+const IA_SHIP = { ...HEDGEHOG, primaryColor: 0x2b2d3a, secondaryColor: 0x4a1420, accentColor: 0xff2a3a, cockpitColor: 0xff2a3a };
+const IA_DRONE = { ...IA_SHIP, scale: 0.62, panelCount: 5, spikes: 5 }; // las que llama para que la ayuden
+const LAST_SCALE = 10.6;
+const LAST_REACH = 2.4; // cuánto se lleva cada parte al romperse, en unidades de la nave
 const LAST_PARTS = [
-  { id: 'left', name: 'Ala izquierda', at: [-2.6, -0.6], loses: 'mortar', gains: 'spiral' },
-  { id: 'right', name: 'Ala derecha', at: [2.6, -0.6], loses: 'storm', gains: 'grid' },
-  { id: 'radio', name: 'Antena', at: [0, 1.9], loses: 'calls', gains: 'beams' },
+  { id: 'left', name: 'Púas izquierdas', at: [-2.9, -0.4], loses: 'mortar', gains: 'spiral' },
+  { id: 'right', name: 'Púas derechas', at: [2.9, -0.4], loses: 'storm', gains: 'grid' },
+  { id: 'radio', name: 'Antena', at: [0, 2.8], loses: 'calls', gains: 'beams' },
   { id: 'engine', name: 'Motor', at: [0, -2.9], loses: 'charge', gains: 'jumps' }
 ];
-const LAST_POD = { ...CHARGER, spikes: 3, spikeLength: 1.4, core: 1.7, primaryColor: 0x1b1c24, secondaryColor: 0x0b0b10, accentColor: 0xff2a3a };
+const LAST_POD = { ...IA_SHIP, scale: 0.5, panelCount: 4, spikes: 7, core: 1.6 };
 
 Object.defineProperties(
   Saga.prototype,
@@ -185,7 +189,7 @@ Object.defineProperties(
       if (isNear && this.time % 9 === 0) this.game.flashBeam(site.mesh.position, this.here, 0.12, 0x7ae8ff, 8);
       if (this.waves.length && share > [0.2, 0.6][2 - this.waves.length]) {
         this.sendWave(this.waves.shift(), this.here);
-        if (!this.saidMidway && midway) this.radio.say(midway);
+        if (!this.saidMidway && midway) this.sayWhenNear(midway);
         this.saidMidway = true;
       }
       if (share < 1) return;
@@ -410,7 +414,7 @@ Object.defineProperties(
       this.goal.count = `Faltan ${Math.max(0, Math.round(left - 90))}`;
       if (this.waves.length && world.gap(station, this.here) > 200 && left > 260 && left / this.total < [0.8, 0.45][2 - this.waves.length]) {
         this.sendWave(this.waves.shift(), this.here);
-        if (this.waves.length) this.radio.say(midway);
+        if (this.waves.length) this.sayWhenNear(midway);
       }
       if (left > 105) return;
       game.audioManager.chime([1, 3, 5, 8], 0.08);
@@ -517,7 +521,7 @@ Object.defineProperties(
       const angle = Math.atan2(world.wrap(this.here.z - hole.z), world.wrap(this.here.x - hole.x));
       const core = this.addFoe(boss, { x: hole.x, z: hole.z }, {
         planet: lair,
-        template: BLACK_SHIP,
+        template: IA_SHIP,
         scale: 0.2,
         hitRadius: 35,
         name: 'La última darkship',
@@ -541,7 +545,7 @@ Object.defineProperties(
       this.rise = angle;
       // Lo que ya se rompió antes de perder sigue roto
       this.broken ??= [];
-      const shape = ShipFactory.build(BLACK_SHIP);
+      const shape = ShipFactory.build(IA_SHIP);
       this.unit = LAST_SCALE * (shape.size / 9);
       this.parts = LAST_PARTS.filter(({ id }) => !this.broken.includes(id)).map((part) => {
         const foe = this.addFoe(boss, core.data, { template: LAST_POD, scale: 3.6, hitRadius: 15, name: part.name, side: 'ion', cls: 'armored', hp: Math.round(core.data.maxHp * 0.12), boss: false, stealth: true, speed: 0, score: boss.level * 200, scrap: Math.round(boss.scrap / 6) });
@@ -559,7 +563,7 @@ Object.defineProperties(
       });
       const gone = LAST_PARTS.filter(({ id }) => this.broken.includes(id));
       gone.forEach((part) => this.swapAttacks(part));
-      gone.forEach(({ at }) => ShipFactory.tear(core.mesh, at.map((value) => value * (shape.size / 9)), 2));
+      gone.forEach(({ at }) => ShipFactory.tear(core.mesh, at.map((value) => value * (shape.size / 9)), LAST_REACH));
       this.menace = true;
       game.audioManager.play('roar', { volume: 1, rate: 0.45, room: 0.8 });
       this.radio.cut(start);
@@ -631,7 +635,7 @@ Object.defineProperties(
         const spot = foe.mesh.position.clone();
         game.createExplosion(spot, 18, 0xff7a2a);
         game.audioManager.playExplosion(2, spot);
-        game.shedPieces(ShipFactory.tear(core.mesh, part.at.map((value) => (value * this.unit) / LAST_SCALE), 2), core.mesh);
+        game.shedPieces(ShipFactory.tear(core.mesh, part.at.map((value) => (value * this.unit) / LAST_SCALE), LAST_REACH), core.mesh);
         core.scars.push(part.at.map((value) => (value * this.unit) / LAST_SCALE));
         data.action = core.attack = null;
         if (part.id === 'engine') data.speed = 0.1;
@@ -656,7 +660,7 @@ Object.defineProperties(
       // Antena sana: pide ayuda. Rota: barre con rayos
       if (!has('radio') && --this.callIn <= 0) {
         this.callIn = 1500;
-        if (this.alive.filter((foe) => !foe.part && foe !== core).length < 3) this.sendWave(3, this.here, null, 0, 'Trono Ion');
+        if (this.alive.filter((foe) => !foe.part && foe !== core).length < 3) this.sendWave(3, this.here, null, 0, 'Trono Ion', { look: { template: IA_DRONE, scale: 1, name: 'Dron de la IA' } });
       }
       if (has('radio') && isFree && --this.beamIn <= 0) {
         this.beamIn = 430;

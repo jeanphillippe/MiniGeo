@@ -3,10 +3,10 @@
  * El juego sigue siendo el mismo: todo vuela en un solo plano, y esta vista lo mira desde adentro de la nave en vez de desde arriba.
  * La nave se inclina, sube, baja y cabecea, pero solo a la vista: no cambia dónde está ni adónde pegan los disparos.
  * Se dibuja en tres pasadas: el espacio con una cámara con perspectiva, el frente de la nave y la cabina (cabin.js).
- * No hay barras ni mapa en las esquinas: los datos son luces alrededor de la mira, y el radar flota entre las manos.
+ * No hay barras ni mapa en las esquinas: los datos son luces alrededor de la mira, y el radar flota en el medio.
  * Los planos con luz (motores, disparos, soles) están pensados para verse desde arriba: Eye, en ships.js, los gira hacia los ojos.
- * Índice: COCKPIT (medidas) · Radar y TargetHologram (hologramas) · CockpitView (mandos, cámara, puntería y marcas)
- * Al despegar, aterrizar, saltar de sistema o perder se ve siempre desde afuera.
+ * Índice: COCKPIT (medidas) · Radar y TargetHologram (hologramas) · Dissolve (fundido) · CockpitView (mandos, cámara, puntería y marcas)
+ * Al despegar, aterrizar, saltar de sistema o perder se ve desde afuera. El pase de una vista a la otra es un viaje de la cámara (advance y placeBetween).
  * Se carga después de cabin.js y antes de quantumfrontier.js.
  */
 
@@ -26,7 +26,12 @@ const COCKPIT = {
   back: 0.6, // qué parte del empuje queda marcha atrás
   drag: 0.0055, // giro por píxel al arrastrar el dedo sobre el vidrio o desde el botón de disparo
   help: 0.1, // la puntería se corrige sola hasta este ángulo
-  boot: 55 // pasos que tarda en armarse
+  boot: 45, // pasos que tarda en armarse
+  fly: 78, // pasos del viaje entre las dos vistas
+  calm: 24, // lo mismo, para quien pidió menos movimiento
+  fade: 0.28, // qué parte del viaje es también un fundido
+  near: 0.8, // en qué parte del viaje se empieza a armar la cabina
+  far: 700 // de dónde parte: cuanto más lejos, más parecida a la vista de siempre
 };
 const COCKPIT_KEY = 'quantumfrontier-cabina';
 const ease = (value) => 1 - (1 - Math.max(0, Math.min(1, value))) ** 3;
@@ -225,11 +230,60 @@ class TargetHologram {
   }
 }
 
+// ---------- El pase entre las dos vistas ----------
+// Copia lo que hay en la pantalla y después lo dibuja encima, cada vez más transparente
+class Dissolve {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.Camera();
+    this.uniforms = { map: { value: null }, opacity: { value: 1 } };
+    const sheet = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: this.uniforms,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'precision mediump float; varying vec2 at; uniform sampler2D map; uniform float opacity; void main() { gl_FragColor = vec4(texture2D(map, at).rgb, opacity); }'
+      })
+    );
+    sheet.frustumCulled = false;
+    this.scene.add(sheet);
+  }
+  take(renderer) {
+    const { width, height } = renderer.domElement;
+    if (this.width !== width || this.height !== height) {
+      this.uniforms.map.value?.dispose();
+      const texture = new THREE.DataTexture(new Uint8Array(width * height * 3), width, height, THREE.RGBFormat);
+      texture.minFilter = texture.magFilter = THREE.LinearFilter;
+      Object.assign(this, { width, height });
+      this.uniforms.map.value = texture;
+    }
+    renderer.copyFramebufferToTexture(new THREE.Vector2(), this.uniforms.map.value);
+  }
+  draw(renderer, opacity) {
+    this.uniforms.opacity.value = opacity;
+    renderer.autoClear = false;
+    renderer.render(this.scene, this.camera);
+    renderer.autoClear = true;
+  }
+}
+const mix = (from, to, share) => from + (to - from) * share;
+const slow = (value) => value * value * (3 - 2 * value); // arranca y termina despacio
+const nearTurn = (turn) => Math.atan2(Math.sin(turn), Math.cos(turn));
+
 // ---------- La vista ----------
 class CockpitView {
   constructor(game) {
     this.game = game;
-    this.isOn = false; // se está dibujando desde adentro
+    this.isOn = false; // se maneja desde adentro
+    this.isSeen = false; // la dibuja esta cámara: también mientras viaja
+    this.view = 0;
+    this.boot = 0; // cuánto de la cabina está armado
+    this.nudge = 0; // lo que un planeta desvía el rumbo, por paso
+    this.ground = null;
+    this.dissolve = new Dissolve();
     this.yaw = 0; // giro por paso
     this.turned = 0; // lo que falta girar por el dedo que arrastra
     this.glance = 0; // cuánto se mira hacia arriba o abajo con ese dedo
@@ -275,23 +329,48 @@ class CockpitView {
     this.button.title = this.wanted ? 'Ver desde afuera (V)' : 'Ver desde la cabina (V)';
     this.button.setAttribute('aria-label', this.button.title);
   }
-  // Se decide en cada cuadro: en los despegues y los saltos se sale solo, y después vuelve
-  review() {
-    const { game } = this;
-    const isOn = this.wanted && game.gameStarted && game.landingState === 'none' && !game.warp && !game.isGameOver;
+  // Un paso del pase entre las dos vistas. view va de 0, desde afuera, a 1, desde adentro.
+  // Al despegar entra mientras la nave termina de salir, así al tomar el mando ya casi llegó
+  advance() {
+    const { game, pose } = this;
+    const isFlying = this.wanted && !game.warp && !game.isGameOver;
+    const isFree = isFlying && game.landingState === 'none';
+    const isLeaving = isFlying && game.landingState === 'taking_off' && game.landingProgress > 0.7;
+    if (isFlying && game.landingState === 'taking_off') this.prepare();
+    const goal = isFree || isLeaving ? 1 : 0;
+    const step = 1 / (this.isCalm ? COCKPIT.calm : COCKPIT.fly);
+    this.view = goal ? Math.min(1, this.view + step) : Math.max(0, this.view - step);
+    if (goal && this.view > COCKPIT.near && !this.boot) game.audioManager.play('open', { volume: 0.5, rate: 0.6 });
+    // La cabina se arma cuando los ojos ya están llegando, y se abre apenas empiezan a salir
+    this.boot = goal && this.view > COCKPIT.near ? Math.min(COCKPIT.boot, this.boot + 1) : Math.max(0, this.boot - (goal ? 0 : 2.6));
+    this.setOn(isFree && this.view > 0.66);
+    if (!this.isOn) Object.keys(pose).forEach((key) => (pose[key] *= 0.93));
+  }
+  // Mientras se está adentro, los mandos y los datos son los de la cabina
+  setOn(isOn) {
     if (isOn === this.isOn) return;
     this.isOn = isOn;
-    Eye.on = isOn;
     document.getElementById('gameContainer').classList.toggle('in-cockpit', isOn);
-    this.yaw = this.turned = this.glance = 0;
-    Object.assign(this.pose, { roll: 0, pitch: 0, rise: 0, rush: 0 });
-    if (isOn) {
-      this.boot = 0;
-      this.width = null; // las manos van donde estén los botones: se mide de nuevo
-      this.resize();
-      this.placeCamera();
-      game.audioManager.play('open', { volume: 0.5, rate: 0.6 });
-    } else this.ctx.clearRect(0, 0, this.hud.width, this.hud.height);
+    this.yaw = this.turned = this.glance = this.nudge = 0;
+  }
+  // Arma todo antes de que haga falta, para que el pase no se trabe
+  prepare() {
+    const { cabin } = this;
+    this.resize();
+    if (this.cabin !== cabin) this.game.renderer.compile(this.scene, this.inner);
+  }
+  // Se decide en cada cuadro: con view en 0 dibuja la cámara de siempre
+  review() {
+    if (!this.game.gameStarted) {
+      this.view = this.boot = 0;
+      this.setOn(false);
+    }
+    const isSeen = this.view > 0;
+    if (isSeen === this.isSeen) return;
+    this.isSeen = Eye.on = isSeen;
+    if (isSeen) return;
+    this.ctx.clearRect(0, 0, this.width, this.height);
+    this.ground = null;
   }
   resize() {
     const width = window.innerWidth;
@@ -323,20 +402,26 @@ class CockpitView {
     this.scene.add(this.cabin.group, this.cabin.hood);
     this.lamp.position.copy(this.cabin.radarSpot).add(new THREE.Vector3(0, 0.12, 0.1));
   }
-  // Cada mano va debajo de su botón: el aro que se toca es el del mando que se ve. Sin botones, en computadora, a los costados
+  // El mando y el disparo van debajo de los aros que se tocan. Sin aros, en computadora, a los costados
   findGrips() {
+    // En la cabina el de disparo cambia de tamaño: se miden como van a quedar
+    const { classList } = document.getElementById('gameContainer');
+    classList.add('in-cockpit');
     const place = (id, side) => {
       const { left, top, width, height } = document.getElementById(id).getBoundingClientRect();
       if (!width) return [side * 0.6, -0.74];
       return [((left + width / 2) / this.width) * 2 - 1, 1 - ((top + height / 2) / this.height) * 2];
     };
-    return { left: place('dpad', -1), right: place('fireBtn', 1) };
+    const grips = { left: place('dpad', -1), right: place('fireBtn', 1) };
+    classList.toggle('in-cockpit', this.isOn);
+    return grips;
   }
   // open: cuánto más ancho se ve. A toda velocidad la vista se abre
   setLens(camera, open) {
     const tanY = this.still.y * open;
     camera.fov = (Math.atan(tanY) * 360) / Math.PI;
     camera.aspect = this.width / this.height;
+    if (camera === this.camera) camera.near = 0.4;
     camera.updateProjectionMatrix();
     if (camera === this.camera) this.tan = { x: this.still.x * open, y: tanY };
   }
@@ -367,7 +452,7 @@ class CockpitView {
     const swipe = this.turned * 0.24;
     this.turned -= swipe;
     this.glance *= 0.94;
-    const total = this.yaw + swipe;
+    const total = this.yaw + swipe + this.nudge;
     const calm = this.isCalm ? 0.25 : 1;
     const bank = Math.max(-1, Math.min(1, total / COCKPIT.turn));
     const lerp = (key, goal, rate) => (pose[key] += (goal - pose[key]) * rate);
@@ -378,7 +463,6 @@ class CockpitView {
     const wave = (Math.sin(t * 0.55) * 1.1 + Math.sin(t * 0.23) * 0.8) * Math.min(1, speed) + 0.16 * Math.sin(t * 1.7);
     lerp('rise', (Math.abs(bank) * COCKPIT.rise + wave) * calm, 0.04);
     lerp('rush', Math.min(1, speed / 1.9), 0.05);
-    this.boot = Math.min(COCKPIT.boot, this.boot + 1);
     return total;
   }
   // Toma velocidad de a poco y la pierde de a poco. Después de girar sigue un momento de costado, sin patinar
@@ -432,25 +516,66 @@ class CockpitView {
   }
 
   // ---------- Dibujo ----------
+  // Con view a mitad de camino, la cámara viaja: sale de la vista de siempre y baja por detrás de la nave hasta los ojos.
+  // La de siempre no tiene perspectiva: de muy lejos y con mucho aumento se ve igual, y de ahí se parte
   placeCamera() {
     const { game, camera, pose } = this;
-    const { x, z } = game.playerShip.position;
-    const shake = Math.max(0, 1 - (game.tick - (this.hitAt ?? -99)) / 16) * (this.isCalm ? 0.08 : 0.32);
+    const { x, y, z } = game.playerShip.position;
+    const share = slow(this.view);
+    const shake = Math.max(0, 1 - (game.tick - (this.hitAt ?? -99)) / 16) * (this.isCalm ? 0.08 : 0.32) * share;
     const jolt = () => (Math.random() - 0.5) * shake;
     this.setLens(camera, 1 + 0.13 * pose.rush);
-    camera.position.set(x + jolt(), 5 + COCKPIT.height + pose.rise + jolt(), z + jolt());
+    // Al aterrizar y despegar la nave sube; en vuelo solo se mece, y eso no se sigue
+    const goal = game.landingState === 'none' ? 5 : y;
+    this.ground = this.ground === null ? goal : this.ground + (goal - this.ground) * 0.12;
+    camera.position.set(x + jolt(), this.ground + COCKPIT.height + pose.rise + jolt(), z + jolt());
     // De más alto se mira un poco más abajo: el horizonte se queda en su lugar
     camera.rotation.set(-COCKPIT.pitch + pose.pitch - pose.rise * 0.006, game.playerShip.rotation.y + Math.PI, -pose.roll);
+    this.gap = 0;
+    if (share < 1) this.placeBetween(share);
     camera.updateMatrixWorld();
     Eye.set(camera);
   }
+  placeBetween(share) {
+    const { game, camera } = this;
+    const { ground, planets } = game;
+    const half = game.camera.top / game.camera.zoom; // media pantalla, en unidades
+    const outside = half / COCKPIT.far;
+    const tanY = outside * (this.tan.y / outside) ** share;
+    // Si justo queda de frente, elige siempre el mismo lado para dar la vuelta
+    const { rotation, position } = camera;
+    const yaw = nearTurn(rotation.y);
+    rotation.set(mix(-Math.PI / 4, rotation.x, share), yaw * slow(share), rotation.z * share); // empieza a girar cuando el fundido ya terminó
+    const focus = new THREE.Vector3(mix(ground.x, position.x, share), mix(5, position.y, share), mix(ground.z + 5, position.z, share));
+    this.gap = (half * (1 - share)) / tanY;
+    position.copy(new THREE.Vector3(0, 0, 1).applyEuler(rotation)).multiplyScalar(this.gap).add(focus);
+    // El camino no atraviesa ningún planeta
+    planets.forEach(({ center, config }) => {
+      const near = game.near(center);
+      const out = new THREE.Vector3(position.x - near.x, position.y - center.y, position.z - near.z);
+      const reach = config.radius + 6;
+      if (out.length() < reach) position.y = center.y + Math.sqrt(reach ** 2 - out.x ** 2 - out.z ** 2);
+    });
+    camera.near = Math.max(0.4, this.gap * 0.25);
+    camera.fov = (Math.atan(tanY) * 360) / Math.PI;
+    camera.updateProjectionMatrix();
+    this.tan = { x: tanY * camera.aspect, y: tanY };
+  }
   render(renderer) {
-    const { game } = this;
+    const { game, view } = this;
     const { scene, fx, backdrop } = game;
+    // La primera parte del pase es también un fundido: tapa lo que las dos vistas dibujan distinto, como el fondo
+    const fade = 1 - view / COCKPIT.fade;
+    if (fade > 0) {
+      renderer.render(scene, game.camera);
+      this.dissolve.take(renderer);
+    }
     this.resize();
     this.placeCamera();
+    const share = slow(view);
     // Lo que solo sirve visto desde arriba se esconde, y el mapa se arma alrededor de la nave, que en los bordes da la vuelta
-    const hidden = [game.playerShip, game.playerHalo, game.playerBubble, game.waypointIndicator].filter((mesh) => mesh?.visible);
+    // La nave se ve hasta que los ojos están adentro
+    const hidden = [...(this.gap < 1.2 ? [game.playerShip, game.playerBubble] : []), game.playerHalo, game.waypointIndicator].filter((mesh) => mesh?.visible);
     hidden.forEach((mesh) => (mesh.visible = false));
     const bodies = [...game.planets.flatMap(({ mesh, air }) => (air ? [mesh, air] : [mesh])), ...game.docks.map(({ mesh }) => mesh), ...game.holes.map(({ mesh }) => mesh), ...game.threatAreas.map(({ mesh }) => mesh)];
     // Las zonas pintadas en el piso, de tan bajo, parecían un mar
@@ -458,7 +583,7 @@ class CockpitView {
     floor.forEach((mesh) => (mesh.visible = false));
     const places = bodies.map(({ position }) => position.clone());
     bodies.forEach(({ position }) => Object.assign(position, game.near(position)));
-    const lifts = game.enemies.filter(({ mesh }) => mesh.visible).map((enemy) => [enemy.mesh.position, enemy.mesh.position.y, this.liftOf(enemy)]);
+    const lifts = game.enemies.filter(({ mesh }) => mesh.visible).map((enemy) => [enemy.mesh.position, enemy.mesh.position.y, this.liftOf(enemy) * share]);
     lifts.forEach(([position, y, lift]) => (position.y = y + lift));
     // La estación se inclina hacia quien la mira: de canto no se entendería qué es
     const spins = game.docks.map(({ mesh }) => mesh.rotation.y);
@@ -466,7 +591,7 @@ class CockpitView {
       const { x, z } = mesh.position;
       const [dx, dz] = [this.camera.position.x - x, this.camera.position.z - z];
       const length = Math.hypot(dx, dz) || 1;
-      mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / length, 0, -dx / length), 0.62));
+      mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / length, 0, -dx / length), 0.62 * share));
     });
     const { domElement } = renderer;
     const before = fx.scale.value;
@@ -485,7 +610,8 @@ class CockpitView {
     lifts.forEach(([position, y]) => (position.y = y));
     hidden.forEach((mesh) => (mesh.visible = true));
     this.findThreats();
-    this.drawInside(renderer);
+    if (this.boot) this.drawInside(renderer);
+    if (fade > 0) this.dissolve.draw(renderer, slow(fade));
     this.drawHud();
   }
   findThreats() {
@@ -515,13 +641,16 @@ class CockpitView {
     cabin.hood.position.set(-sway * 0.1, cabin.hoodY - 1.4 * (1 - ease(boot * 1.4)) + pose.pitch * 0.5, 0);
     cabin.hood.rotation.z = sway * 0.035;
     const isFiring = tick - (game.lastShot ?? -99) < 7;
-    const kick = isFiring ? 0.05 * (1 - (tick - game.lastShot) / 7) : 0;
-    const swipe = Math.max(-1, Math.min(1, this.turned * 4));
-    cabin.sticks.forEach((stick, i) => {
-      const [side, ahead] = i ? [swipe + input.turn * 0.2, -kick * 3] : [input.turn, input.push];
-      stick.rotation.z += (-side * 0.3 - stick.rotation.z) * 0.22;
-      stick.rotation.x += (-0.1 - ahead * 0.28 - stick.rotation.x) * 0.22;
-    });
+    const { stick, glove, trigger } = cabin;
+    const lean = Math.max(-1, Math.min(1, input.turn + this.turned * 4));
+    stick.rotation.z += (-lean * 0.34 - stick.rotation.z) * 0.2;
+    stick.rotation.x += (-input.push * 0.3 - stick.rotation.x) * 0.2;
+    // El guante flota: va un poco atrás de la palanca y respira
+    const t = tick / 60;
+    glove.position.y = 0.012 * Math.sin(t * 1.9);
+    glove.rotation.set(0.03 * Math.sin(t * 1.3) - stick.rotation.x * 0.35, 0.05 * Math.sin(t * 0.8) - lean * 0.12, -stick.rotation.z * 0.4);
+    trigger.cap.position.y += ((isFiring ? -0.035 : 0) - trigger.cap.position.y) * 0.5;
+    trigger.paint.emissiveIntensity += ((isFiring ? 0.9 : 0.12) - trigger.paint.emissiveIntensity) * 0.4;
     radar.update(game);
     target.update(lit > 0.9 ? this.threats[0] : null, tick);
     const isHurt = player.health < stats.health * 0.3;

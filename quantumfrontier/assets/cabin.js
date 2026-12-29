@@ -2,8 +2,8 @@
  * Quantum Frontier: lo que se ve de la nave propia desde adentro
  * Aquí solo se arman las piezas. Cómo se vuela y qué se marca está en cockpit.js, que se carga después.
  * La cabina casi no tiene tablero: los datos son luces que flotan. El blindaje se cierra en tramos alrededor del piloto,
- * y los mandos van justo debajo de los pulgares, con los guantes puestos.
- * Índice: chapa y tela (texturas) · formas · HOODS (el frente de cada nave) · guante y mando · Cabin (todo junto)
+ * y el mando y el botón de disparo van justo debajo de los pulgares. Al mando lo mueve un guante que flota.
+ * Índice: chapa (textura) · formas · HOODS (el frente de cada nave) · guante y mando · Cabin (todo junto)
  * El frente no es la nave del juego vista de cerca, que tiene pocas piezas: es un modelo aparte, con sus mismos colores.
  */
 
@@ -70,24 +70,6 @@ const skinTexture = () =>
     texture.anisotropy = 8;
     return texture;
   });
-// Tela del guante: trama apretada
-const weaveTexture = () =>
-  cached('weave', () => {
-    const texture = paint(64, 64, (ctx, size) => {
-      ctx.fillStyle = '#9a9a9a';
-      ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < 8; y++) {
-        for (let x = 0; x < 8; x++) {
-          const isUp = (x + y) % 2;
-          ctx.fillStyle = isUp ? '#e2e2e2' : '#5c5c5c';
-          ctx.fillRect(x * 8 + 1, y * 8 + 1, 6, 6);
-        }
-      }
-    });
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    return texture;
-  });
-
 // ---------- Formas ----------
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const turnTo = (from, to) => new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(from, to.clone().normalize()));
@@ -276,93 +258,90 @@ const HOODS = {
 };
 
 // ---------- Guante y mando ----------
-// La mano derecha cerrada sobre la palanca: el índice en el gatillo y el pulgar sobre el botón. La izquierda es su reflejo
-function buildGlove(side, tone, light) {
+// Tubo gordo de puntas redondas: los dedos
+function sausage(points, r) {
+  const line = new THREE.CatmullRomCurve3(points);
+  const cap = (at) => new THREE.SphereGeometry(r, 16, 12).translate(at.x, at.y, at.z);
+  return [new THREE.TubeGeometry(line, 18, r, 14), cap(points[0]), cap(points[points.length - 1])];
+}
+// Un guante de dibujo animado, liso y sin brazo: tres dedos y el pulgar, apoyado sobre la bola del mando. El cero es el centro de la bola
+// inner: de qué lado queda el pulgar, hacia el medio de la cabina
+function buildGlove(inner, tone, light) {
   const glove = new THREE.Group();
-  const parts = { cloth: [], armor: [], tint: [], glow: [] };
-  const add = (kind, ...list) => parts[kind].push(...list);
-  // Cuatro dedos, de arriba hacia abajo. Cada uno: nudillo, primera y segunda articulación, y punta
-  [0.085, 0.022, -0.04, -0.098].forEach((y, i) => {
-    const r = [0.031, 0.032, 0.031, 0.027][i];
-    const reach = [0.018, 0.008, 0, -0.012][i];
-    const spots = i
-      ? [v3(0.088, y, -0.035), v3(0.062, y - 0.006, -0.118 - reach), v3(-0.02, y - 0.012, -0.14 - reach), v3(-0.074, y - 0.016, -0.086)]
-      : [v3(0.086, y, -0.035), v3(0.072, y + 0.002, -0.135), v3(0.016, y - 0.004, -0.172), v3(-0.03, y - 0.008, -0.142)]; // en el gatillo
-    for (let k = 1; k < 4; k++) add('cloth', ...limb(spots[k - 1], spots[k], r * (1.06 - k * 0.05), r * (1 - k * 0.05)));
-    // Placas articuladas sobre los dos primeros tramos y el nudillo
-    [[0, 1, 0.92], [1, 2, 0.8]].forEach(([a, b, wide]) => {
-      const line = spots[b].clone().sub(spots[a]);
-      const out = v3(0.75, 0.3, -0.35).addScaledVector(line.clone().normalize(), -v3(0.75, 0.3, -0.35).dot(line.clone().normalize())).normalize();
-      const across = new THREE.Vector3().crossVectors(out, line).normalize();
-      const plate = block(r * 1.7 * wide, r * 0.7, line.length() * 0.74, 0.3);
-      plate.applyMatrix4(new THREE.Matrix4().makeBasis(across, out, line.clone().normalize()));
-      const at = spots[a].clone().lerp(spots[b], 0.54).addScaledVector(out, r * 0.86);
-      add('armor', plate.translate(at.x, at.y, at.z));
-    });
-    add('armor', new THREE.SphereGeometry(r * 1.12, 12, 8).scale(1, 0.9, 1).translate(0.094, y + 0.004, -0.036));
-    add('glow', new THREE.BoxGeometry(0.006, r * 0.5, 0.02).translate(0.129, y + 0.004, -0.034));
+  const soft = [
+    // Dorso, redondo y un poco levantado
+    new THREE.SphereGeometry(1, 28, 20).scale(0.148, 0.098, 0.15).rotateX(0.16).translate(0, 0.128, 0.08)
+  ];
+  [-1, 0, 1].forEach((i) => {
+    const reach = i ? 0 : 0.022; // el del medio, más largo
+    soft.push(...sausage([v3(i * 0.078, 0.14, 0.05), v3(i * 0.112, 0.186, -0.05), v3(i * 0.132, 0.158, -0.155 - reach), v3(i * 0.126, 0.05, -0.2 - reach)], 0.053));
   });
-  // Palma y dorso
-  add('cloth', shell([[0.12, 0.1, 0.17, -0.02], [0.05, 0.105, 0.225, -0.008], [-0.04, 0.085, 0.235, -0.006]], { soft: 2.8 }).translate(0.072, 0, 0));
-  add('armor', block(0.034, 0.17, 0.13, 0.4).rotateZ(0.1).translate(0.128, 0.004, 0.035));
-  add('tint', block(0.022, 0.09, 0.085, 0.45).rotateZ(0.1).translate(0.148, 0.008, 0.034));
-  add('glow', new THREE.BoxGeometry(0.008, 0.05, 0.012).rotateZ(0.1).translate(0.158, 0.01, 0.034));
-  // Pulgar, apoyado arriba de la palanca
-  const thumb = [v3(0.078, 0.07, 0.075), v3(0.05, 0.135, 0.03), v3(0.012, 0.164, -0.022), v3(-0.018, 0.162, -0.058)];
-  for (let k = 1; k < 4; k++) add('cloth', ...limb(thumb[k - 1], thumb[k], 0.041 - k * 0.003, 0.039 - k * 0.003));
-  add('armor', block(0.05, 0.022, 0.056, 0.35).rotateX(0.35).rotateY(0.6).translate(0.034, 0.188, 0.006));
-  add('armor', block(0.05, 0.03, 0.07, 0.35).rotateX(-0.75).rotateY(0.3).translate(0.07, 0.125, 0.082));
-  add('tint', block(0.07, 0.075, 0.03, 0.4).rotateY(0.35).translate(0.09, 0.03, 0.118));
-  // Del guante para abajo, un puño blindado que se acopla a la consola: el brazo no se ve
-  const wrist = v3(0.082, -0.03, 0.1);
-  const elbow = v3(0.15, -0.36, 0.15);
-  add('cloth', ...limb(wrist, elbow, 0.062, 0.07, 18));
-  const turn = turnTo(v3(0, 0, 1), elbow.clone().sub(wrist));
-  const along = (geometry, share) => {
-    const at = wrist.clone().lerp(elbow, share);
-    return geometry.applyMatrix4(turn).translate(at.x, at.y, at.z);
-  };
-  add('armor', along(shell([[0, 0.145, 0.15], [0.012, 0.165, 0.17], [0.075, 0.172, 0.177], [0.085, 0.155, 0.16]], { soft: 3.4 }), 0.06));
-  add('tint', along(shell([[0, 0.155, 0.16], [0.012, 0.18, 0.185], [0.075, 0.19, 0.195], [0.085, 0.17, 0.175]], { soft: 3.4 }), 0.34));
-  add('armor', along(shell([[0, 0.17, 0.175], [0.012, 0.2, 0.205], [0.12, 0.22, 0.225]], { soft: 3.4 }), 0.62));
-  add('glow', along(new THREE.TorusGeometry(0.08, 0.005, 6, 28), 0.31), along(new THREE.TorusGeometry(0.088, 0.005, 6, 28), 0.6));
-  const materials = {
-    cloth: new THREE.MeshStandardMaterial({ color: 0x4a515e, roughness: 0.8, metalness: 0.05, map: weaveTexture(), envMapIntensity: 0.7 }),
-    armor: new THREE.MeshStandardMaterial({ color: 0x9aa3ae, roughness: 0.52, metalness: 0.5, map: skinTexture(), bumpMap: skinTexture(), bumpScale: 0.003, envMapIntensity: 0.7 }),
-    tint: new THREE.MeshStandardMaterial({ color: tone, roughness: 0.55, metalness: 0.3, map: skinTexture(), envMapIntensity: 0.7 }),
-    glow: new THREE.MeshBasicMaterial({ color: light })
-  };
-  glove.add(...Object.entries(parts).map(([kind, list]) => weld(list, materials[kind], kind === 'cloth' ? 260 : 8)));
-  glove.scale.x = side;
+  soft.push(...sausage([v3(inner * 0.07, 0.115, 0.14), v3(inner * 0.185, 0.115, 0.135), v3(inner * 0.242, 0.07, 0.07), v3(inner * 0.2, 0.01, 0.0)], 0.052));
+  // Puño enrollado, y adentro nada: el guante flota
+  const back = turnTo(v3(0, 0, 1), v3(0, 0.1, 1));
+  const cuff = (geometry) => geometry.applyMatrix4(back).translate(0, 0.118, 0.232);
+  const trim = [cuff(new THREE.TorusGeometry(0.076, 0.034, 16, 36)), cuff(new THREE.CylinderGeometry(0.08, 0.09, 0.08, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.03))];
+  const hole = [cuff(new THREE.CircleGeometry(0.076, 28).translate(0, 0, 0.01))];
+  const plain = { roughness: 0.75, metalness: 0, envMapIntensity: 0.35 };
+  glove.add(
+    weld(soft, new THREE.MeshStandardMaterial({ color: color3(light).lerp(color3(0xffffff), 0.62).multiplyScalar(0.84), ...plain })),
+    weld(trim, new THREE.MeshStandardMaterial({ color: color3(tone).multiplyScalar(0.8), ...plain })),
+    weld(hole, new THREE.MeshBasicMaterial({ color: 0x0a0d14 }))
+  );
   return glove;
 }
-function buildStick(side, tone, light) {
+// Palanca con una bola arriba. El guante va suelto encima: se mueve con ella
+// face: cuánto gira la mano hacia los ojos
+function buildStick(inner, tone, light, face) {
   const stick = new THREE.Group();
-  const metal = [new THREE.CylinderGeometry(0.1, 0.13, 0.05, 20).translate(0, -0.36, 0), new THREE.CylinderGeometry(0.036, 0.055, 0.26, 14).translate(0, -0.23, 0)];
-  const dark = [
-    shell([[-0.16, 0.088, 0.1], [0, 0.082, 0.094], [0.13, 0.09, 0.1], [0.155, 0.07, 0.08]], { soft: 2.8 }).rotateX(-Math.PI / 2),
-    ...[0, 1, 2].map((i) => new THREE.TorusGeometry(0.062 - i * 0.006, 0.014, 8, 20).rotateX(Math.PI / 2).translate(0, -0.3 + i * 0.03, 0)) // fuelle
-  ];
-  const head = [block(0.115, 0.07, 0.125, 0.35).translate(0, 0.165, -0.012)];
-  const glow = [new THREE.CylinderGeometry(0.02, 0.022, 0.018, 14).translate(-side * 0.024, 0.207, -0.045), new THREE.TorusGeometry(0.106, 0.006, 6, 28).rotateX(Math.PI / 2).translate(0, -0.33, 0)];
+  const metal = [new THREE.CylinderGeometry(0.15, 0.19, 0.05, 24).translate(0, -0.42, 0), new THREE.CylinderGeometry(0.03, 0.036, 0.4, 14).translate(0, -0.2, 0)];
+  const dark = [0, 1, 2, 3].map((i) => new THREE.TorusGeometry(0.1 - i * 0.017, 0.022, 10, 26).rotateX(Math.PI / 2).translate(0, -0.38 + i * 0.034, 0)); // fuelle
+  const ball = [new THREE.SphereGeometry(0.13, 28, 20)];
+  const glow = [new THREE.TorusGeometry(0.158, 0.007, 6, 32).rotateX(Math.PI / 2).translate(0, -0.392, 0)];
+  const glove = buildGlove(inner, tone, light);
+  // Con los dedos hacia arriba y adelante se ve el dorso
+  const wrist = new THREE.Group();
+  wrist.rotation.set(0.34, face, 0, 'YXZ');
+  wrist.add(glove);
   stick.add(
     weld(metal, new THREE.MeshStandardMaterial({ color: 0x7c8794, metalness: 0.9, roughness: 0.3 }), 8),
     weld(dark, new THREE.MeshStandardMaterial({ color: 0x181b20, metalness: 0.2, roughness: 0.7 }), 8),
-    weld(head, new THREE.MeshStandardMaterial({ color: 0x343b45, metalness: 0.6, roughness: 0.4 }), 8),
+    weld(ball, new THREE.MeshStandardMaterial({ color: tone, metalness: 0.2, roughness: 0.3 })),
     weld(glow, new THREE.MeshBasicMaterial({ color: light })),
-    buildGlove(side, tone, light)
+    wrist
   );
-  return stick;
+  return { stick, glove };
+}
+// El disparo: un botón grande que se hunde y se enciende
+function buildTrigger() {
+  const base = new THREE.Group();
+  const cap = new THREE.Group();
+  const glow = new THREE.MeshBasicMaterial({ color: 0xff5a68 });
+  base.add(
+    weld([new THREE.CylinderGeometry(0.2, 0.23, 0.09, 32)], new THREE.MeshStandardMaterial({ color: 0x343b45, metalness: 0.6, roughness: 0.45 }), 8),
+    weld([new THREE.TorusGeometry(0.182, 0.014, 10, 40).rotateX(Math.PI / 2).translate(0, 0.05, 0)], new THREE.MeshStandardMaterial({ color: 0xaab4c0, metalness: 0.95, roughness: 0.2 })),
+    weld([new THREE.TorusGeometry(0.162, 0.007, 6, 40).rotateX(Math.PI / 2).translate(0, 0.053, 0)], glow),
+    cap
+  );
+  cap.add(
+    weld(
+      [new THREE.CylinderGeometry(0.146, 0.152, 0.07, 32).translate(0, 0.05, 0), new THREE.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.146, 0.032, 0.146).translate(0, 0.085, 0)],
+      new THREE.MeshStandardMaterial({ color: 0x9c1420, metalness: 0.1, roughness: 0.42, emissive: 0xff2a3c, emissiveIntensity: 0.12 })
+    )
+  );
+  return { base, cap, paint: cap.children[0].material };
 }
 
 // ---------- Todo junto ----------
-// tan: media pantalla a una unidad de distancia. grips: dónde van las manos en la pantalla, de -1 a 1
+// tan: media pantalla a una unidad de distancia. grips: dónde van el mando y el disparo en la pantalla, de -1 a 1
 const HOLO = 0x6ff0ff;
+const HAND_REACH = 0.42; // largo de la palanca
 class Cabin {
   constructor(tan, grips, ship) {
     this.group = new THREE.Group();
     this.tan = tan;
     this.isTall = tan.x < tan.y;
+    this.hand = Math.min(tan.x, tan.y) * 1.3; // tamaño del guante
     this.at = (x, y, far) => v3(x * tan.x * far, y * tan.y * far, -far);
     const template = SHIP_TEMPLATES[ship] ?? SHIP_TEMPLATES.fighter;
     this.tone = template.primaryColor;
@@ -379,7 +358,7 @@ class Cabin {
     };
     this.buildFrame();
     this.buildConsole(grips);
-    this.buildSticks(grips);
+    this.buildControls(grips);
     this.buildHood(ship);
   }
   // Suelda un grupo de piezas. from: desde dónde entra
@@ -420,15 +399,15 @@ class Cabin {
       this.assemble(parts, v3(side * size * 0.9, 0.1, 0));
     });
   }
-  // Abajo: dos consolas bajo las manos y, en el medio, el proyector del radar
+  // Abajo: dos consolas, la del mando y la del disparo, y, en el medio, el proyector del radar
   buildConsole(grips) {
-    const { at, isTall, tan } = this;
+    const { at, isTall, tan, hand } = this;
     const size = Math.min(tan.x, tan.y);
     const base = { steel: [], shade: [], tint: [], chrome: [], glow: [] };
     twin((side) => {
       const [gx, gy] = grips[side > 0 ? 'right' : 'left'];
       const parts = { steel: [], shade: [], tint: [], chrome: [], glow: [] };
-      const foot = at(gx, gy, 1).add(v3(0, -0.36 * size * 1.25, 0.02));
+      const foot = at(gx, gy, 1).add(v3(0, side > 0 ? -0.12 * hand : -(HAND_REACH + 0.03) * hand, 0.02)); // el botón va apoyado; la palanca sube
       const pod = (w, h, d, y, z, kind) => parts[kind].push(block(w * size, h * size, d * size, 0.3).rotateX(0.16).translate(foot.x + side * 0.05 * size, foot.y + y * size, foot.z + z * size));
       pod(0.66, 0.2, 0.7, -0.13, 0.06, 'shade');
       pod(0.52, 0.08, 0.46, 0, 0, 'steel');
@@ -452,27 +431,28 @@ class Cabin {
     this.lens = lens;
     this.assemble(base, v3(0, -size * 0.8, 0));
   }
-  buildSticks(grips) {
-    const { at, tan, tone, light } = this;
-    const size = Math.min(tan.x, tan.y);
-    this.sticks = [-1, 1].map((side) => {
-      const [x, y] = grips[side > 0 ? 'right' : 'left'];
-      const holder = new THREE.Group();
-      const stick = buildStick(side, tone, light);
-      // Gira desde la base, no desde la mano
-      const scale = size * 1.25;
-      holder.scale.setScalar(scale);
-      holder.position.copy(at(x, y, 1)).add(v3(0, -0.36 * scale, 0));
-      stick.position.y = 0.36;
-      holder.add(stick);
-      holder.rotation.order = 'YXZ';
-      holder.rotation.y = side * -1.02; // el dorso de la mano hacia los ojos
+  // Un solo mando, bajo el pulgar que mueve la nave. Del otro lado, el botón de disparo
+  buildControls(grips) {
+    const { at, tan, tone, light, hand } = this;
+    const set = (object, [x, y], drop, side) => {
+      object.scale.setScalar(hand);
+      object.position.copy(at(x, y, 1)).add(v3(0, -drop * hand, 0));
       const wing = new THREE.Group();
-      wing.add(holder);
+      wing.add(object);
       this.group.add(wing);
-      this.wings.push({ group: wing, from: v3(side * size * 0.6, -size * 0.9, 0.1) });
-      return holder;
-    });
+      this.wings.push({ group: wing, from: v3(side * hand * 0.5, -hand * 0.75, 0.1) });
+    };
+    // La palanca gira desde la base, no desde la bola
+    this.stick = new THREE.Group();
+    const { stick, glove } = buildStick(1, tone, light, Math.atan(-grips.left[0] * tan.x) * 0.75);
+    stick.position.y = HAND_REACH;
+    this.stick.add(stick);
+    this.glove = glove;
+    set(this.stick, grips.left, HAND_REACH + 0.05, -1);
+    this.trigger = buildTrigger();
+    this.trigger.base.rotation.x = 0.35;
+    set(this.trigger.base, grips.right, 0, 1);
+    this.trigger.base.scale.multiplyScalar(0.8);
   }
   buildHood(ship) {
     const { tan, isTall } = this;

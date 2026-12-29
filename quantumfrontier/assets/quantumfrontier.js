@@ -2162,8 +2162,8 @@ class SpaceShooter {
     const isFlying = this.landingState === 'none';
     arrow.visible = isFlying;
     const label = document.getElementById('waypointLabel');
-    label.classList.toggle('hidden', !isFlying || this.cockpit.isOn); // en la cabina la marca va sobre el parabrisas
-    if (!isFlying || this.cockpit.isOn) return;
+    label.classList.toggle('hidden', !isFlying || this.cockpit.isSeen); // en la cabina la marca va sobre el parabrisas
+    if (!isFlying || this.cockpit.isSeen) return;
     this.setText('waypointLabel', Math.round(distance));
     const point = arrow.position.clone().addScaledVector(way, 5.2).project(this.camera);
     const x = (point.x * 0.5 + 0.5) * window.innerWidth;
@@ -2248,7 +2248,6 @@ class SpaceShooter {
     this.fireQueued = false;
     this.nextShot = {};
     this.collisionCooldown = 0;
-    this.planetHitCooldown = 0;
     this.sunHitCooldown = 0;
     this.acid = 0; // daño que le queda por hacer al ácido de los Sarn
     this.pools = []; // charcos que deja la marea ácida
@@ -2480,7 +2479,9 @@ class SpaceShooter {
     if (this.landingState === 'landing') {
       ship.position.lerpVectors(this.landingStartPos, center, progress);
       ship.scale.setScalar(Math.max(0.05, 1 - this.landingProgress * 0.95));
-      ship.rotation.y = Math.atan2(center.x - this.landingStartPos.x, center.z - this.landingStartPos.z);
+      // Gira de a poco hacia donde va a posarse
+      const turn = Math.atan2(center.x - this.landingStartPos.x, center.z - this.landingStartPos.z) - ship.rotation.y;
+      ship.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.1 * Math.min(1, this.landingProgress * (isStation ? 4 : 12));
       this.setZoom(this.landingZoom + (close - this.landingZoom) * progress);
       if (this.landingProgress >= 1) {
         this.landingState = 'landed';
@@ -2853,6 +2854,7 @@ class SpaceShooter {
       return;
     }
     this.tick++;
+    this.cockpit.advance();
     this.saga.update();
     if (this.net.connected) {
       this.world.ticks = this.net.worldTicks();
@@ -3111,13 +3113,13 @@ class SpaceShooter {
     }
     if (!steer) this.playerVelocity.multiplyScalar(CONFIG.player.friction).clampLength(0, CONFIG.player.maxSpeed * boost);
     const position = this.playerShip.position;
+    this.flowAround(position, moveX || moveZ);
     position.add(this.playerVelocity);
     position.y = 5;
 
-    if (this.planetHitCooldown > 0) this.planetHitCooldown--;
     if (this.sunHitCooldown > 0) this.sunHitCooldown--;
     const crash = this.pushOutOfPlanets(position, 3);
-    if (crash) this.crashInto(crash);
+    if (crash?.sun) this.crashInto(crash);
     this.updateHeat(position);
     this.updateHoles(position);
     this.wrapAround(position);
@@ -3923,12 +3925,12 @@ class SpaceShooter {
       this.update();
     }
     this.cockpit.review();
-    if (this.cockpit.isOn) this.cockpit.render(this.renderer);
+    if (this.cockpit.isSeen) this.cockpit.render(this.renderer);
     else this.renderer.render(this.scene, this.camera);
   }
   // Dónde se ve un punto del espacio, en píxeles y con la vista que se esté usando. isIn: entra en la pantalla
   toScreen(spot, margin = 1) {
-    const { x, y, isAhead = true } = this.cockpit.isOn ? this.cockpit.project(spot) : new THREE.Vector3(spot.x, spot.y ?? 5, spot.z).project(this.camera);
+    const { x, y, isAhead = true } = this.cockpit.isSeen ? this.cockpit.project(spot) : new THREE.Vector3(spot.x, spot.y ?? 5, spot.z).project(this.camera);
     return { x: (x * 0.5 + 0.5) * window.innerWidth, y: (y * -0.5 + 0.5) * viewHeight(), isIn: isAhead && Math.abs(x) < margin && Math.abs(y) < margin };
   }
 
@@ -4212,7 +4214,7 @@ class SpaceShooter {
   gapTo({ center, config }, { x, z } = this.playerShip.position) {
     return QFWorld.seen(this.world.wrap(x - center.x), this.world.wrap(z - center.z)) - config.radius;
   }
-  // Saca la nave del planeta o sol en el que entró. Devuelve contra cuál chocó y hacia dónde rebota
+  // Saca la nave del planeta o sol en el que entró. Devuelve cuál fue y hacia dónde queda el afuera
   pushOutOfPlanets(position, margin) {
     let crash = null;
     this.planets.forEach((planet) => {
@@ -4229,19 +4231,42 @@ class SpaceShooter {
     });
     return crash;
   }
-  // Chocar un planeta raspa la nave. Un sol le quita entre un tercio y dos tercios de la vida total
+  // Cerca de un planeta la nave no choca: el rumbo se va doblando y pasa al costado con la misma velocidad.
+  // Cuanto más cerca, menos puede avanzar hacia él. Contra la superficie solo queda el movimiento de costado
+  flowAround(position, isMoving) {
+    const { playerVelocity: velocity, cockpit } = this;
+    cockpit.nudge = 0;
+    this.planets.forEach((planet) => {
+      const { center, sun } = planet;
+      const close = 1 - (this.gapTo(planet, position) - 3) / 15;
+      if (sun || close <= 0) return;
+      // Hacia afuera del planeta como se lo ve, que en el mapa es un óvalo
+      const normal = new THREE.Vector3(this.world.wrap(position.x - center.x), 0, this.world.wrap(position.z - center.z) * QFWorld.TILT ** 2).normalize();
+      const inward = -velocity.dot(normal);
+      if (inward <= 0) return;
+      const along = new THREE.Vector3(-normal.z, 0, normal.x);
+      const speed = velocity.length();
+      const side = velocity.dot(along);
+      // De frente al centro no hay un lado mejor: sigue por el que venía, para no dudar
+      if (Math.abs(side) > speed * 0.2 || this.tick - (this.flowedAt ?? -99) > 40) this.flowSide = Math.sign(side) || 1;
+      this.flowedAt = this.tick;
+      along.multiplyScalar(this.flowSide);
+      const left = inward * (1 - Math.min(1, close));
+      velocity.copy(along).multiplyScalar(Math.sqrt(speed ** 2 - left ** 2)).addScaledVector(normal, -left);
+      if (!cockpit.isOn || !isMoving) return;
+      // Desde la cabina también gira la nave, para que el planeta pase por la ventana
+      const turn = Math.atan2(along.x, along.z) - this.playerShip.rotation.y;
+      cockpit.nudge = Math.max(-0.03, Math.min(0.03, -Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.05)) * Math.min(1, close);
+    });
+  }
+  // Un sol le quita entre un tercio y dos tercios de la vida total, y te tira para atrás
   crashInto({ normal, sun }) {
-    this.playerVelocity.copy(normal).multiplyScalar(sun ? 1.2 : 0.5);
+    this.playerVelocity.copy(normal).multiplyScalar(1.2);
     this.cruise = 0;
-    const key = sun ? 'sunHitCooldown' : 'planetHitCooldown';
-    if (this[key] > 0) return;
-    this[key] = 45;
+    if (this.sunHitCooldown > 0) return;
+    this.sunHitCooldown = 45;
     const { position } = this.playerShip;
     this.audioManager.playCollision(position);
-    if (!sun) {
-      this.damagePlayer((this.stats.health + this.stats.shield) * 0.015, 'Choque con un planeta');
-      return;
-    }
     this.createExplosion(position, 9, SUN_LOOKS[sun.kind].light);
     this.audioManager.playExplosion(1.5, position);
     this.damagePlayer((this.stats.health + this.stats.shield) * sun.crash, `Choque con una ${sun.name.toLowerCase()}`);
@@ -4887,7 +4912,6 @@ class SpaceShooter {
     this.shieldDelay = 0;
     this.repairTicks = 0;
     this.collisionCooldown = 0;
-    this.planetHitCooldown = 0;
     this.sunHitCooldown = 0;
     this.playerVelocity.set(0, 0, 0);
     this.clearObjects();

@@ -95,8 +95,17 @@
         height: 100%;
         pointer-events: none;
       }
-      #gameContainer:not(.in-cockpit) > #cockpitHud {
-        display: none;
+      /* Al pasar de una vista a la otra, lo que aparece se enciende de a poco */
+      #gameContainer:not(.in-cockpit) :is(#vitals, #levelTrack, #minimapCanvas) {
+        animation: view-in 0.5s ease-out;
+      }
+      .in-cockpit :is(#dpad, #fireBtn) {
+        animation: view-in 0.4s ease-out;
+      }
+      @keyframes view-in {
+        from {
+          opacity: 0;
+        }
       }
       /* Las barras y el mapa pasan al vidrio: afuera quedan la misión y los botones */
       .in-cockpit :is(#vitals, #levelTrack),
@@ -116,7 +125,7 @@
         position: static;
         margin-top: 6px;
       }
-      /* Los aros que se tocan son los de los mandos: el dibujo lo pone la mano */
+      /* Los aros que se tocan van sobre el mando y el botón de disparo de la cabina: el dibujo lo ponen ellos */
       .in-cockpit #dpad {
         border: 1.5px solid rgb(111 240 255 / 0.5);
         background: radial-gradient(circle, transparent 58%, rgb(111 240 255 / 0.1) 72%);
@@ -3492,21 +3501,21 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=24"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=24"></script>
-    <script src="./quantumfrontier/assets/art.js?v=24"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=24"></script>
-    <script src="./quantumfrontier/assets/story.js?v=24"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=24"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=24"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=24"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=24"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=24"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=24"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=24"></script>
-    <script src="./quantumfrontier/assets/music.js?v=24"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=24"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=24"></script>
-    <script src="./quantumfrontier/assets/install.js?v=24"></script>
+    <script src="./quantumfrontier/assets/world.js?v=25"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=25"></script>
+    <script src="./quantumfrontier/assets/art.js?v=25"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=25"></script>
+    <script src="./quantumfrontier/assets/story.js?v=25"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=25"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=25"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=25"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=25"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=25"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=25"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=25"></script>
+    <script src="./quantumfrontier/assets/music.js?v=25"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=25"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=25"></script>
+    <script src="./quantumfrontier/assets/install.js?v=25"></script>
   </body>
 </html>

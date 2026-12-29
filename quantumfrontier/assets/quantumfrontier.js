@@ -571,7 +571,7 @@ const EXCLUSIVE_WEAPONS = (() => {
 })();
 
 const STEP = 1000 / 60;
-// Celular: el chat y el mapa ampliado usan el mismo lugar
+const UP = new THREE.Vector3(0, 1, 0);
 // Instalado en iPhone, la página mide de menos: le falta el alto de la barra de estado, y abajo quedaba una franja negra
 function viewHeight() {
   const { innerWidth, innerHeight, screen, navigator } = window;
@@ -579,6 +579,7 @@ function viewHeight() {
   const full = (innerWidth > innerHeight ? Math.min : Math.max)(screen.width, screen.height);
   return full > innerHeight && full - innerHeight <= 64 ? full : innerHeight;
 }
+// Celular: el chat y el mapa ampliado usan el mismo lugar
 const isSmallScreen = () => window.innerWidth <= 600 || viewHeight() <= 500;
 function hashStringToHue(str) {
   let hash = 0;
@@ -1934,7 +1935,12 @@ class Enemy {
     const size = mesh.scale.x;
     const { r } = data;
     const spot = { x: mesh.position.x + (Math.cos(r) * x + Math.sin(r) * z) * size, y: 7, z: mesh.position.z + (Math.cos(r) * z - Math.sin(r) * x) * size };
-    game.addSmoke(spot, game.tick % 9 ? 0x5a5550 : 0xff7a2a, 1.6 + size * 0.45);
+    // Brasas y, cada tanto, una bocanada oscura
+    if (game.tick % 9 === 0) game.addSmoke(spot, 0xff7a2a, 1.6 + size * 0.45);
+    else if (game.tick % 6 === 0) {
+      const way = Math.random() * Math.PI * 2;
+      game.smoke.emit(spot.x, spot.y, spot.z, { vx: Math.cos(way) * 0.05, vz: Math.sin(way) * 0.05, size: 0.7 + size * 0.28, grow: 3, life: 70, opacity: 0.55, color: 0x4a4644, heat: 0.7 });
+    }
     if (stage >= 4 && game.tick % 48 === 0) {
       const angle = Math.random() * Math.PI * 2;
       game.flashBolt(spot, { x: spot.x + Math.cos(angle) * size * 3, y: 6, z: spot.z + Math.sin(angle) * size * 3 }, 0.18, 0xffb45a, 8);
@@ -2156,8 +2162,8 @@ class SpaceShooter {
     const isFlying = this.landingState === 'none';
     arrow.visible = isFlying;
     const label = document.getElementById('waypointLabel');
-    label.classList.toggle('hidden', !isFlying);
-    if (!isFlying) return;
+    label.classList.toggle('hidden', !isFlying || this.cockpit.isOn); // en la cabina la marca va sobre el parabrisas
+    if (!isFlying || this.cockpit.isOn) return;
     this.setText('waypointLabel', Math.round(distance));
     const point = arrow.position.clone().addScaledVector(way, 5.2).project(this.camera);
     const x = (point.x * 0.5 + 0.5) * window.innerWidth;
@@ -2306,6 +2312,7 @@ class SpaceShooter {
     this.saga = new Saga(this);
     this.net = new NetClient(this);
     this.chat = new GameChat(this);
+    this.cockpit = new CockpitView(this);
   }
   initializeScene() {
     addShipLights(this.scene);
@@ -2365,15 +2372,12 @@ class SpaceShooter {
     while (layer.childElementCount < players.length) layer.append(document.createElement('span'));
     [...layer.children].forEach((tag, index) => {
       const player = players[index];
-      const point = player?.position.clone().project(this.camera);
-      const isVisible = point && Math.abs(point.x) < 1 && Math.abs(point.y) < 1;
-      tag.hidden = !isVisible;
-      if (!isVisible) return;
+      const point = player && this.toScreen(player.position);
+      tag.hidden = !point?.isIn;
+      if (tag.hidden) return;
       if (tag.textContent !== player.name) tag.textContent = player.name;
       tag.classList.toggle('group', player.isGroup);
-      const x = (point.x * 0.5 + 0.5) * window.innerWidth;
-      const y = (point.y * -0.5 + 0.5) * viewHeight();
-      tag.style.transform = `translate(${x.toFixed(1)}px, ${(y + 26).toFixed(1)}px) translateX(-50%)`;
+      tag.style.transform = `translate(${point.x.toFixed(1)}px, ${(point.y + 26).toFixed(1)}px) translateX(-50%)`;
     });
     if (this.tick % 15) return;
     document.querySelectorAll('#groupHud i').forEach((life) => {
@@ -2414,10 +2418,15 @@ class SpaceShooter {
       // Sobre la nave: el centro de un planeta grande puede quedar fuera de la pantalla.
       // En el celular, con el mapa ampliado, va debajo para no taparlo
       const lift = this.minimapManager.expanded && isSmallScreen() ? -120 : 150;
-      const point = this.playerShip.position.clone().project(this.camera);
       prompt.style.display = '';
-      prompt.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth}px`;
-      prompt.style.top = `${(point.y * -0.5 + 0.5) * viewHeight() - lift}px`;
+      if (this.cockpit.isOn) {
+        prompt.style.left = '50%';
+        prompt.style.top = `${viewHeight() * 0.24}px`;
+        return;
+      }
+      const point = this.toScreen(this.playerShip.position);
+      prompt.style.left = `${point.x}px`;
+      prompt.style.top = `${point.y - lift}px`;
     });
   }
   startLanding(planet = null) {
@@ -2484,7 +2493,7 @@ class SpaceShooter {
     if (this.tick % 2 === 0) this.createTrail();
   }
   // ---------- Despegue ----------
-  // Empieza en una toma amplia de la estación o el planeta, la nave enciende y sale entre el humo, y la cámara se va
+  // Empieza en una toma amplia de la estación o el planeta, la nave enciende los motores y sale, y la cámara se va
   // cerrando sobre ella hasta quedar en la distancia de juego.
   // end: dónde termina. isDebut: abre la partida, así que no viene de ningún cartel. then: qué hacer al terminar
   takeOff(target, direction, { end = null, duration, isDebut = false, then = null } = {}) {
@@ -2553,7 +2562,7 @@ class SpaceShooter {
       center.z + (z - (y - 5) - center.z) * focus + (Math.random() - 0.5) * shake
     );
     this.thrust = time < 0.08 ? 0.1 : 0.4 + 1.1 * Math.min(1, push * 2.4);
-    this.launchSmoke(time, hold);
+    this.launchPlasma(time, hold);
     if (time < 1) return;
     this.landingState = 'none';
     this.landingTarget = null;
@@ -2566,30 +2575,42 @@ class SpaceShooter {
     this.showCinema(false);
     launch.then?.();
   }
-  // Al encender, el humo se abre hacia los costados. Después queda una columna que se va deshaciendo
-  launchSmoke(time, hold) {
-    const { launch, playerShip: ship, smoke } = this;
+  // Al encender, un golpe de luz. Después, el chorro de los motores: cuanto más empuje, más largo
+  launchPlasma(time, hold) {
+    const { launch, playerShip: ship } = this;
+    if (time < 0.06) return;
     const { x, y, z } = ship.position;
     const size = ship.scale.x;
-    const back = ship.rotation.y + Math.PI;
-    const tail = ship.userData.size * 0.5 * size;
-    const at = [x + Math.sin(back) * tail, y - 1, z + Math.cos(back) * tail];
-    if (time > 0.06 && !launch.lit) {
+    const { light, flames } = ship.userData;
+    if (!launch.lit) {
       launch.lit = true;
-      this.flashArea({ x: at[0], z: at[2] - (y - 5) }, 9, ship.userData.light, 30);
+      this.flashArea({ x, z: z - (y - 5) }, 9, light, 30);
+      this.fx.burst(x, z - (y - 5), 26, { speed: 0.35, life: 30, size: 1.1, color: light });
     }
-    if (time > 0.06 && time < hold + 0.12) {
-      for (let i = 0; i < 2; i++) {
-        const side = back + (Math.random() - 0.5) * 3.4;
-        const speed = 0.12 + Math.random() * 0.2;
-        smoke.emit(...at, { vx: Math.sin(side) * speed, vz: Math.cos(side) * speed, size: 1.4 + Math.random(), grow: 4.2, life: 70 + Math.random() * 50, opacity: 0.6, heat: 0.9 });
-      }
-    } else if (time >= hold && time < 0.86 && this.tick % 2 === 0) {
-      const side = back + (Math.random() - 0.5) * 0.7;
-      smoke.emit(...at, { vx: Math.sin(side) * 0.07, vz: Math.cos(side) * 0.07, size: (0.9 + Math.random() * 0.5) * size, grow: 3.4, life: 55 + Math.random() * 35, opacity: 0.5 * (1 - time * 0.7), heat: 1 });
-    }
-    if (time > 0.06) this.createTrail();
+    const push = time < hold ? 0.35 : Math.min(1, 0.5 + (time - hold) * 2);
+    flames.forEach(({ position, userData }) => {
+      if (this.tick % 2 && flames.length > 2) return;
+      const at = new THREE.Vector3(position.x, position.y, userData.z ?? position.z).multiplyScalar(size).applyAxisAngle(UP, ship.rotation.y);
+      this.plasma({ x: x + at.x, y: y + at.y, z: z + at.z }, ship.rotation.y + Math.PI, { light, push, size: Math.min(1.1, userData.radius * 1.5) * size });
+    });
     if (time > hold) this.createTrail();
+  }
+  // Chorro de plasma: sale rápido y derecho, blanco adentro y del color del motor afuera
+  plasma({ x, y, z }, angle, { light, push = 1, size = 1 }) {
+    [
+      [0xffffff, 0.7, 0.05, 11],
+      [light, 1.5, 0.14, 20]
+    ].forEach(([color, wide, spread, life]) =>
+      this.fx.emit(x, z, {
+        y,
+        angle: angle + (Math.random() - 0.5) * spread,
+        speed: (0.4 + 0.5 * push) * (0.8 + Math.random() * 0.4),
+        life: life * (0.6 + 0.6 * push),
+        size: wide * size * (0.8 + Math.random() * 0.5),
+        drag: 0.97,
+        color
+      })
+    );
   }
   findSafeTakeoffDirection({ center, body }) {
     // Hacia afuera de los soles: los planetas no comparten órbita, así que ese lado está libre
@@ -2733,7 +2754,7 @@ class SpaceShooter {
     return false;
   }
   fireEMPBurst() {
-    const mesh = createSprite(ringTexture(), 1, { color: 0x6a9aff, additive: true, order: 65, y: 0 });
+    const mesh = createSprite(ringTexture(), 1, { color: 0x6a9aff, additive: true, order: 65, y: 0, floor: true });
     mesh.position.copy(this.playerShip.position);
     this.empBursts.push({ mesh, life: 40, maxLife: 40, radius: 1, maxRadius: 25, reached: new Set() });
     this.scene.add(mesh);
@@ -3073,12 +3094,22 @@ class SpaceShooter {
     if (keys.KeyS || keys.ArrowDown || touchControls.moveY > 0.3) moveZ += 1;
     if (keys.KeyA || keys.ArrowLeft || touchControls.moveX < -0.3) moveX -= 1;
     if (keys.KeyD || keys.ArrowRight || touchControls.moveX > 0.3) moveX += 1;
+    const { cockpit } = this;
+    if (cockpit.isOn) {
+      // Desde adentro los costados giran la nave, adelante empuja y atrás frena
+      const turnInput = keys.KeyA || keys.ArrowLeft || keys.KeyD || keys.ArrowRight ? moveX : Math.abs(touchControls.moveX) > 0.12 ? touchControls.moveX : 0;
+      cockpit.input = { moveX: turnInput, moveZ };
+      this.playerShip.rotation.y -= cockpit.step(turnInput);
+      const push = moveZ < 0 ? 1 : moveZ > 0 ? -COCKPIT.back : 0;
+      const way = this.getPlayerDirection();
+      [moveX, moveZ] = [way.x * push, way.z * push];
+    }
     this.updateCruise(moveX || moveZ);
     if (this.saga.holdsSpeed || this.saga.drag < 1) this.cruise = 0;
     const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
     const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag;
     if (moveX || moveZ) {
-      const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
+      const acceleration = (CONFIG.player.acc * boost) / Math.max(1, Math.hypot(moveX, moveZ));
       this.playerVelocity.x += moveX * acceleration;
       this.playerVelocity.z += moveZ * acceleration;
     }
@@ -3097,13 +3128,19 @@ class SpaceShooter {
     let turn = 0;
     if (this.playerVelocity.length() > 0.1) {
       this.createTrail();
-      const angle = Math.atan2(this.playerVelocity.x, this.playerVelocity.z);
+      const angle = cockpit.isOn ? this.playerShip.rotation.y : Math.atan2(this.playerVelocity.x, this.playerVelocity.z);
       turn = angle - this.playerShip.rotation.y;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       this.playerShip.rotation.y = angle;
     }
     this.animateHull(turn);
-    if (!this.isGameOver) this.updateWeapons();
+    if (!this.isGameOver) {
+      const { rotation } = this.playerShip;
+      const heading = rotation.y;
+      if (cockpit.isOn) rotation.y = cockpit.aim();
+      this.updateWeapons();
+      rotation.y = heading;
+    }
     this.followPlayer();
   }
 
@@ -3294,6 +3331,12 @@ class SpaceShooter {
     this.allies.forEach(({ mesh }) => ShipFactory.setThrust(mesh, 0.6));
   }
   updateMinimap() {
+    // Desde la cabina el mapa gira con la nave: lo que está adelante queda arriba
+    const { canvas, expanded } = this.minimapManager;
+    if (this.cockpit.isOn) {
+      const { y } = this.playerShip.rotation;
+      canvas.style.transform = expanded ? '' : `rotate(${-Math.atan2(Math.sin(y), -Math.cos(y) * MAP_TILT)}rad)`;
+    }
     this.minimapManager.update(
       this.playerShip.position,
       this.playerShip.rotation.y,
@@ -3690,6 +3733,7 @@ class SpaceShooter {
       if (e.code === 'KeyE') this.startLanding();
       if (e.code === 'KeyF') this.spawnAlly();
       if (e.code === 'KeyI') this.toggleGear(true);
+      if (e.code === 'KeyV') this.cockpit.toggle();
       Object.entries(ITEMS).forEach(([type, { key }]) => {
         if (e.code === `Key${key}`) this.useItem(type);
       });
@@ -3867,7 +3911,14 @@ class SpaceShooter {
       this.pendingTime -= STEP;
       this.update();
     }
-    this.renderer.render(this.scene, this.camera);
+    this.cockpit.review();
+    if (this.cockpit.isOn) this.cockpit.render(this.renderer);
+    else this.renderer.render(this.scene, this.camera);
+  }
+  // Dónde se ve un punto del espacio, en píxeles y con la vista que se esté usando. isIn: entra en la pantalla
+  toScreen(spot, margin = 1) {
+    const { x, y, isAhead = true } = this.cockpit.isOn ? this.cockpit.project(spot) : new THREE.Vector3(spot.x, spot.y ?? 5, spot.z).project(this.camera);
+    return { x: (x * 0.5 + 0.5) * window.innerWidth, y: (y * -0.5 + 0.5) * viewHeight(), isIn: isAhead && Math.abs(x) < margin && Math.abs(y) < margin };
   }
 
   removeMesh(mesh) {
@@ -4084,6 +4135,7 @@ class SpaceShooter {
   damagePlayer(amount, source, type = 'kinetic') {
     this.lastCombat = this.tick;
     if (this.isGameOver) return;
+    this.cockpit.hitAt = this.tick;
     const { stats } = this;
     amount *= 1 - stats.resist[type];
     const absorbed = Math.min(this.player.shield, amount);
@@ -4287,6 +4339,14 @@ class SpaceShooter {
   driftDust(x, z) {
     this.sky.x += 0.045;
     this.sky.z += 0.02;
+    if (this.cockpit.isOn) {
+      // Polvo que pasa a los costados: sin él no se nota la velocidad
+      if (this.tick % 2) return;
+      const way = this.playerShip.rotation.y + (Math.random() - 0.5) * 2;
+      const away = 25 + Math.random() * 80;
+      this.fx.emit(x + Math.sin(way) * away, z + Math.cos(way) * away, { y: 5 + (Math.random() - 0.35) * 34, life: 150, size: 0.25 + Math.random() * 0.3, drag: 1, color: 0x9fb4cc });
+      return;
+    }
     if (this.tick % 7) return;
     const { right, top, zoom } = this.camera;
     const at = (half) => ((Math.random() - 0.5) * 2 * half) / zoom;
@@ -4583,7 +4643,7 @@ class SpaceShooter {
     mark.renderOrder = -200;
     // El salto de un blob no cae del cielo: un aro se cierra sobre el lugar donde va a aparecer
     const isJump = k === 'jump';
-    const body = isJump ? createSprite(ringTexture(), 1, { color: 0xe2a8ff, additive: true, order: -190, y: 1.5 }) : createSprite(orbTexture(color), 1, { additive: true, order: 120, face: true });
+    const body = isJump ? createSprite(ringTexture(), 1, { color: 0xe2a8ff, additive: true, order: -190, y: 1.5, floor: true }) : createSprite(orbTexture(color), 1, { additive: true, order: 120, face: true });
     this.scene.add(mark, body);
     const origin = enemy.mesh.position.clone();
     const source = `${QFWorld.ATTACKS[k].name} de ${enemy.name}`;
@@ -5263,14 +5323,15 @@ class SpaceShooter {
   floatText(position, text, color, className = '') {
     const layer = document.getElementById('floatingTexts');
     if (layer.childElementCount > 40) return;
-    const point = new THREE.Vector3(position.x, 9, position.z).project(this.camera);
-    if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return;
+    const isMine = this.cockpit.isOn && position === this.playerShip.position; // lo propio, desde adentro, va al medio
+    const point = isMine ? { x: window.innerWidth / 2, y: viewHeight() * 0.56, isIn: true } : this.toScreen({ x: position.x, y: this.cockpit.isOn ? 6 : 9, z: position.z });
+    if (!point.isIn) return;
     const element = document.createElement('span');
     element.className = `floating-text ${className}`;
     element.textContent = text;
     element.style.color = cssColor(color);
-    element.style.left = `${(point.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 30}px`;
-    element.style.top = `${(point.y * -0.5 + 0.5) * viewHeight()}px`;
+    element.style.left = `${point.x + (Math.random() - 0.5) * 30}px`;
+    element.style.top = `${point.y}px`;
     layer.append(element);
     setTimeout(() => element.remove(), 900);
   }

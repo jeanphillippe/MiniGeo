@@ -456,7 +456,7 @@ Object.defineProperties(
       this.total ??= left;
       if (this.time === 1) this.total = Math.max(500, left);
       const at = [0.86, 0.6, 0.34][3 - this.waves.length];
-      if (this.waves.length && !world.isSafe(this.here.x, this.here.z) && world.gap(world.station, this.here) > 190 && left / this.total < at) this.sendWave(this.waves.shift(), this.here, null, 0, 'Voltaria');
+      if (this.waves.length && !world.isSafe(this.here.x, this.here.z) && world.gap(world.station, this.here) > 190 && left / this.total < at) this.sendWave(this.waves.shift(), this.here, null, 0, 'Voltaria', { hunts: true });
       // Cerca del nido salen a recibirla
       if (!this.escorted && left < this.total * 0.62) {
         this.escorted = true;

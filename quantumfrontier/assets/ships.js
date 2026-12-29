@@ -89,9 +89,10 @@ const platingTexture = () =>
     return texture;
   });
 // Estela afinada con la cabeza blanca: motores y disparos
+const asStrip = (texture) => Object.assign(texture, { isStrip: true }); // tiene largo: ver Eye.strip
 const streakTexture = (hex) =>
   cached(`streak/${hex}`, () =>
-    paintLight(64, 256, (ctx, w, h) => {
+    asStrip(paintLight(64, 256, (ctx, w, h) => {
       const tail = ctx.createLinearGradient(0, 0, 0, h);
       tail.addColorStop(0, rgba(hex, 0));
       tail.addColorStop(0.1, rgba(hex, 0.95));
@@ -111,7 +112,7 @@ const streakTexture = (hex) =>
       head.addColorStop(1, rgba(hex, 0));
       ctx.fillStyle = head;
       ctx.fillRect(0, 0, w, 60);
-    })
+    }))
   );
 const glowTexture = () =>
   cached('glow', () =>
@@ -134,10 +135,92 @@ const flatPlane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2).rotateY(Ma
 // Plano que mira a la cámara del juego, inclinada 45 grados
 const facePlane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 4);
 flatPlane.userData.shared = facePlane.userData.shared = true;
+
+// ---------- Vista desde la cabina ----------
+// Desde arriba alcanza con dejar los planos quietos. Desde adentro de la nave hay que girarlos hacia los ojos: se hace en el
+// momento de dibujar cada uno, sin tocar su posición. La maneja cockpit.js
+const Eye = {
+  on: false,
+  camera: null,
+  right: new THREE.Vector3(),
+  up: new THREE.Vector3(),
+  back: new THREE.Vector3(),
+  spot: new THREE.Vector3(),
+  set(camera) {
+    this.camera = camera;
+    camera.matrixWorld.extractBasis(this.right, this.up, this.back);
+    this.spot.setFromMatrixPosition(camera.matrixWorld);
+  },
+  // Cada función recibe la malla que se está por dibujar
+  // face: hacia la cámara. facePlane está inclinado 45 grados: se lo endereza
+  face(mesh) {
+    const { matrixWorld } = mesh;
+    const size = mesh.getWorldScale(eyeA).x;
+    eyeLean(matrixWorld, Eye.right, Eye.up, Eye.back, size);
+  },
+  // Soles, atmósferas y agujeros: miran hacia los ojos y crecen de cerca, como el borde de una esfera
+  globe(mesh) {
+    const { matrixWorld } = mesh;
+    const size = mesh.getWorldScale(eyeA).x;
+    const { ball } = mesh.userData;
+    eyeC.setFromMatrixPosition(matrixWorld);
+    const back = eyeA.subVectors(Eye.spot, eyeC);
+    const away = Math.max(back.length(), ball * 1.03);
+    back.normalize();
+    const right = eyeB.crossVectors(Eye.up, back).normalize();
+    eyeLean(matrixWorld, right, eyeC.crossVectors(back, right), back, size / Math.sqrt(1 - (ball / away) ** 2));
+  },
+  // Brillos redondos que desde arriba van acostados
+  glow(mesh) {
+    const { matrixWorld } = mesh;
+    const { x, z } = mesh.getWorldScale(eyeA);
+    const { elements: e } = matrixWorld;
+    const { right, up, back } = Eye;
+    [e[0], e[1], e[2]] = [-right.x * x, -right.y * x, -right.z * x];
+    [e[4], e[5], e[6]] = [back.x, back.y, back.z];
+    [e[8], e[9], e[10]] = [up.x * z, up.y * z, up.z * z];
+  },
+  // Tiras: motores, disparos y rayos. Siguen apuntando adonde iban y giran sobre su largo. Una corta vista de punta queda redonda
+  strip(mesh) {
+    const { matrixWorld } = mesh;
+    const { x: wide, z: long } = mesh.getWorldScale(eyeA);
+    const { elements: e } = matrixWorld;
+    const along = eyeB.set(e[8], e[9], e[10]).normalize();
+    const back = eyeA.set(Eye.spot.x - e[12], Eye.spot.y - e[13], Eye.spot.z - e[14]).normalize();
+    let length = long;
+    if (long < 8) {
+      const depth = along.dot(back);
+      along.addScaledVector(back, -depth);
+      const seen = along.length();
+      if (seen < 0.02) along.copy(Eye.up);
+      along.normalize();
+      length = Math.max(long * seen, wide * 0.9);
+    }
+    const side = eyeC.crossVectors(back, along).normalize();
+    const normal = eyeA.crossVectors(along, side);
+    [e[0], e[1], e[2]] = [side.x * wide, side.y * wide, side.z * wide];
+    [e[4], e[5], e[6]] = [normal.x, normal.y, normal.z];
+    [e[8], e[9], e[10]] = [along.x * length, along.y * length, along.z * length];
+  }
+};
+const [eyeA, eyeB, eyeC] = [0, 1, 2].map(() => new THREE.Vector3());
+function eyeLean({ elements: e }, right, up, back, size) {
+  const k = Math.SQRT1_2 * size;
+  [e[0], e[1], e[2]] = [right.x * size, right.y * size, right.z * size];
+  [e[4], e[5], e[6]] = [(up.x + back.x) * k, (up.y + back.y) * k, (up.z + back.z) * k];
+  [e[8], e[9], e[10]] = [(back.x - up.x) * k, (back.y - up.y) * k, (back.z - up.z) * k];
+}
+// kind: face, globe, glow o strip
+function turnsToEye(mesh, kind) {
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    if (Eye.on && camera === Eye.camera) Eye[kind](mesh);
+  };
+  return mesh;
+}
 function createSprite(
   texture,
   size,
-  { color = 0xffffff, opacity = 1, additive = false, order = 0, y = 0, face = false } = {}
+  { color = 0xffffff, opacity = 1, additive = false, order = 0, y = 0, face = false, floor = false } = {}
 ) {
   const mesh = new THREE.Mesh(
     face ? facePlane : flatPlane,
@@ -161,6 +244,7 @@ function createSprite(
   else mesh.scale.set(size[0] / 2, 1, size[1] / 2);
   mesh.position.y = y;
   mesh.renderOrder = order;
+  if (!floor) turnsToEye(mesh, face ? 'face' : texture.isStrip ? 'strip' : 'glow'); // floor: queda acostado también desde la cabina
   return mesh;
 }
 
@@ -1633,6 +1717,7 @@ class ShipFactory {
       const mesh = new THREE.Mesh(geometry, materials[role]());
       if (mesh.material.emissive) lit.push(mesh.material);
       mesh.userData.isPart = true;
+      mesh.userData.role = role;
       ship.add(mesh);
     });
     const halo = createSprite(glowTexture(), size * 1.7, {

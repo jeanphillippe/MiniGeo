@@ -86,6 +86,31 @@
       html.app {
         min-height: calc(100% + env(safe-area-inset-top));
       }
+      /* Vista desde la cabina: las marcas van sobre el parabrisas y la radio arriba, para no tapar el tablero */
+      #cockpitHud {
+        position: absolute;
+        inset: 0;
+        z-index: 60;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #gameContainer:not(.in-cockpit) > #cockpitHud {
+        display: none;
+      }
+      #gameContainer.in-cockpit > #narration {
+        top: calc(30% + env(safe-area-inset-top) * 0.5);
+        bottom: auto;
+      }
+      @media (orientation: landscape) {
+        #gameContainer.in-cockpit > #narration {
+          top: 24%;
+        }
+        #gameContainer.in-cockpit > #sagaHint {
+          top: 17%;
+          bottom: auto;
+        }
+      }
       /* Despegue: solo se ve la escena */
       #gameContainer:not(.cinema) > #launchSkip {
         display: none;
@@ -1189,6 +1214,7 @@
       /* ---------- Chat y grupo ---------- */
       #gearBtn,
       #soundBtn,
+      #viewBtn,
       #chatBtn {
         position: relative;
         width: 30px;
@@ -1200,7 +1226,11 @@
         background: rgb(20 24 30 / 0.8);
         pointer-events: auto;
       }
-      :is(#gearBtn, #soundBtn, #chatBtn) svg {
+      #viewBtn[aria-pressed="true"] {
+        color: var(--cyan);
+        border-color: var(--cyan);
+      }
+      :is(#gearBtn, #soundBtn, #chatBtn, #viewBtn) svg {
         display: block;
         width: 100%;
         height: 100%;
@@ -1794,6 +1824,9 @@
       #hudButtons {
         display: flex;
         gap: 6px;
+      }
+      #hudButtons button {
+        flex: none;
       }
       #itemBar {
         display: flex;
@@ -2994,7 +3027,7 @@
           height: calc(50vh - 165px - var(--notch)); /* termina antes de la nave, que va al centro */
           min-height: 150px;
         }
-        .in-chat :is(#gearBtn, #soundBtn, #chatBtn, #groupHud, #effects) {
+        .in-chat :is(#gearBtn, #soundBtn, #chatBtn, #viewBtn, #groupHud, #effects) {
           display: none;
         }
         #playerCount {
@@ -3102,7 +3135,7 @@
           min-width: 215px;
           height: calc(var(--vh, 100dvh) - 68px - env(safe-area-inset-bottom));
         }
-        .in-chat :is(#gearBtn, #soundBtn, #chatBtn, #groupHud, #effects) {
+        .in-chat :is(#gearBtn, #soundBtn, #chatBtn, #viewBtn, #groupHud, #effects) {
           display: block;
         }
         #inviteBox {
@@ -3162,6 +3195,7 @@
         </p>
       </div>
 
+      <canvas id="cockpitHud"></canvas>
       <div id="launchSkip">Toca para saltar</div>
       <div id="lowHealth" class="hidden"></div>
       <div id="hitFlash"></div>
@@ -3204,6 +3238,9 @@
           </button>
           <button id="chatBtn" title="Chat (Enter)" aria-label="Chat">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H11l-5 4v-4H4z" /></svg>
+          </button>
+          <button id="viewBtn" title="Ver desde la cabina (V)" aria-label="Ver desde la cabina">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c0-7 4-12 9-12s9 5 9 12zM8.5 17 10 5.5M15.5 17 14 5.5M3 20.5h18" /></svg>
           </button>
         </div>
         <div id="effects"></div>
@@ -3285,6 +3322,8 @@
           <dd>Equipo y diario</dd>
           <dt>M</dt>
           <dd>Mapa</dd>
+          <dt>V</dt>
+          <dd>Ver desde la cabina</dd>
           <dt>F</dt>
           <dd>Llamar aliado</dd>
           <dt>Enter</dt>
@@ -3374,19 +3413,20 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=22"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=22"></script>
-    <script src="./quantumfrontier/assets/art.js?v=22"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=22"></script>
-    <script src="./quantumfrontier/assets/story.js?v=22"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=22"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=22"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=22"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=22"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=22"></script>
-    <script src="./quantumfrontier/assets/music.js?v=22"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=22"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=22"></script>
-    <script src="./quantumfrontier/assets/install.js?v=22"></script>
+    <script src="./quantumfrontier/assets/world.js?v=23"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=23"></script>
+    <script src="./quantumfrontier/assets/art.js?v=23"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=23"></script>
+    <script src="./quantumfrontier/assets/story.js?v=23"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=23"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=23"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=23"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=23"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=23"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=23"></script>
+    <script src="./quantumfrontier/assets/music.js?v=23"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=23"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=23"></script>
+    <script src="./quantumfrontier/assets/install.js?v=23"></script>
   </body>
 </html>

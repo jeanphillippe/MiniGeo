@@ -97,7 +97,9 @@
     storm: { name: 'Tormenta', tip: 'Los rayos caen en las marcas violetas' },
     grid: { name: 'Red iónica', tip: 'Un anillo de rayos te rodea: escapa entre dos marcas' },
     flood: { name: 'Marea ácida', tip: 'Donde cae queda ácido: no te quedes ahí' },
-    jump: { name: 'Salto', tip: 'Aparece donde está la marca y dispara en círculo' }
+    jump: { name: 'Salto', tip: 'Aparece donde está la marca y dispara en círculo' },
+    jumps: { name: 'Salto', tip: 'Cae donde está la marca: aléjate' }, // los dos últimos son de la última darkship (missions.js)
+    beams: { name: 'Barrido', tip: 'Tres rayos: ponte entre las líneas' }
   };
   const CHARGE_WINDUP = 55;
 
@@ -134,7 +136,9 @@
     { name: 'Guardia', orbit: 84, angle: 0.6 + Math.PI, speed: 0.8, pace: 0.4, every: 26, damage: 10 }
   ];
   const TANKER = { hp: 2.2, speed: 0.34, range: 85, route: 330, chase: 270, leash: 780, linger: 1500, calm: 3 * 60 * 60, respawn: 15 * 60 * 60, scrap: 260 };
-  const BLOB = { hp: 520, speed: 0.42, range: 105, orbit: 88, chase: 260, leash: 400, respawn: 5 * 60 * 60, scrap: 60, jumpEvery: 270, jumpTime: 62 };
+  // El blob casi no avanza: llega saltando. jumpTime: pasos entre la marca y la caída, para poder salir. jumpEvery: descanso entre saltos.
+  // Caer encima es lo que duele: dos seguidas derriban a un piloto parejo. Los disparos son lentos y pocos
+  const BLOB = { hp: 520, speed: 0.17, range: 105, orbit: 88, chase: 260, leash: 400, respawn: 5 * 60 * 60, scrap: 60, jumpEvery: 95, jumpTime: 72, splash: 15 };
   // crash: parte de la vida total que cuesta caer. reach: hasta dónde atrae, en radios. pull: gravedad en el borde
   const HOLE = { radius: 26, reach: 10, pull: 0.17, crash: 0.35, slip: 0.08, tide: 24 };
 
@@ -142,11 +146,15 @@
   const planet = (name, radius, distance, start, guards, boss) => ({ name, radius, distance, start, guards, boss });
   // reward: arma que deja el jefe
   const boss = (name, ship, cls, reward, attacks) => ({ name, ship, cls, reward, attacks });
-  // Civilizaciones en guerra. type: el daño que hacen (qué provoca en la nave está en quantumfrontier.js)
+  // Civilizaciones en guerra. type: el daño que hacen (qué provoca en la nave está en quantumfrontier.js).
+  // cls: la clase de todas sus naves. El ácido arruina las máquinas del Dominio y la energía quema a los Sarn:
+  // el arma de cada bando es la que sirve contra el otro
   const SIDES = {
-    ion: { name: 'Dominio Ion', type: 'energy' },
-    sarn: { name: 'Enjambre Sarn', type: 'corrosive' }
+    ion: { name: 'Dominio Ion', type: 'energy', cls: 'armored' },
+    sarn: { name: 'Enjambre Sarn', type: 'corrosive', cls: 'shielded' }
   };
+  // look: la clase que tenía esa nave antes de pertenecer a un bando. De ahí sale su forma (ENEMY_TEMPLATES, en ships.js)
+  const sideOf = (side, { cls }) => (side ? { side, look: cls, cls: SIDES[side].cls } : {});
   // Planeta de un bando: gira alrededor de su sol
   const held = (side, around, item) => ({ ...item, side, around });
   const titan = (item) => ({ ...item, titan: true }); // superjefe
@@ -334,13 +342,13 @@
           1060,
           5,
           'hhhppppd',
-          boss('Sombra de Rhea', 'interceptor', 'light', 31, ['charge', 'spiral', 'summon'])
+          boss('Instructor Varo', 'interceptor', 'light', 31, ['charge', 'spiral', 'summon'])
         )
       ]
     },
     vharok: {
       name: 'Vharok',
-      detail: 'Dos ejércitos que compraron naves negras',
+      detail: 'Dos ejércitos en guerra',
       levels: [62, 68, 80, 80, 78, 100],
       half: 2000,
       chart: [[0.58, 0.13], [0.91, 0.6]],
@@ -356,10 +364,10 @@
       },
       front: { away: 75, orbit: 24, guards: 'iipph', level: 70 },
       planets: [
-        held('ion', 0, planet('Voltaria', 42, 270, 0.5, 'iiiipp', boss('Heraldo Ion', 'interceptor', 'shielded', 32, ['storm', 'charge']))),
-        held('sarn', 1, planet('Marjal', 42, 270, 3.4, 'ssssdd', boss('Rastrero Sarn', 'doradito', 'armored', 33, ['flood', 'charge']))),
-        held('ion', 0, planet('Galvan', 52, 510, 3.9, 'iiiipphh', boss('Carcelera Galvan', 'purplediamond', 'shielded', 34, ['grid', 'spiral']))),
-        held('sarn', 1, planet('Bilis', 52, 510, 0.6, 'ssssddhh', boss('Nodriza Bilis', 'scout', 'armored', 35, ['flood', 'summon']))),
+        held('ion', 0, planet('Voltaria', 42, 270, 0.5, 'iiiipp', boss('Heraldo Ion', 'interceptor', 'armored', 32, ['storm', 'charge']))),
+        held('sarn', 1, planet('Marjal', 42, 270, 3.4, 'ssssdd', boss('Rastrero Sarn', 'doradito', 'shielded', 33, ['flood', 'charge']))),
+        held('ion', 0, planet('Galvan', 52, 510, 3.9, 'iiiipphh', boss('Carcelera Galvan', 'purplediamond', 'armored', 34, ['grid', 'spiral']))),
+        held('sarn', 1, planet('Bilis', 52, 510, 0.6, 'ssssddhh', boss('Nodriza Bilis', 'scout', 'shielded', 35, ['flood', 'summon']))),
         held(
           'ion',
           0,
@@ -369,7 +377,7 @@
             770,
             2,
             'iiiipppphh',
-            titan(boss('Arconte Ion', 'purplediamond', 'shielded', 36, ['grid', 'spiral', 'storm', 'charge']))
+            titan(boss('Arconte Ion', 'purplediamond', 'armored', 36, ['grid', 'spiral', 'storm', 'charge']))
           )
         ),
         held(
@@ -381,7 +389,7 @@
             770,
             5.2,
             'ssssddddhh',
-            titan(boss('Reina Sarn', 'scout', 'armored', 37, ['flood', 'summon', 'spiral', 'charge']))
+            titan(boss('Reina Sarn', 'scout', 'shielded', 37, ['flood', 'summon', 'spiral', 'charge']))
           )
         )
       ]
@@ -449,7 +457,7 @@
             angle: (slot * Math.PI * 2) / all.length,
             orbit: planet.config.radius + 10,
             spin: 0.32 / (planet.config.radius + 10),
-            side: planet.config.side
+            ...sideOf(planet.config.side, stats)
           });
         });
       });
@@ -502,8 +510,8 @@
           speed: BLOB.speed,
           range: BLOB.range,
           weapon: 'burst',
-          shotDamage: foeDamage(22, level),
-          zoneDamage: foeDamage(85, level),
+          shotDamage: foeDamage(9, level),
+          zoneDamage: foeDamage(58, level),
           score: 800 * level,
           scrap: foeScrap(BLOB.scrap, level),
           angle: (slot * Math.PI * 2) / hole.blobs,
@@ -608,7 +616,7 @@
             angle: (slot * Math.PI * 2) / all.length,
             orbit,
             spin: 0.012,
-            side,
+            ...sideOf(side, stats),
             front: true
           });
         });
@@ -707,7 +715,7 @@
       };
     }
 
-    // targets: [{ id, x, z, active }]. active es falso si está aterrizado, camuflado o destruido
+    // targets: [{ id, x, z, active, friend }]. active es falso si está aterrizado, camuflado o destruido. friend: bando que no lo ataca
     step(targets) {
       this.ticks++;
       this.updateOrbits();
@@ -917,7 +925,7 @@
       // A los grandes la patrulla no los distrae si no hay un jugador cerca: esperan un rato y se vuelven
       const isHunter = enemy.boss && !targets.some((t) => t.base === undefined && this.gap(enemy, t) < BOSS_HUNT.chase);
       targets.forEach((t) => {
-        if (isHunter && t.base) return;
+        if ((isHunter && t.base) || (t.friend && t.friend === enemy.side)) return;
         const d = this.gap(enemy, t);
         if (d < distance) {
           target = t;
@@ -951,7 +959,7 @@
       } else if (boss.calm > 0) boss.calm--;
       if (isTooFar) boss.linger = 0;
     }
-    // Un blob se acerca flotando, dispara y cada tanto salta: avisa con una marca, desaparece y sale ahí
+    // Un blob se arrastra, suelta alguna burbuja y salta seguido: avisa con una marca, desaparece y sale ahí
     stepBlob(blob, target, distance) {
       const gap = distance || 1;
       if (blob.action) {
@@ -959,36 +967,36 @@
         action.t++;
         this.glide(blob, 0, 0);
         if (action.t < BLOB.jumpTime) return;
-        Object.assign(blob, { x: action.x, z: action.z, vx: 0, vz: 0, action: null, cooldown: 40 });
-        for (let i = 0; i < 12; i++) this.shoot(blob, blob.r + (i * Math.PI) / 6);
+        Object.assign(blob, { x: action.x, z: action.z, vx: 0, vz: 0, action: null, cooldown: 60 });
+        for (let i = 0; i < 8; i++) this.shoot(blob, blob.r + (i * Math.PI) / 4);
         return;
       }
       const near = 30;
-      const wave = Math.sin(this.ticks / 26 + blob.id) * 0.9;
+      const wave = Math.sin(this.ticks / 60 + blob.id) * 0.6;
       const [ux, uz] = [this.wrap(target.x - blob.x) / gap, this.wrap(target.z - blob.z) / gap];
       const push = distance > near ? 1 : -0.4;
-      const speed = blob.speed * (distance > 60 ? 1.7 : 1);
+      const { speed } = blob;
       this.glide(blob, (ux * push - uz * wave) * speed, (uz * push + ux * wave) * speed);
       blob.r = this.aimAt(blob, target, distance);
       this.keepOutside(blob);
       blob.cooldown--;
       if (blob.cooldown <= 0 && distance < 95) {
-        for (let i = -1; i <= 1; i++) this.shoot(blob, blob.r + i * 0.2);
-        blob.cooldown = 74;
+        this.shoot(blob, blob.r);
+        blob.cooldown = 80;
       }
-      if (blob.attackIn > BLOB.jumpEvery || !blob.attackIn) blob.attackIn = Math.round(BLOB.jumpEvery * (0.5 + (blob.id % 3) * 0.2));
+      if (blob.attackIn > BLOB.jumpEvery || !blob.attackIn) blob.attackIn = Math.round(BLOB.jumpEvery * (0.5 + (blob.id % 3) * 0.25));
       if (--blob.attackIn > 0) return;
       blob.attackIn = BLOB.jumpEvery;
       // Cae cerca de donde va a estar su presa, nunca adentro de una zona segura
       const angle = Math.random() * Math.PI * 2;
       const spot = {
-        x: this.wrap(target.x + (target.vx || 0) * BLOB.jumpTime * 0.7 + Math.cos(angle) * 16),
-        z: this.wrap(target.z + (target.vz || 0) * BLOB.jumpTime * 0.7 + Math.sin(angle) * 16)
+        x: this.wrap(target.x + (target.vx || 0) * BLOB.jumpTime * 0.7 + Math.cos(angle) * 6),
+        z: this.wrap(target.z + (target.vz || 0) * BLOB.jumpTime * 0.7 + Math.sin(angle) * 6)
       };
       if (this.isSafe(spot.x, spot.z)) return;
       blob.action = { kind: 'jump', t: 0, ...spot };
       this.events.push({ e: 'attack', id: blob.id, k: 'jump', t: BLOB.jumpTime });
-      this.events.push({ e: 'zone', id: blob.id, k: 'jump', x: round(spot.x), z: round(spot.z), r: 13, t: BLOB.jumpTime, d: blob.zoneDamage });
+      this.events.push({ e: 'zone', id: blob.id, k: 'jump', x: round(spot.x), z: round(spot.z), r: BLOB.splash, t: BLOB.jumpTime, d: blob.zoneDamage });
     }
 
     stepAttack(enemy, target, distance) {
@@ -997,7 +1005,7 @@
         return;
       }
       const { fierce } = enemy;
-      const near = enemy.titan || enemy.rogue === 'tanker' ? 36 : enemy.boss ? 22 : target.planet ? 20 : 6;
+      const near = enemy.near ?? (enemy.titan || enemy.rogue === 'tanker' ? 36 : enemy.boss ? 22 : target.planet ? 20 : 6);
       let dx = this.wrap(target.x - enemy.x) / (distance || 1);
       let dz = this.wrap(target.z - enemy.z) / (distance || 1);
       const aim = this.aimAt(enemy, target, distance);
@@ -1031,7 +1039,7 @@
       });
       const length = Math.hypot(dx, dz) || 1;
       this.glide(enemy, (dx / length) * speed, (dz / length) * speed);
-      enemy.r = aim;
+      this.face(enemy, aim);
       this.keepOutside(enemy);
 
       enemy.cooldown--;
@@ -1055,6 +1063,16 @@
         this.wrap(target.x - enemy.x) + (target.vx || 0) * lead,
         this.wrap(target.z - enemy.z) + (target.vz || 0) * lead
       );
+    }
+    // Mira hacia un ángulo. Con turn dobla despacio, y se le puede ganar la espalda (la última darkship)
+    face(enemy, angle) {
+      const { turn } = enemy;
+      if (!turn) {
+        enemy.r = angle;
+        return;
+      }
+      const diff = Math.atan2(Math.sin(angle - enemy.r), Math.cos(angle - enemy.r));
+      enemy.r += Math.max(-turn, Math.min(turn, diff));
     }
     // Cambia de velocidad de a poco, así doblan en vez de saltar de un rumbo a otro
     glide(enemy, vx, vz) {
@@ -1141,7 +1159,7 @@
       const { action } = boss;
       action.t++;
       if (action.kind === 'charge') {
-        boss.r = action.aim;
+        this.face(boss, action.aim);
         if (action.t > CHARGE_WINDUP) {
           // Toma envión en vez de arrancar de golpe
           const speed = Math.min(2.2, 0.5 + (action.t - CHARGE_WINDUP) * 0.2);
@@ -1157,7 +1175,7 @@
         if (action.t >= CHARGE_WINDUP + 35) boss.action = null;
         return;
       }
-      boss.r = Math.atan2(this.wrap(target.x - boss.x), this.wrap(target.z - boss.z));
+      this.face(boss, Math.atan2(this.wrap(target.x - boss.x), this.wrap(target.z - boss.z)));
       if (action.t > 30 && action.t % 7 === 0) {
         const arms = boss.titan ? 5 : 3;
         for (let arm = 0; arm < arms; arm++) {
@@ -1252,7 +1270,7 @@
       this.applyDamage(enemy, damage * factor);
     }
     applyDamage(enemy, damage) {
-      // floor: vida que no se le puede quitar (las naves negras de la historia: adentro hay alguien)
+      // floor: vida que no se le puede quitar (las darkships de la historia: adentro hay alguien)
       enemy.hp = Math.max(enemy.floor ?? -1, enemy.hp - damage);
       if (enemy.hp > 0) return;
       enemy.hp = 0;
@@ -1286,7 +1304,7 @@
     }
     pull(id, x, z, amount) {
       const enemy = this.enemies[id];
-  if (!enemy || enemy.hp <= 0 || enemy.boss || enemy.rogue === 'blob') return;
+      if (!enemy || enemy.hp <= 0 || enemy.boss || enemy.rogue === 'blob') return;
       if (enemy.state === ORBIT) enemy.state = ATTACK;
       const dx = this.wrap(x - enemy.x);
       const dz = this.wrap(z - enemy.z);

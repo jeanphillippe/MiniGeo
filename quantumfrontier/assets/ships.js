@@ -1076,19 +1076,27 @@ Object.assign(BOSS_TEMPLATES, {
     cockpitColor: 0x9a5aff
   }),
   // La misma silueta que la nave de R.
-  'Sombra de Rhea': {
-    ...SHIP_TEMPLATES.interceptor,
-    scale: 1,
-    core: 0.8,
-    primaryColor: 0x2a2038,
-    secondaryColor: 0x5a3a90,
-    accentColor: 0xb06aff,
-    cockpitColor: 0xe0c0ff
+  // Una nave de entrenamiento: naranja, con aletas grandes para que los alumnos la sigan
+  'Instructor Varo': {
+    ...SHIP_TEMPLATES.scout,
+    scale: 0.9,
+    wingSpan: 7,
+    wingSweep: 0.6,
+    fins: 3,
+    finSize: 2,
+    guns: 4,
+    ring: 1.7,
+    ringThick: 0.2,
+    primaryColor: 0xe8792a,
+    secondaryColor: 0xf2e6d0,
+    accentColor: 0xffd23e,
+    cockpitColor: 0x2b3846
   },
   // Tankers: un casco largo con depósitos a los costados y torretas arriba
   Tanker: TANKER_SHAPE,
   'Tanker blindado': { ...TANKER_SHAPE, turrets: 8, guns: 6, primaryColor: 0xa8662c, secondaryColor: 0x4a4038, accentColor: 0xffa63a, cockpitColor: 0xffd06a },
   'Tanker de guerra': { ...TANKER_SHAPE, turrets: 10, guns: 8, fins: 4, primaryColor: 0x5a6472, secondaryColor: 0x2a2f3a, accentColor: 0xff4a6a, cockpitColor: 0xff8aa0 },
+  // La primera nave de los blobs. Ya no la usan (ver createCell): queda para elegirla en shipeditor.html
   Blob: {
     type: 'tie',
     cockpit: 'sphere',
@@ -1161,7 +1169,7 @@ Object.assign(BOSS_TEMPLATES, {
 const BOSS_SCALE = 2.8;
 const TITAN_SCALE = 5;
 const TANKER_SCALE = 3.5;
-const BLOB_SCALE = 2.1;
+const BLOB_SCALE = 1.7;
 // Naves de la patrulla de la estación, en el orden de PATROL (world.js): blanco y verde agua, como la zona segura
 const PATROL_COLORS = { primaryColor: 0xe8eef4, secondaryColor: 0x1f7a68, accentColor: 0x3dffc0, cockpitColor: 0x0e3a40 };
 const PATROL_TEMPLATES = [
@@ -1175,8 +1183,10 @@ const PATROL_TEMPLATES = [
 function mergeParts(parts) {
   const positions = [];
   const normals = [];
+  const ranges = []; // dónde empieza y termina cada pieza, para poder arrancarla (ver ShipFactory.tear)
   parts.forEach((geometry) => {
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    ranges.push([positions.length, positions.length + flat.attributes.position.array.length]);
     positions.push(...flat.attributes.position.array);
     normals.push(...flat.attributes.normal.array);
   });
@@ -1195,6 +1205,7 @@ function mergeParts(parts) {
   merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   merged.userData.shared = true;
+  merged.userData.ranges = ranges;
   return merged;
 }
 // Caras a partir de anillos de puntos, con aristas marcadas
@@ -1601,6 +1612,7 @@ class ShipFactory {
     geometries.forEach(([role, geometry]) => {
       const mesh = new THREE.Mesh(geometry, materials[role]());
       if (mesh.material.emissive) lit.push(mesh.material);
+      mesh.userData.isPart = true;
       ship.add(mesh);
     });
     const halo = createSprite(glowTexture(), size * 1.7, {
@@ -1633,25 +1645,16 @@ class ShipFactory {
   static create(type) {
     return this.assemble(SHIP_TEMPLATES[type] || SHIP_TEMPLATES.fighter);
   }
-  static createEnemy({ ship, cls, boss, name, side, rogue }, system) {
-    if (rogue === 'blob') {
-      const blob = this.assemble(BOSS_TEMPLATES.Blob);
-      // Gelatina alrededor: late, y no gira con el cuerpo
-      const jelly = new THREE.Group();
-      jelly.add(createSprite(glowTexture(), blob.userData.size * 2.3, { color: 0x9a3cff, opacity: 0.75, additive: true, order: 7, face: true }));
-      jelly.add(createSprite(ringTexture(), blob.userData.size * 1.35, { color: 0x9a4cff, opacity: 0.5, additive: true, order: 8, face: true }));
-      blob.add(jelly);
-      blob.userData.bubble = jelly;
-      return blob;
-    }
+  static createEnemy({ ship, cls, look = cls, boss, name, side, rogue }, system) {
+    if (rogue === 'blob') return createCell(cls);
     if (boss) return this.assemble(BOSS_TEMPLATES[name] || SHIP_TEMPLATES[ship]);
-    const own = ENEMY_TEMPLATES[side || system]?.[cls];
+    const own = ENEMY_TEMPLATES[side || system]?.[look];
     const mesh = this.assemble(own || { ...SHIP_TEMPLATES[ship], ...MERCENARY });
     // Las naves escudadas se reconocen por la burbuja
     if (cls === 'shielded') {
       const bubble = createSprite(ringTexture(), mesh.userData.size * 1.35, {
-        color: 0x6ad0ff,
-        opacity: 0.4,
+        color: side === 'sarn' ? 0xb4ff2e : 0x6ad0ff, // la de los Sarn es una membrana
+        opacity: side === 'sarn' ? 0.28 : 0.4,
         additive: true,
         order: 8,
         face: true
@@ -1680,6 +1683,70 @@ class ShipFactory {
     const color = color3(tint).lerp(color3(0xffffff), data.flash * 0.8);
     data.lit.forEach((material) => material.emissive.copy(color));
   }
+  // ---------- Desgaste ----------
+  // Las piezas de una nave, con su centro. La primera vez deja de compartir la geometría con las demás de su modelo
+  static piecesOf(ship) {
+    if (ship.userData.pieces) return ship.userData.pieces;
+    const pieces = [];
+    ship.children.forEach((mesh) => {
+      if (!mesh.userData.isPart) return;
+      const { ranges = [] } = mesh.geometry.userData;
+      mesh.geometry = mesh.geometry.clone();
+      mesh.geometry.userData = {};
+      const { array } = mesh.geometry.attributes.position;
+      ranges.forEach(([from, to]) => {
+        const center = [0, 0, 0];
+        for (let i = from; i < to; i++) center[i % 3] += array[i];
+        const middle = center.map((sum) => (sum * 3) / (to - from));
+        // Lo más grande es el casco: se quema, pero no se cae
+        let wide = 0;
+        for (let i = from; i < to; i += 3) wide = Math.max(wide, Math.hypot(array[i] - middle[0], array[i + 2] - middle[2]));
+        pieces.push({ mesh, from, to, center: middle, isHull: wide > ship.userData.size * 0.24 });
+      });
+    });
+    ship.userData.pieces = pieces;
+    return pieces;
+  }
+  // Arranca piezas: las borra de la nave y devuelve cada una como malla suelta, en coordenadas de la nave
+  static pluck(ship, list) {
+    ship.userData.pieces = this.piecesOf(ship).filter((piece) => !list.includes(piece));
+    return list.map(({ mesh, from, to, center }) => {
+      const geometry = new THREE.BufferGeometry();
+      const { position, normal, uv } = mesh.geometry.attributes;
+      const spots = position.array.slice(from, to);
+      for (let i = 0; i < spots.length; i++) spots[i] -= center[i % 3];
+      geometry.setAttribute('position', new THREE.BufferAttribute(spots, 3));
+      geometry.setAttribute('normal', new THREE.BufferAttribute(normal.array.slice(from, to), 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uv.array.slice((from / 3) * 2, (to / 3) * 2), 2));
+      position.array.fill(0, from, to); // triángulos sin tamaño: no se dibujan
+      position.needsUpdate = true;
+      const piece = new THREE.Mesh(geometry, mesh.material.clone());
+      piece.position.set(...center);
+      return piece;
+    });
+  }
+  // Lo que está a menos de reach de un punto [x, z]
+  static tear(ship, [x, z], reach) {
+    const near = this.piecesOf(ship).filter(({ center, isHull }) => !isHull && Math.hypot(center[0] - x, center[2] - z) < reach);
+    this.char(ship);
+    return this.pluck(ship, near);
+  }
+  // Una etapa de desgaste: pierde una de cada cinco piezas de afuera y se oscurece
+  static wear(ship, stages = 1) {
+    const { size } = ship.userData;
+    const lost = [];
+    for (let i = 0; i < stages; i++) {
+      const outer = this.piecesOf(ship).filter(({ center, isHull }) => !isHull && Math.hypot(center[0], center[2]) > size * 0.14);
+      const count = Math.max(1, Math.round(outer.length * 0.2));
+      const list = outer.sort(() => Math.random() - 0.5).slice(0, count);
+      lost.push(...this.pluck(ship, list));
+      this.char(ship);
+    }
+    return lost;
+  }
+  static char(ship) {
+    ship.children.forEach((mesh) => mesh.userData.isPart && mesh.material.color.lerp(color3(0x14100e), 0.2));
+  }
   // power: 0 a 1, cuánto empujan los motores
   static setThrust(ship, power) {
     ship.userData.flames.forEach((flame) => {
@@ -1690,6 +1757,98 @@ class ShipFactory {
       flame.position.z -= length * 0.42;
     });
   }
+}
+// ---------- Blob ----------
+// Una célula blanda: la membrana ondula, y adentro flotan el núcleo y unas gotas. Se mueve sola: solo hay que pasarle el tiempo
+const CELL_COLORS = {
+  shielded: [0x7a3cff, 0xd9a8ff, 0xff7ae0],
+  light: [0xc23cff, 0xffa8f4, 0xffd06a],
+  armored: [0x3c5cff, 0xa8d0ff, 0x7affd8]
+};
+const cellGeometry = () => cached('cell', () => Object.assign(new THREE.IcosahedronGeometry(1, 5), { userData: { shared: true } }));
+function cellMaterial(core, rim, { reach, solid, side = THREE.FrontSide }) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      time: { value: 0 },
+      reach: { value: reach }, // cuánto se deforma
+      solid: { value: solid }, // opacidad del centro
+      core: { value: color3(core) },
+      rim: { value: color3(rim) },
+      flash: { value: new THREE.Color(0) }
+    },
+    vertexShader: `
+      uniform float time; uniform float reach;
+      varying vec3 vNormal; varying vec3 vSpot;
+      float wave(vec3 p) {
+        return sin(p.x * 2.6 + time * 1.7) * 0.5 + sin(p.z * 3.1 - time * 1.3 + p.x * 1.4) * 0.35 + sin(p.y * 4.0 + time * 2.1 + p.z * 2.0) * 0.25;
+      }
+      void main() {
+        vec3 n = normalize(position);
+        float h = wave(n);
+        vec3 a = normalize(cross(n, abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+        vec3 b = cross(n, a);
+        float da = wave(normalize(n + a * 0.05)) - h;
+        float db = wave(normalize(n + b * 0.05)) - h;
+        vNormal = normalize(normalMatrix * normalize(n - (a * da + b * db) * reach * 14.0));
+        vSpot = n;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(n * (1.0 + h * reach), 1.0);
+      }`,
+    fragmentShader: `
+      uniform float time; uniform float solid;
+      uniform vec3 core; uniform vec3 rim; uniform vec3 flash;
+      varying vec3 vNormal; varying vec3 vSpot;
+      void main() {
+        float edge = 1.0 - abs(vNormal.z);
+        float glint = pow(max(0.0, dot(vNormal, normalize(vec3(-0.45, 0.6, 0.66)))), 26.0);
+        float drops = smoothstep(0.72, 0.9, sin(vSpot.x * 9.0 + time * 0.6) * sin(vSpot.z * 8.0 - time * 0.5) * sin(vSpot.y * 7.0 + 1.3));
+        vec3 color = mix(core, rim, pow(edge, 1.7)) + rim * drops * 0.35 + glint * 0.9 + flash * 0.7;
+        gl_FragColor = vec4(color, clamp(solid + pow(edge, 1.5) * 0.75 + glint + drops * 0.2, 0.0, 1.0));
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side
+  });
+}
+function createCell(cls) {
+  const [skin, rim, heart] = CELL_COLORS[cls] ?? CELL_COLORS.shielded;
+  const cell = new THREE.Group();
+  const size = 9;
+  const add = (radius, order, ...looks) => {
+    const mesh = new THREE.Mesh(cellGeometry(), cellMaterial(...looks));
+    mesh.scale.set(radius, radius * 0.72, radius);
+    mesh.renderOrder = order;
+    cell.add(mesh);
+    return mesh;
+  };
+  const drops = [0.95, 0.7, 0.55].map((radius, i) => {
+    const drop = add(radius, 3 + i, rim, 0xffffff, { reach: 0.06, solid: 0.35 });
+    drop.userData.turn = i * 2.1;
+    return drop;
+  });
+  const nucleus = add(1.75, 6, heart, 0xffffff, { reach: 0.14, solid: 0.75 });
+  const skinMesh = add(size / 2, 7, skin, rim, { reach: 0.11, solid: 0.34 });
+  const halo = createSprite(glowTexture(), size * 1.9, { color: skin, opacity: 0.22, additive: true, y: -1.5, order: -300 });
+  cell.add(halo);
+  const parts = [...drops, nucleus, skinMesh];
+  const seed = Math.random() * 40;
+  cell.userData = {
+    halo,
+    flames: [],
+    lit: [{ emissive: skinMesh.material.uniforms.flash.value }, { emissive: nucleus.material.uniforms.flash.value }],
+    light: rim,
+    size,
+    flash: 0,
+    tint: 0,
+    live(time) {
+      parts.forEach((part, i) => (part.material.uniforms.time.value = time + seed + i * 3));
+      drops.forEach((drop, i) => {
+        const turn = drop.userData.turn + time * (0.35 + i * 0.12);
+        drop.position.set(Math.cos(turn) * (2.5 - i * 0.2), Math.sin(turn * 1.7) * 0.6, Math.sin(turn) * (2.3 - i * 0.3));
+      });
+      nucleus.position.set(Math.sin(time * 0.7 + seed) * 0.8, 0, Math.cos(time * 0.9 + seed) * 0.7);
+    }
+  };
+  return cell;
 }
 // Aro difuso: ondas expansivas y escudos
 const ringTexture = () =>

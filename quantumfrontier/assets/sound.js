@@ -410,7 +410,7 @@ class Director {
       this.winUntil = 0;
     }
     const isFlying = game.landingState === 'none';
-    // La nave negra del tutorial no figura en ningún lado, pero la música sí la conoce
+    // La darkship del tutorial no figura en ningún lado, pero la música sí la conoce
     if (game.saga.menace) {
       this.lastBoss = now;
       foes = Math.max(foes, 4);

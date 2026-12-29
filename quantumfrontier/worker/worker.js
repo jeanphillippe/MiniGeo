@@ -3,7 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import '../assets/world.js'; // el mismo mundo que usa el juego en modo solo
 
-const { World, SYSTEMS, TYPE_LIST } = globalThis.QFWorld;
+const { World, SYSTEMS, SIDES, TYPE_LIST } = globalThis.QFWorld;
 const STEP = 1000 / 60;
 const EPOCH = Date.UTC(2026, 11, 1); // debe coincidir con NetClient.worldTicks()
 const TICK_MS = 100; // cada cuánto se envía el estado de los enemigos
@@ -45,6 +45,7 @@ export class Room extends DurableObject {
       joined: false,
       state: { x: 0, z: 0, r: 0, h: 0 },
       hidden: false, // aterrizado o camuflado: los enemigos no lo atacan
+      friend: null, // bando de Vharok que no lo ataca, mientras lleva una de sus crías
       damageLeft: MAX_DAMAGE_PER_SECOND,
       ship: 'player',
       user: '',
@@ -127,6 +128,7 @@ export class Room extends DurableObject {
     } else if (msg.t === 's' && player.joined) {
       player.state = state;
       player.hidden = msg.l === 1;
+      player.friend = Object.hasOwn(SIDES, msg.b ?? '') ? msg.b : null;
       this.applyActions(player, msg);
       const c = Math.round(number(msg.c, 0, 1e12)); // hora de quien envía, para medir cómo varía la señal
       this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 99)), c }, ws);
@@ -174,11 +176,12 @@ export class Room extends DurableObject {
     const { world } = this;
     const now = Math.floor((Date.now() - EPOCH) / STEP);
     if (now - world.ticks > MAX_STEPS) world.ticks = now - MAX_STEPS;
-    const targets = this.joined().map(({ id, state, hidden }) => ({
+    const targets = this.joined().map(({ id, state, hidden, friend }) => ({
       id,
       x: state.x,
       z: state.z,
-      active: state.h > 0 && !hidden
+      active: state.h > 0 && !hidden,
+      friend
     }));
     while (world.ticks < now) world.step(targets);
     const e = world.packChanges();

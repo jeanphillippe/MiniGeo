@@ -916,7 +916,8 @@ class NetClient {
       z: +position.z.toFixed(1),
       r: +rotation.y.toFixed(2),
       h: Math.ceil((this.game.player.health / this.game.stats.health) * 1000), // milésimas de la vida máxima
-      l: this.game.isTargetable() ? 0 : 1
+      l: this.game.isTargetable() ? 0 : 1,
+      ...(this.game.saga.friend && { b: this.game.saga.friend }) // bando que no lo ataca
     };
   }
 
@@ -1506,7 +1507,7 @@ class Progress {
     this.conquered = []; // planetas con el jefe vencido: se puede aterrizar aunque vuelva la guardia
     this.market = null; // lo que vende el refugio: { system, until, items }
     this.mission = null; // trabajo en curso: { id, planet, done }
-    this.saga = { chapter: 0, step: 0 }; // por dónde va la historia (SAGA, en story.js)
+    this.saga = { chapter: 0, step: 0, version: SAGA_VERSION, back: null, again: [] }; // por dónde va la historia (SAGA, en story.js). back: adónde volver si está repitiendo un capítulo
   }
   static load() {
     let data;
@@ -1554,7 +1555,15 @@ class Progress {
     progress.conquered = names(data.conquered);
     // Las partidas anteriores empiezan la historia nueva desde el principio, con todo lo que ya tenían
     const chapter = number(data.saga?.chapter, SAGA.length);
-    progress.saga = { chapter, step: number(data.saga?.step, (SAGA[chapter]?.steps.length ?? 1) - 1) };
+    const place = (index, step) => number(step, (SAGA[index]?.steps.length ?? 1) - 1);
+    progress.saga = { chapter, step: place(chapter, data.saga?.step), version: SAGA_VERSION, back: null, again: names(data.saga?.again) };
+    const { back } = data.saga ?? {};
+    if (back && Number.isFinite(back.chapter)) {
+      const from = number(back.chapter, SAGA.length);
+      progress.saga.back = { chapter: from, step: place(from, back.step) };
+    }
+    // Cambiaron los pasos de los capítulos desde Vesper: el que estaba a medias empieza de nuevo
+    if (data.saga?.version !== SAGA_VERSION && chapter >= SAGA.findIndex(({ again }) => again)) progress.saga.step = 0;
     if (data.mission && Progress.findMission(data.mission)) {
       progress.mission = { id: data.mission.id, planet: data.mission.planet, done: number(data.mission.done, 1000) };
     }
@@ -1748,13 +1757,15 @@ class PlanetMenu {
     ]);
     this.show(tab);
   }
-  openHaven() {
+  openHaven(tab = 'market') {
     this.setTabs([
+      ...(tab === 'story' ? [['story', 'Historia']] : []),
       ['market', 'Mercado'],
       ['workshop', 'Taller'],
       ['loadout', 'Equipo'],
-      ['book', 'Diario']
+      ...(tab === 'story' ? [] : [['book', 'Diario']])
     ]);
+    this.show(tab);
   }
   // Artefactos de más nivel que los del sistema. Quedan guardados: salir y volver a entrar no los cambia
   marketRows() {
@@ -1866,8 +1877,8 @@ class Enemy {
     this.data = data;
     this.id = data.id;
     // Fuera de Helios las guardias tienen aspecto y nombre propios
-    this.name = (!data.boss && data.rogue !== 'blob' && ENEMY_TEMPLATES[data.side || system]?.[data.cls].name) || data.name;
-    this.hitRadius = data.titan ? 15 : data.rogue === 'tanker' ? 13 : data.rogue === 'blob' ? 6 : data.boss ? 8 : 3;
+    this.name = (!data.boss && data.rogue !== 'blob' && ENEMY_TEMPLATES[data.side || system]?.[data.look ?? data.cls].name) || data.name;
+    this.hitRadius = data.titan ? 15 : data.rogue === 'tanker' ? 13 : data.rogue === 'blob' ? 7 : data.boss ? 8 : 3;
     this.windup = 0; // pasos que faltan para que el jefe embista
     this.dash = 0; // pasos que le quedan de embestida
     this.numbers = null; // daño acumulado que todavía no se mostró
@@ -1875,6 +1886,8 @@ class Enemy {
     this.mesh.position.set(data.x, 5, data.z);
     if (data.boss) this.mesh.scale.setScalar(data.titan ? TITAN_SCALE : data.rogue === 'tanker' ? TANKER_SCALE : BOSS_SCALE);
     if (data.rogue === 'blob') this.mesh.scale.setScalar(BLOB_SCALE);
+    this.worn = 0; // etapas de desgaste (jefes de Vharok)
+    this.scars = []; // de dónde sale humo: [x, z] en coordenadas de la nave
     this.leap = 0; // pasos que faltan para que el blob aparezca en la marca
   }
   get health() {
@@ -1883,20 +1896,48 @@ class Enemy {
   get attacking() {
     return this.data.state === 1;
   }
-  // Un blob late, sale chico del agujero y se encoge antes de saltar
+  // Un blob respira, sale chico del agujero, se estira hacia donde va y se aplasta antes de saltar. Al caer rebota
   wobble() {
     const { data, mesh } = this;
     const time = performance.now() / 1000 + data.id;
+    const { leapTime = 1 } = this;
     const born = Math.min(1, 0.15 + Math.hypot(data.x - data.planet.x, data.z - data.planet.z) / 70);
-    if (this.leap > 0) this.leap--;
-    const shrink = this.leap > 0 ? Math.max(0.12, (this.leap - 20) / 42) : 1;
-    const size = BLOB_SCALE * born * shrink;
-    mesh.scale.set(size * (1 + 0.09 * Math.sin(time * 5)), size * (1 + 0.12 * Math.sin(time * 4 + 2)), size * (1 - 0.09 * Math.sin(time * 5)));
+    if (this.leap > 0) {
+      this.leap--;
+      if (this.leap === 0) this.land = 26;
+    } else if (this.land > 0) this.land--;
+    // En el primer tercio del salto se junta; después no está
+    const gone = this.leap > 0 ? Math.max(0.001, 1 - (leapTime - this.leap) / (leapTime * 0.36)) : 1;
+    const bounce = this.land > 0 ? Math.sin((26 - this.land) * 0.42) * (this.land / 26) * 0.35 : 0;
+    const breath = 0.05 * Math.sin(time * 2.2);
+    const size = BLOB_SCALE * born * gone;
+    mesh.scale.set(size * (1 + breath + bounce), size * (1 - breath - bounce), size * (1 - breath * 0.5 + bounce));
+    mesh.userData.live(time);
+  }
+  // Los jefes de Vharok se van rompiendo: con menos vida pierden piezas, se queman y echan humo
+  updateWear() {
+    const { data, mesh, scars } = this;
+    const life = data.hp / data.maxHp;
+    if (this.worn && life > 0.97 && !this.isLast) game.renewEnemy(this);
+    const stage = [0.84, 0.66, 0.48, 0.3, 0.14].filter((limit) => life < limit).length;
+    if (stage > this.worn) game.wearEnemy(this, stage - this.worn);
+    this.worn = Math.max(this.worn, stage);
+    if (!scars.length || game.tick % 3) return;
+    const [x, z] = scars[Math.floor(Math.random() * scars.length)];
+    const size = mesh.scale.x;
+    const { r } = data;
+    const spot = { x: mesh.position.x + (Math.cos(r) * x + Math.sin(r) * z) * size, y: 7, z: mesh.position.z + (Math.cos(r) * z - Math.sin(r) * x) * size };
+    game.addSmoke(spot, game.tick % 9 ? 0x5a5550 : 0xff7a2a, 1.6 + size * 0.45);
+    if (stage >= 4 && game.tick % 48 === 0) {
+      const angle = Math.random() * Math.PI * 2;
+      game.flashBolt(spot, { x: spot.x + Math.cos(angle) * size * 3, y: 6, z: spot.z + Math.sin(angle) * size * 3 }, 0.18, 0xffb45a, 8);
+    }
   }
   // smooth: en cooperativo las posiciones llegan 10 veces por segundo y hay que suavizarlas
   // near: lleva una posición del mapa al lado más cercano a la nave propia
   update(smooth, near) {
     const { data, mesh } = this;
+    if (this.isLast && data.hp <= 0) return; // su final lo dibuja missions.js
     const appeared = !mesh.visible && data.hp > 0;
     mesh.visible = data.hp > 0;
     if (!mesh.visible) {
@@ -1911,6 +1952,7 @@ class Enemy {
     if (data.rogue === 'blob') this.wobble();
     const turn = data.r - mesh.rotation.y;
     mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.25;
+    if (this.wears || (data.side && data.boss)) this.updateWear();
     if (this.windup > 0 && --this.windup === 0) this.dash = 35;
     else if (this.dash > 0) this.dash--;
     ShipFactory.setThrust(mesh, this.attacking ? 0.7 : 0.35);
@@ -2221,6 +2263,7 @@ class SpaceShooter {
     this.enemyBullets = [];
     this.zones = [];
     this.lanes = [];
+    this.debris = [];
     this.artifacts = [];
     this.mines = [];
     this.charges = [];
@@ -2304,7 +2347,7 @@ class SpaceShooter {
     if (!this.saga.canLand(planet)) return false;
     if (isStation) return true;
     if (!body) return false;
-    if (this.progress.conquered.includes(body.config.name)) return true;
+    if (this.progress.conquered.includes(body.config.name) || this.saga.isGuest(body.config.name)) return true;
     return this.world.enemies.every((enemy) => enemy.planet !== body || enemy.hp <= 0);
   }
   // Nombre sobre las naves de otros jugadores, en verde los del grupo
@@ -2463,7 +2506,15 @@ class SpaceShooter {
     this.setText('takeOffBtn', isStation ? 'Salir' : 'Despegar');
     this.progress.save();
     this.collectMission(name, isStation);
-    if (this.landingTarget.isHaven) this.planetMenu.openHaven();
+    if (this.landingTarget.isHaven) {
+      const scene = this.saga.docked();
+      this.planetMenu.openHaven(scene ? 'story' : 'market');
+      this.setAction(scene?.action);
+      if (scene) {
+        this.setText('chapterTitle', scene.title);
+        this.typeWriter(scene.text.join('\n\n'), 'dialogueText');
+      }
+    }
     else if (isStation) {
       const scene = this.saga.docked();
       if (!scene) {
@@ -2520,6 +2571,7 @@ class SpaceShooter {
     this.landingStartTime = Date.now();
     this.takeoffDirection = this.findSafeTakeoffDirection(this.landingTarget);
     this.audioManager.playTakeoff();
+    if (this.landingTarget.isHaven) this.saga.leftHaven();
     if (this.landingTarget.isStation) return;
     this.saga.tookOff();
     this.setInitialWaypoint(0);
@@ -2705,6 +2757,7 @@ class SpaceShooter {
     this.updateZones();
     this.updatePools();
     this.updateLanes();
+    this.updateDebris();
     this.updateArtifacts();
     this.updateMines();
     this.updateCharges();
@@ -2920,9 +2973,9 @@ class SpaceShooter {
     if (keys.KeyA || keys.ArrowLeft || touchControls.moveX < -0.3) moveX -= 1;
     if (keys.KeyD || keys.ArrowRight || touchControls.moveX > 0.3) moveX += 1;
     this.updateCruise(moveX || moveZ);
-    if (this.saga.holdsSpeed) this.cruise = 0;
+    if (this.saga.holdsSpeed || this.saga.drag < 1) this.cruise = 0;
     const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
-    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise);
+    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag;
     if (moveX || moveZ) {
       const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
       this.playerVelocity.x += moveX * acceleration;
@@ -3749,6 +3802,7 @@ class SpaceShooter {
     if (this.fireWeapon(weapon) === false) return;
     this.audioManager.playWeapon(weapon);
     if (this.has('echo') && DOUBLE_KINDS.includes(weapon.kind) && Math.random() < 0.3) this.fireWeapon(weapon);
+    if (weapon.damage) this.lastShot = this.tick;
     this.quietTicks = 0;
     this.player.energy -= cost;
     this.nextShot[id] = this.tick + Math.max(1, Math.round(this.cooldownOf(weapon)));
@@ -3816,7 +3870,14 @@ class SpaceShooter {
     let edge = 1;
     if (enemy.health > enemy.data.maxHp * 0.75) edge += stats.first;
     if (this.playerShip.position.distanceTo(enemy.mesh.position) < 26 + enemy.hitRadius) edge += stats.close;
+    this.saga.betray(enemy);
     let against = 1 / (1 + LEVEL_GAP.dealt * this.levelGap(enemy.data.level));
+    // La última darkship: mientras le queden partes, el casco casi no lo siente
+    if (enemy.guard) {
+      against *= enemy.guard;
+      if (this.tick >= (this.guardNotice ?? 0)) this.showNotification('El casco aguanta: rompe primero sus partes');
+      this.guardNotice = this.tick + 600;
+    }
     // A los jefes y al Tanker hay que salir a pelearlos: dispararles desde la zona segura casi no les hace nada
     if (enemy.data.boss && !enemy.data.local && this.world.isSafe(this.playerShip.position.x, this.playerShip.position.z)) {
       against *= 0.12;
@@ -4045,6 +4106,7 @@ class SpaceShooter {
     this.flashArea(position, 30, isLinked ? 0x5cc8ff : 0x9a4cff, 40);
     this.damagePlayer((this.stats.health + this.stats.shield) * (isLinked ? data.slip : data.crash), 'Agujero negro', 'energy');
     this.showNotification(isLinked ? 'Saliste por el otro agujero' : 'El agujero negro te escupió', true);
+    this.saga.fell(data);
   }
   // Lejos del combate la nave acelera sola: las distancias son grandes y así no se hacen largas
   updateCruise(isMoving) {
@@ -4061,7 +4123,7 @@ class SpaceShooter {
         ({ health, attacking, mesh }) => health > 0 && mesh.position.distanceTo(position) < (attacking ? 150 : 95)
       );
     this.cruise = Math.max(0, Math.min(1, this.cruise + (isBusy ? -0.035 : 0.014)));
-    const zoom = 1 - 0.13 * this.cruise;
+    const zoom = Math.min(this.saga.lens?.zoom ?? 1, 1 - 0.13 * this.cruise);
     if (Math.abs(zoom - this.camera.zoom) > 0.0005) this.setZoom(zoom);
   }
   // Vida de la nave aunque nadie la toque: flota, se balancea y destella. Al doblar se inclina
@@ -4103,7 +4165,7 @@ class SpaceShooter {
 
   getTargets() {
     const { x, z } = this.playerShip.position;
-    const targets = [{ id: 'me', x, z, active: this.isTargetable() }];
+    const targets = [{ id: 'me', x, z, active: this.isTargetable(), friend: this.saga.friend }];
     this.allies.forEach((ally, index) => {
       targets.push({ id: `a${index}`, x: ally.mesh.position.x, z: ally.mesh.position.z, active: ally.health > 0 });
     });
@@ -4124,7 +4186,7 @@ class SpaceShooter {
       enemy.attack = { kind: event.k, until: this.tick + event.t + 40 };
       this.audioManager.play('warn', { at: event.x === undefined ? enemy.mesh.position : event, volume: 0.6, rate: event.k === 'charge' ? 0.75 : 1 });
       if (event.k === 'jump') {
-        enemy.leap = event.t;
+        enemy.leap = enemy.leapTime = event.t;
         this.audioManager.play('blink', { at: enemy.mesh.position, volume: 0.7, rate: 0.6 });
       }
       if (event.k === 'charge') {
@@ -4193,6 +4255,12 @@ class SpaceShooter {
     this.eventLogger.logEnemyDefeated(enemy);
     if (['blob', 'tanker'].includes(enemy.data.rogue)) {
       this.rewardRogue(enemy, position);
+      return;
+    }
+    if (enemy.isLast) {
+      // La última darkship no es de ningún planeta: deja lo mejor y nada más
+      this.createArtifact(position, 'scrap', scrap * 3);
+      [-14, 0, 14].forEach((x) => this.createArtifact(position.clone().add(new THREE.Vector3(x, 0, 12)), 'artifact', 0, Artifacts.create({ danger: level, source: 'titan', luck: stats.loot, sure: true })));
       return;
     }
     this.createArtifact(position, 'scrap', scrap);
@@ -4371,7 +4439,9 @@ class SpaceShooter {
     const mark = createArea(r * 1.25, color, 0.1);
     mark.position.set(x, 1, z);
     mark.renderOrder = -200;
-    const body = createSprite(orbTexture(color), 1, { additive: true, order: 120, face: true });
+    // El salto de un blob no cae del cielo: un aro se cierra sobre el lugar donde va a aparecer
+    const isJump = k === 'jump';
+    const body = isJump ? createSprite(ringTexture(), 1, { color: 0xe2a8ff, additive: true, order: -190, y: 1.5 }) : createSprite(orbTexture(color), 1, { additive: true, order: 120, face: true });
     this.scene.add(mark, body);
     const origin = enemy.mesh.position.clone();
     const source = `${QFWorld.ATTACKS[k].name} de ${enemy.name}`;
@@ -4381,6 +4451,7 @@ class SpaceShooter {
       mark,
       body,
       isStorm,
+      isJump,
       color,
       x,
       z,
@@ -4397,7 +4468,7 @@ class SpaceShooter {
   updateZones() {
     this.zones = this.zones.filter((zone) => {
       zone.life--;
-      const { mark, body, isStorm, x, z, radius, origin } = zone;
+      const { mark, body, isStorm, isJump, x, z, radius, origin } = zone;
       const progress = 1 - zone.life / zone.total;
       // La marca se intensifica de forma pareja hasta el impacto, sin parpadear
       mark.material.opacity = 0.32 + 0.66 * progress * progress;
@@ -4414,6 +4485,15 @@ class SpaceShooter {
             zone.color,
             9
           );
+        }
+      } else if (isJump) {
+        body.position.set(x, 1.5, z);
+        body.scale.setScalar(radius * (2.7 - 1.1 * progress));
+        body.material.opacity = 0.35 + 0.65 * progress;
+        if (zone.life % 3 === 0) {
+          // Burbujas que se juntan en el centro
+          const angle = Math.random() * Math.PI * 2;
+          this.fx.emit(x + Math.sin(angle) * radius, z + Math.cos(angle) * radius, { angle: angle + Math.PI, speed: radius / 34, life: 30, drag: 1, size: 1.6, color: 0xd9a8ff });
         }
       } else {
         const height = 5 + Math.sin(progress * Math.PI) * 34;
@@ -5078,6 +5158,59 @@ class SpaceShooter {
     });
   }
 
+  // Piezas que se desprenden de una nave y flotan hasta apagarse
+  shedPieces(pieces, mesh) {
+    const { x, z } = mesh.position;
+    pieces.slice(0, 26).forEach((piece) => {
+      const local = piece.position.clone().multiplyScalar(mesh.scale.x).applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      piece.position.set(x + local.x, 5 + local.y, z + local.z);
+      piece.rotation.y = mesh.rotation.y;
+      piece.scale.setScalar(mesh.scale.x);
+      const away = Math.hypot(local.x, local.z) || 1;
+      const speed = 0.12 + Math.random() * 0.22;
+      this.scene.add(piece);
+      this.debris.push({ mesh: piece, vx: (local.x / away) * speed, vz: (local.z / away) * speed, spin: (Math.random() - 0.5) * 0.07, roll: (Math.random() - 0.5) * 0.06, size: mesh.scale.x, life: 200 + Math.random() * 90 });
+    });
+  }
+  updateDebris() {
+    this.debris = this.debris.filter((item) => {
+      const { mesh } = item;
+      item.life--;
+      mesh.position.x += item.vx;
+      mesh.position.z += item.vz;
+      item.vx *= 0.99;
+      item.vz *= 0.99;
+      mesh.rotation.y += item.spin;
+      mesh.rotation.x += item.roll;
+      mesh.scale.setScalar(item.size * Math.min(1, item.life / 70));
+      if (item.life > 0) return true;
+      this.removeMesh(mesh);
+      return false;
+    });
+  }
+  wearEnemy(enemy, stages) {
+    const { mesh, scars } = enemy;
+    const pieces = ShipFactory.wear(mesh, stages);
+    pieces.slice(0, 3).forEach(({ position }) => scars.push([position.x * 0.7, position.z * 0.7]));
+    this.shedPieces(pieces, mesh);
+    this.createExplosion(mesh.position, 5 + mesh.scale.x * 1.4, 0xff7a2a);
+    this.audioManager.playExplosion(1.3, mesh.position);
+  }
+  // Volvió entero: otra nave nueva
+  renewEnemy(enemy) {
+    const { mesh, data } = enemy;
+    enemy.mesh = ShipFactory.createEnemy(data, this.world.id);
+    enemy.mesh.scale.copy(mesh.scale);
+    enemy.mesh.position.copy(mesh.position);
+    enemy.mesh.rotation.copy(mesh.rotation);
+    enemy.worn = 0;
+    enemy.scars = [];
+    this.scene.add(enemy.mesh);
+    const at = this.scenery.indexOf(mesh);
+    if (at >= 0) this.scenery[at] = enemy.mesh;
+    this.removeMesh(mesh);
+  }
+
   createLane(enemy, angle, windup) {
     const length = 78;
     const lane = createArea(1, 0xff5a2a, 0.1, 'lane');
@@ -5148,7 +5281,7 @@ class SpaceShooter {
   }
 
   updateBossHUD(x, z) {
-    const isShown = (e) => (e.data.boss || e.data.rogue === 'blob') && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.data.titan ? 230 : e.data.rogue === 'tanker' ? 190 : 150);
+    const isShown = (e) => (e.data.boss || e.data.rogue === 'blob') && e.health > 0 && this.world.gap(e.data, { x, z }) < (e.isLast ? 420 : e.data.titan ? 230 : e.data.rogue === 'tanker' ? 190 : 150);
     // Con más de uno cerca, el que está más próximo
     const boss = this.enemies.filter(isShown).sort((a, b) => this.world.gap(a.data, { x, z }) - this.world.gap(b.data, { x, z }))[0];
     this.isBossNear = Boolean(boss);
@@ -5186,7 +5319,7 @@ class SpaceShooter {
     this.charges = [];
     this.fx.clear();
     this.setZoom(1);
-    const lists = ['allies', 'bullets', 'enemyBullets', 'lanes', 'pools', 'artifacts', 'mines', 'clouds'];
+    const lists = ['allies', 'debris', 'bullets', 'enemyBullets', 'lanes', 'pools', 'artifacts', 'mines', 'clouds'];
     [...lists, 'empBursts', 'explosions', 'flashes'].forEach((list) => {
       this[list].forEach((item) => this.removeMesh(item.mesh));
       this[list] = [];

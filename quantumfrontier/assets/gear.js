@@ -842,15 +842,24 @@ class Book {
     if (!saga.isPrologue || saga.step?.do === 'land') {
       const goal = saga.goal ? `${saga.goal.text}.` : 'No queda ningún nombre por tachar.';
       rows.push(node('div', 'log-card', node('h3', '', 'Bitácora de Rhea'), node('p', 'log-goal', goal), ...saga.advice().map((tip) => node('p', '', tip))));
+      if (place.back) {
+        const button = node('button', 'chapter-again', 'Dejar este capítulo y seguir donde estabas');
+        button.addEventListener('click', () => {
+          saga.stopReplay();
+          menu.render();
+        });
+        rows.push(button);
+      }
     } else rows.push(menu.note('La bitácora de Rhea aparece aquí al terminar la escolta.'));
     Object.entries(QFWorld.SYSTEMS)
       .sort(([a], [b]) => SAGA.findIndex(({ system }) => system === a) - SAGA.findIndex(({ system }) => system === b))
       .forEach(([id, { name, planets }]) => {
-        const past = SAGA.filter((item, i) => item.system === id && i < place.chapter);
+        const past = SAGA.filter((item, i) => item.system === id && i < saga.reached);
         const extra = planets.filter((planet) => visited.includes(Book.flagOf(planet.name)) && !SAGA.some((item) => item.planet === planet.name));
         if (!past.length && !extra.length) return;
         rows.push(node('h3', 'chapter-part', name));
-        past.forEach(({ title, planet, log, steps }) => {
+        past.forEach((item) => {
+          const { title, planet, log, steps, again } = item;
           const lines = steps.flatMap(({ start = [], flyby = [], lines: said = [], done = [], midway = [], arrive = [], aboard }) => [
             ...start,
             ...flyby,
@@ -860,7 +869,18 @@ class Book {
             ...arrive,
             ...(Array.isArray(aboard) ? aboard : [])
           ]);
-          rows.push(chapter(`${title} (${planet})`, node('p', '', log), ...lines.map((line) => node('p', 'said', Saga.quote(line)))));
+          const card = chapter(`${title} (${planet})`, node('p', '', log), ...lines.map((line) => node('p', 'said', Saga.quote(line))));
+          // Los capítulos con misiones nuevas se pueden volver a jugar
+          if (again) {
+            const button = node('button', 'chapter-again', 'Volver a jugar');
+            button.disabled = Boolean(place.back) || saga.isBusy;
+            button.addEventListener('click', () => {
+              saga.replay(SAGA.indexOf(item));
+              menu.render();
+            });
+            card.append(button);
+          }
+          rows.push(card);
         });
         extra.forEach(({ name: planet }) => rows.push(chapter(`${STORIES[planet].title} (${planet})`, ...STORIES[planet].text.map((line) => node('p', '', line)))));
       });

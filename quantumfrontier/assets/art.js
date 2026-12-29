@@ -153,6 +153,8 @@ class Backdrop {
       heading: { value: new THREE.Vector2(0, 1) }, // hacia dónde va el salto entre sistemas, en la pantalla
       warp: { value: 0 }, // 0 a 1: cuánto se estira todo en esa dirección
       eye: EYE,
+      inside: { value: 1 }, // en el pase a la cabina: 0 el cielo de siempre, 1 el que rodea la nave
+      haze: { value: 0 }, // y cuánto se desenfoca mientras tanto: lee copias más chicas de la textura, no cuesta nada
       yaw: { value: 0 }, // desde la cabina: hacia dónde se mira, y los lados de la pantalla en el espacio
       eyeRight: { value: new THREE.Vector3() },
       eyeUp: { value: new THREE.Vector3() },
@@ -169,37 +171,39 @@ class Backdrop {
         // Dos capas de nubes a distinta profundidad, con vacíos negros entre ellas
         fragmentShader: `precision highp float;
           varying vec2 local_; varying vec2 screen;
-          uniform float eye, yaw;
+          uniform float eye, yaw, inside, haze;
           uniform vec3 eyeRight, eyeUp, eyeAhead;
           uniform sampler2D map;
           uniform vec2 view;
           uniform vec3 empty, mid, hot, accent;
           uniform vec2 heading;
           uniform float warp;
-          void main() {
-            vec2 local = local_ - heading * dot(local_, heading) * warp * 0.94;
-            vec2 farAt = (local + view * 0.10) / 260.0;
-            vec2 nearAt = vec2(local.y, -local.x) / 170.0 + view.yx * vec2(1.0, -1.0) * 0.22 / 170.0 + 0.37;
-            vec2 regionAt = (local * 0.5 + view * 0.10) / 620.0 + 0.13;
-            if (eye > 0.5) {
-              // Las mismas nubes, pegadas a un cilindro alrededor de la nave. Dan un número entero de vueltas: no hay costura
-              vec3 way = eyeAhead + eyeRight * screen.x + eyeUp * screen.y;
-              vec2 ahead = vec2(sin(yaw), cos(yaw));
-              float turn = atan(dot(way.xz, vec2(-ahead.y, ahead.x)), dot(way.xz, ahead)) - yaw;
-              vec2 at = vec2(turn, -way.y / length(way.xz)) / 6.2831853;
-              farAt = at * 2.0;
-              nearAt = vec2(at.y, -at.x) * 3.0 + 0.37;
-              regionAt = at + 0.13;
-            }
-            vec3 far = texture2D(map, farAt).rgb;
-            vec3 near = texture2D(map, nearAt).rgb;
-            float region = texture2D(map, regionAt).b;
+          vec3 clouds(vec2 farAt, vec2 nearAt, vec2 regionAt) {
+            vec3 far = texture2D(map, farAt, haze).rgb;
+            vec3 near = texture2D(map, nearAt, haze).rgb;
+            float region = texture2D(map, regionAt, haze).b;
             float density = far.r * 1.25 + near.r * 0.55 + near.g * 0.10 - 0.62;
             density *= 0.55 + smoothstep(0.34, 0.62, region) * 0.85;
             vec3 tone = mix(mid, accent, smoothstep(0.44, 0.60, near.b));
             vec3 color = mix(empty, tone, smoothstep(0.12, 0.52, density));
             color = mix(color, hot, smoothstep(0.40, 1.05, density) * 0.70);
-            color += hot * far.g * smoothstep(0.3, 0.8, density) * 0.12;
+            return color + hot * far.g * smoothstep(0.3, 0.8, density) * 0.12;
+          }
+          void main() {
+            vec3 color = vec3(0.0);
+            float around = eye > 0.5 ? inside : 0.0;
+            vec2 local = local_ - heading * dot(local_, heading) * warp * 0.94;
+            if (around < 1.0) {
+              color = clouds((local + view * 0.10) / 260.0, vec2(local.y, -local.x) / 170.0 + view.yx * vec2(1.0, -1.0) * 0.22 / 170.0 + 0.37, (local * 0.5 + view * 0.10) / 620.0 + 0.13);
+            }
+            if (around > 0.0) {
+              // Las mismas nubes, pegadas a un cilindro alrededor de la nave. Dan un número entero de vueltas: no hay costura
+              vec3 way = eyeAhead + eyeRight * screen.x + eyeUp * screen.y;
+              vec2 ahead = vec2(sin(yaw), cos(yaw));
+              float turn = atan(dot(way.xz, vec2(-ahead.y, ahead.x)), dot(way.xz, ahead)) - yaw;
+              vec2 at = vec2(turn, -way.y / length(way.xz)) / 6.2831853;
+              color = mix(color, clouds(at * 2.0, vec2(at.y, -at.x) * 3.0 + 0.37, at + 0.13), around);
+            }
             float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
             gl_FragColor = vec4(color * 0.82 + (grain - 0.5) / 160.0, 1.0);
           }`
@@ -238,6 +242,7 @@ class Backdrop {
       time: { value: 0 },
       ratio: { value: Math.min(window.devicePixelRatio, 2) },
       eye: EYE,
+      inside: this.uniforms.inside,
       eyeMatrix: { value: new THREE.Matrix4() }
     };
     const stars = new THREE.Points(
@@ -251,7 +256,7 @@ class Backdrop {
         // Cada estrella se repite alrededor de la cámara: son pocas y nunca se acaban
         vertexShader: `attribute vec3 color; attribute vec3 look;
           uniform vec2 view; uniform vec2 extent; uniform float time; uniform float ratio; uniform float warp;
-          uniform float eye; uniform mat4 eyeMatrix;
+          uniform float eye, inside; uniform mat4 eyeMatrix;
           varying vec3 tint; varying float flare;
           void main() {
             vec2 local = mod(position.xy - view * look.y, ${span}.0) - ${span / 2}.0;
@@ -259,7 +264,9 @@ class Backdrop {
             flare = step(5.0, look.x);
             gl_PointSize = look.x * ratio;
             gl_Position = vec4(local.x / extent.x, -local.y / extent.y, 0.0, 1.0);
-            if (eye > 0.5) {
+            // En el pase se apagan, cambian de lugar y se vuelven a encender
+            if (eye > 0.5) tint *= abs(inside * 2.0 - 1.0);
+            if (eye > 0.5 && inside > 0.5) {
               float turn = position.x / ${span}.0 * 6.2831853;
               gl_Position = eyeMatrix * vec4(sin(turn), (position.y / ${span}.0 - 0.5) * 2.8, cos(turn), 0.0);
               gl_Position.z = 0.0;
@@ -281,10 +288,14 @@ class Backdrop {
     stars.frustumCulled = false;
     return stars;
   }
-  // Desde la cabina: hacia dónde mira. Nulo al terminar de dibujar
-  look(camera, tan) {
+  // Desde la cabina: hacia dónde mira. view: qué parte del pase entre las dos vistas va, de 0 a 1. Nulo al terminar de dibujar
+  look(camera, tan, view = 1) {
+    const { eyeRight, eyeUp, eyeAhead, yaw, inside, haze } = this.uniforms;
+    haze.value = 0;
     if (!camera) return;
-    const { eyeRight, eyeUp, eyeAhead, yaw } = this.uniforms;
+    const share = Math.max(0, Math.min(1, (view - 0.12) / 0.46));
+    inside.value = share * share * (3 - 2 * share);
+    if (view < 1) haze.value = 6 * Math.sin(Math.PI * Math.min(1, view / 0.92)) ** 0.8;
     camera.matrixWorld.extractBasis(eyeRight.value, eyeUp.value, eyeAhead.value);
     eyeRight.value.multiplyScalar(tan.x);
     eyeUp.value.multiplyScalar(tan.y);

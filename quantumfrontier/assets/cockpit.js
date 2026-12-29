@@ -2,10 +2,11 @@
  * Quantum Frontier: la vista desde la cabina
  * El juego sigue siendo el mismo: todo vuela en un solo plano, y esta vista lo mira desde adentro de la nave en vez de desde arriba.
  * La nave se inclina, sube, baja y cabecea, pero solo a la vista: no cambia dónde está ni adónde pegan los disparos.
- * Se dibuja en tres pasadas: el espacio con una cámara con perspectiva, el frente de la nave y la cabina (cabin.js).
+ * Se dibuja en tres pasadas: el espacio con una cámara con perspectiva, lo quieto de la cabina y lo que se mueve en ella (cabin.js).
+ * Lo quieto (el frente de la nave, el marco y las consolas) son tres imágenes hechas una sola vez, con la misma calidad: Layers. Es lo que más pesaba.
  * No hay barras ni mapa en las esquinas: los datos son luces alrededor de la mira, y el radar flota en el medio.
  * Los planos con luz (motores, disparos, soles) están pensados para verse desde arriba: Eye, en ships.js, los gira hacia los ojos.
- * Índice: COCKPIT (medidas) · Radar y TargetHologram (hologramas) · Dissolve (fundido) · CockpitView (mandos, cámara, puntería y marcas)
+ * Índice: COCKPIT (medidas) · Radar, Tactical y TargetHologram (hologramas) · Layers (lo quieto) · Dissolve (fundido) · CockpitView (mandos, cámara, puntería y marcas)
  * Al despegar, aterrizar, saltar de sistema o perder se ve desde afuera. El pase de una vista a la otra es un viaje de la cámara (advance y placeBetween).
  * Se carga después de cabin.js y antes de quantumfrontier.js.
  */
@@ -29,8 +30,10 @@ const COCKPIT = {
   boot: 45, // pasos que tarda en armarse
   fly: 78, // pasos del viaje entre las dos vistas
   calm: 24, // lo mismo, para quien pidió menos movimiento
-  fade: 0.28, // qué parte del viaje es también un fundido
+  fade: 0.1, // qué parte del viaje es también un fundido. El cielo cambia aparte, desenfocado: Backdrop.look
   near: 0.8, // en qué parte del viaje se empieza a armar la cabina
+  margin: 1.12, // cuánto más grandes que la pantalla son las imágenes de la cabina, para que al inclinarse no se vea el borde
+  around: 72, // hasta dónde llega la vista táctica
   far: 700 // de dónde parte: cuanto más lejos, más parecida a la vista de siempre
 };
 const COCKPIT_KEY = 'quantumfrontier-cabina';
@@ -79,7 +82,7 @@ const sweepTexture = () =>
       }
     })
   );
-// Lo de alrededor, proyectado entre las manos con el frente de la nave hacia adelante. Lo que está lejos queda en el borde
+// Lo de alrededor, proyectado en el medio con el frente de la nave hacia adelante. Lo que está lejos queda en el borde
 class Radar {
   constructor({ radarSpot, radarSize, lens }) {
     this.group = new THREE.Group();
@@ -154,6 +157,175 @@ class Radar {
     game.planets.forEach(({ center, config, sun }) => put(center, 'ball', sun ? 0xffd890 : config.color, Math.max(0.035, config.radius / 620), { reach: 1200, lift: 0 }));
     for (let i = next; i < this.dots.length; i++) this.dots[i].visible = false;
     this.sweep.rotation.y = -tick * 0.035;
+  }
+}
+// Una nave en líneas de colores: sus aristas, sin lo que queda en el medio de una cara. Se arma una vez por modelo
+const holoLines = (() => {
+  const known = new Map();
+  const edgesOf = (geometry, color, from, scale) => {
+    const edges = new THREE.EdgesGeometry(geometry, 38);
+    const { array } = edges.attributes.position;
+    edges.dispose();
+    for (let i = 0; i < array.length; i += 3) {
+      from.spots.push(array[i] * scale.x, array[i + 1] * scale.y, array[i + 2] * scale.z);
+      from.tints.push(color.r, color.g, color.b);
+    }
+  };
+  // Los colores oscuros no se verían como luz
+  const bright = (color) => {
+    const { h, s, l } = color.getHSL({});
+    return new THREE.Color().setHSL(h, Math.min(1, s * 1.25), Math.max(0.68, l));
+  };
+  return (mesh) => {
+    const parts = mesh.children.filter((part) => part.isMesh && part.userData.isPart && ['primary', 'secondary', 'glow', 'wing'].includes(part.userData.role));
+    const key = parts.map(({ geometry, material }) => geometry.uuid + material.color.getHex()).join() || 'otro';
+    if (known.has(key)) return known.get(key);
+    const lines = { spots: [], tints: [] };
+    parts.forEach(({ geometry, material, scale }) => edgesOf(geometry, bright(material.color), lines, scale));
+    if (!parts.length) edgesOf(new THREE.IcosahedronGeometry(3.4, 1), new THREE.Color(0xff7ad0), lines, new THREE.Vector3(1, 1, 1));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines.spots, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(lines.tints, 3));
+    geometry.computeBoundingSphere();
+    known.set(key, geometry);
+    return geometry;
+  };
+})();
+// La vista de siempre, en chico y en líneas: tu nave en el medio, vista desde atrás y arriba, y alrededor quién anda cerca.
+// Siempre apunta hacia adelante: lo que está abajo viene detrás. Aparece cuando hay enemigos
+class Tactical {
+  constructor(spot, size) {
+    this.size = size;
+    this.group = new THREE.Group();
+    this.group.position.copy(spot);
+    this.disc = new THREE.Group();
+    this.group.rotation.y = Math.atan2(-spot.x, -spot.z);
+    this.disc.rotation.x = 1 + Math.atan2(spot.y, -spot.z); // la misma inclinación que la vista de siempre, esté donde esté en la pantalla
+    this.group.add(this.disc);
+    const add = (geometry, props, order) => {
+      const mesh = new THREE.Mesh(geometry, holoMaterial(props));
+      mesh.renderOrder = order;
+      this.disc.add(mesh);
+      return mesh;
+    };
+    add(new THREE.CircleGeometry(size, 48).rotateX(-Math.PI / 2), { color: 0x03121c, opacity: 0.62, blending: THREE.NormalBlending }, 20);
+    add(new THREE.PlaneGeometry(size * 2.1, size * 2.1).rotateX(-Math.PI / 2), { map: radarTexture(), opacity: 0.8 }, 21);
+    // De dónde viene el que ataca: un gajo que late en el borde
+    this.alarm = add(new THREE.RingGeometry(size * 0.3, size * 0.98, 20, 1, Math.PI / 2 - 0.34, 0.68).rotateX(-Math.PI / 2), { color: 0xff3a4a, opacity: 0 }, 22);
+    // Planetas y soles: una esfera de líneas
+    const globe = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1, 2), 1);
+    const line = (geometry, props) => {
+      const mesh = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, ...props }));
+      mesh.visible = false;
+      mesh.renderOrder = 24;
+      this.disc.add(mesh);
+      return mesh;
+    };
+    this.globes = [0, 1].map(() => line(globe, { opacity: 0.5 }));
+    this.ships = Array.from({ length: 10 }, () => line(globe, { vertexColors: true, blending: THREE.NormalBlending }));
+    // Bajo cada nave, una marca del color de su bando
+    const mark = new THREE.RingGeometry(0.82, 1, 24).rotateX(-Math.PI / 2);
+    this.marks = this.ships.map(() => {
+      const mesh = add(mark, { color: 0xffffff, blending: THREE.NormalBlending }, 23);
+      mesh.visible = false;
+      return mesh;
+    });
+    // Los disparos, todos en un solo dibujo
+    this.shots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: size * 0.075, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, map: glowTexture() }));
+    this.shots.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(64 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.shots.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(64 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.shots.frustumCulled = false;
+    this.shots.renderOrder = 25;
+    this.disc.add(this.shots);
+    this.open = 0;
+  }
+  update(game, threats, isLit) {
+    const isNeeded = isLit && threats.length > 0;
+    this.open += ((isNeeded ? 1 : 0) - this.open) * 0.14;
+    this.group.visible = this.open > 0.03;
+    if (!this.group.visible) return;
+    this.group.scale.set(this.open, Math.max(0.03, this.open ** 2), this.open);
+    const { size, ships, marks } = this;
+    const { playerShip, world, tick } = game;
+    const { position } = playerShip;
+    const heading = playerShip.rotation.y;
+    const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+    const unit = size / COCKPIT.around;
+    // Del mapa al disco, con el frente de la nave hacia adelante. Lo que está pegado se aparta un poco, para que no se encime
+    // con la nave propia, y lo que queda lejos se junta en el borde
+    const place = ({ x, z }, isExact = false) => {
+      const [dx, dz] = [world.wrap(x - position.x), world.wrap(z - position.z)];
+      const away = Math.hypot(dx, dz) || 1;
+      const fit = isExact ? unit : (size * (0.42 + 0.44 * Math.min(1, away / COCKPIT.around))) / away;
+      return { x: (-dx * cos + dz * sin) * fit, z: -(dx * sin + dz * cos) * fit, away };
+    };
+    let next = 0;
+    const put = (mesh, spot, turn, color, { grow = 1, tone = 0xffffff } = {}) => {
+      const [ship, mark] = [ships[next], marks[next]];
+      if (!ship) return;
+      next++;
+      const at = mesh === playerShip ? { x: 0, z: 0, away: 0 } : place(spot);
+      const isFar = at.away > COCKPIT.around;
+      // Más grandes que a escala, para reconocerlas
+      const span = (size * 0.5 * grow * (isFar ? 0.62 : 1)) / (mesh.userData.size || 7);
+      ship.geometry = holoLines(mesh);
+      ship.visible = mark.visible = true;
+      ship.material.opacity = isFar ? 0.6 : 1;
+      ship.material.color.setHex(tone);
+      ship.position.set(at.x, size * 0.1, at.z);
+      ship.scale.setScalar(span);
+      ship.rotation.y = Math.PI + turn - heading;
+      mark.position.set(at.x, 0, at.z);
+      mark.scale.setScalar(size * 0.19 * grow * (isFar ? 0.6 : 1));
+      mark.material.color.setHex(color);
+      mark.material.opacity = isFar ? 0.35 : 0.6;
+    };
+    put(playerShip, position, heading, 0x6ff0ff);
+    threats.forEach(({ enemy }) => put(enemy.mesh, enemy.mesh.position, enemy.mesh.rotation.y, enemy.attacking ? 0xff3a4a : 0xff9a5a, { grow: enemy.data.boss ? 1.6 : 1, tone: enemy.attacking ? 0xff8a80 : 0xffc09a }));
+    game.saga.actors.forEach((actor) => {
+      if (actor.mark && actor.mesh && place(actor).away < 170) put(actor.mesh, actor, actor.r, new THREE.Color(actor.mark).getHex());
+    });
+    for (let i = next; i < ships.length; i++) ships[i].visible = marks[i].visible = false;
+    // Planetas cerca
+    const bodies = game.planets.filter((planet) => game.gapTo(planet) < COCKPIT.around * 0.7);
+    this.globes.forEach((globe, i) => {
+      const planet = bodies[i];
+      globe.visible = Boolean(planet);
+      if (!planet) return;
+      const { center, config, sun } = planet;
+      const at = place(center, true);
+      const reach = Math.hypot(at.x, at.z);
+      const radius = Math.min(config.radius * unit, size * 0.62);
+      // Que asome desde el borde sin taparlo todo
+      const far = Math.min(1, (size * 0.96) / Math.max(0.001, reach - radius + size * 0.2)) * Math.min(1, (size * 0.75 + radius * 0.5) / Math.max(0.001, reach));
+      globe.position.set(at.x * far, 0, at.z * far);
+      globe.scale.setScalar(radius);
+      globe.material.color.setHex(sun ? 0xffc860 : config.color);
+      globe.rotation.y = tick * 0.002;
+    });
+    const attackers = threats.filter(({ enemy }) => enemy.attacking);
+    if (attackers.length) {
+      const { x, z } = place(attackers[0].enemy.mesh.position);
+      this.alarm.rotation.y = Math.atan2(-x, -z);
+    }
+    this.alarm.material.opacity = attackers.length ? 0.2 + 0.14 * Math.sin(tick * 0.16) : this.alarm.material.opacity * 0.9;
+    this.placeShots(game, place, size);
+  }
+  placeShots(game, place, size) {
+    const { position: spots, color: tints } = this.shots.geometry.attributes;
+    let count = 0;
+    const add = (list, r, g, b) =>
+      list.forEach(({ mesh }) => {
+        if (count >= 64) return;
+        const at = place(mesh.position);
+        if (at.away > COCKPIT.around * 0.93) return;
+        spots.setXYZ(count, at.x, size * 0.07, at.z);
+        tints.setXYZ(count++, r, g, b);
+      });
+    add(game.enemyBullets, 1, 0.25, 0.2);
+    add(game.bullets, 0.4, 0.95, 1);
+    this.shots.geometry.setDrawRange(0, count);
+    spots.needsUpdate = tints.needsUpdate = true;
   }
 }
 // El enemigo más cercano, en chico y girando, con su vida
@@ -269,6 +441,96 @@ class Dissolve {
     renderer.autoClear = true;
   }
 }
+// ---------- Lo quieto de la cabina ----------
+// El frente de la nave, el marco y las consolas, cada uno en una imagen un poco más grande que la pantalla. Se hacen con las luces y
+// materiales de siempre, y en cada cuadro solo se corren y se giran
+class Layers {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.Camera();
+    this.list = {};
+    // Cada hoja: [desde x, desde y, hasta x, hasta y, lado]. El marco va en dos mitades, que entran cada una por su lado
+    const { margin: m } = COCKPIT;
+    const sheets = { hood: [[-m, -m, m, 0, 0]], frame: [[-m, -m, -0.2, m, -1], [0.2, -m, m, m, 1]], desk: [[-m, -m, m, 0, 0]] };
+    Object.entries(sheets).forEach(([name, parts], order) => {
+      const geometry = new THREE.BufferGeometry();
+      const spots = parts.flatMap(([x0, y0, x1, y1, side]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]].flatMap(([x, y]) => [x, y, side]));
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+      // floor: hasta dónde llega la imagen. Las de abajo ocupan media pantalla
+      const uniforms = { map: { value: null }, shift: { value: new THREE.Vector2() }, turn: { value: 0 }, aspect: { value: 1 }, top: { value: name === 'frame' ? m : 0 }, tint: { value: new THREE.Color(0xffffff) } };
+      const mesh = new THREE.Mesh(
+        geometry,
+        new THREE.ShaderMaterial({
+          uniforms,
+          transparent: true,
+          premultipliedAlpha: true,
+          depthTest: false,
+          depthWrite: false,
+          vertexShader: `uniform vec2 shift; uniform float turn, aspect, top; varying vec2 at;
+            void main() {
+              at = (position.xy + ${m.toFixed(2)}) / vec2(${(m * 2).toFixed(2)}, top + ${m.toFixed(2)});
+              vec2 p = vec2(position.x * aspect, position.y);
+              p = vec2(p.x * cos(turn) - p.y * sin(turn), p.x * sin(turn) + p.y * cos(turn));
+              gl_Position = vec4(p.x / aspect + shift.x * (position.z == 0.0 ? 1.0 : position.z), p.y + shift.y, 0.0, 1.0);
+            }`,
+          fragmentShader: 'precision mediump float; varying vec2 at; uniform sampler2D map; uniform vec3 tint; void main() { vec4 color = texture2D(map, at); gl_FragColor = vec4(color.rgb * tint, color.a); }'
+        })
+      );
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      this.scene.add(mesh);
+      this.list[name] = { mesh, uniforms };
+    });
+  }
+  // draw: dibuja la escena que corresponde, con la cámara que se le pasa
+  bake(name, renderer, camera, draw) {
+    const { mesh, uniforms } = this.list[name];
+    const screen = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const isHalf = !uniforms.top.value;
+    const [wide, tall] = [Math.ceil(screen.x * COCKPIT.margin), Math.ceil(screen.y * COCKPIT.margin)];
+    const height = isHalf ? Math.ceil(tall / 2) : tall;
+    const make = (Kind, props) => new Kind(wide, height, props);
+    const { isWebGL2 } = renderer.capabilities;
+    // Con bordes suavizados, como en la pantalla. Esa copia es grande: se usa y se tira
+    const fine = make(isWebGL2 ? THREE.WebGLMultisampleRenderTarget : THREE.WebGLRenderTarget, {});
+    if (isWebGL2) fine.samples = 4;
+    const keep = make(THREE.WebGLRenderTarget, { depthBuffer: false });
+    if (isHalf) camera.setViewOffset(wide, height * 2, 0, height, wide, height);
+    const clear = renderer.getClearAlpha();
+    renderer.setClearAlpha(0);
+    renderer.setRenderTarget(fine);
+    draw(camera);
+    if (isHalf) camera.clearViewOffset();
+    // La pasa a la imagen que queda
+    const copy = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: { map: { value: fine.texture } },
+        blending: THREE.NoBlending,
+        depthTest: false,
+        vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'precision mediump float; varying vec2 at; uniform sampler2D map; void main() { gl_FragColor = texture2D(map, at); }'
+      })
+    );
+    copy.frustumCulled = false;
+    const scene = new THREE.Scene();
+    scene.add(copy);
+    renderer.setRenderTarget(keep);
+    renderer.render(scene, this.camera);
+    renderer.setRenderTarget(null);
+    renderer.setClearAlpha(clear);
+    [copy.geometry, copy.material, fine].forEach((item) => item.dispose());
+    mesh.userData.target?.dispose();
+    mesh.userData.target = keep;
+    uniforms.map.value = keep.texture;
+    uniforms.aspect.value = screen.x / screen.y;
+  }
+  move(name, x, y, turn) {
+    const { shift, turn: angle } = this.list[name].uniforms;
+    shift.value.set(x, y);
+    angle.value = turn;
+  }
+}
 const mix = (from, to, share) => from + (to - from) * share;
 const slow = (value) => value * value * (3 - 2 * value); // arranca y termina despacio
 const nearTurn = (turn) => Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -284,6 +546,8 @@ class CockpitView {
     this.nudge = 0; // lo que un planeta desvía el rumbo, por paso
     this.ground = null;
     this.dissolve = new Dissolve();
+    this.layers = new Layers();
+    game.renderer.domElement.addEventListener('webglcontextrestored', () => (this.width = null)); // las imágenes se pierden: se hacen de nuevo
     this.yaw = 0; // giro por paso
     this.turned = 0; // lo que falta girar por el dedo que arrastra
     this.glance = 0; // cuánto se mira hacia arriba o abajo con ese dedo
@@ -295,7 +559,7 @@ class CockpitView {
     this.inner = new THREE.PerspectiveCamera(60, 1, 0.05, 60);
     this.scene = new THREE.Scene();
     addShipLights(this.scene);
-    const rim = new THREE.DirectionalLight(0xffffff, 0.5); // recorta los guantes contra el fondo
+    const rim = new THREE.DirectionalLight(0xffffff, 0.5); // recorta la palanca y los bordes contra el fondo
     rim.position.set(1.5, 2, -3);
     this.lamp = new THREE.PointLight(HOLO, 0.7, 3); // la luz del holograma
     this.rim = rim;
@@ -336,7 +600,7 @@ class CockpitView {
     const isFlying = this.wanted && !game.warp && !game.isGameOver;
     const isFree = isFlying && game.landingState === 'none';
     const isLeaving = isFlying && game.landingState === 'taking_off' && game.landingProgress > 0.7;
-    if (isFlying && game.landingState === 'taking_off') this.prepare();
+    if (game.landingState === 'taking_off') this.prepare(); // aunque todavía no la use: así el botón responde al instante
     const goal = isFree || isLeaving ? 1 : 0;
     const step = 1 / (this.isCalm ? COCKPIT.calm : COCKPIT.fly);
     this.view = goal ? Math.min(1, this.view + step) : Math.max(0, this.view - step);
@@ -389,7 +653,7 @@ class CockpitView {
     this.hud.height = height * ratio;
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (this.cabin) {
-      this.scene.remove(this.cabin.group, this.cabin.hood);
+      this.scene.remove(this.cabin.group);
       this.cabin.dispose();
       this.target.dispose();
     }
@@ -398,9 +662,30 @@ class CockpitView {
     const { isTall } = this.cabin;
     const size = Math.min(this.still.x, this.still.y);
     this.target = new TargetHologram(isTall ? this.cabin.at(0.7, 0.45, 1.5) : this.cabin.at(0.56, -0.2, 1.7), size * (isTall ? 0.27 : 0.27));
-    this.cabin.group.add(this.radar.group, this.target.group);
-    this.scene.add(this.cabin.group, this.cabin.hood);
+    // Del otro lado, la vista táctica
+    this.tactical = new Tactical(isTall ? this.cabin.at(-0.6, 0.46, 1.5) : this.cabin.at(-0.56, -0.12, 1.7), size * (isTall ? 0.66 : 0.56));
+    this.cabin.group.add(this.radar.group, this.target.group, this.tactical.group);
     this.lamp.position.copy(this.cabin.radarSpot).add(new THREE.Vector3(0, 0.12, 0.1));
+    this.bakeCabin();
+    this.scene.add(this.cabin.group);
+  }
+  // Las imágenes de lo quieto. Las piezas ya no hacen falta después
+  bakeCabin() {
+    const { cabin, layers, scene, inner, rim, lamp, game } = this;
+    const { renderer } = game;
+    scene.environment = game.scene.environment;
+    this.setLens(inner, COCKPIT.margin);
+    lamp.color.setHex(HOLO);
+    lamp.intensity = 0.4;
+    ['hood', 'frame', 'desk'].forEach((name) => {
+      rim.visible = lamp.visible = name !== 'hood';
+      scene.add(cabin[name]);
+      layers.bake(name, renderer, inner, (camera) => renderer.render(scene, camera));
+      scene.remove(cabin[name]);
+    });
+    rim.visible = lamp.visible = true;
+    this.setLens(inner, 1);
+    cabin.release();
   }
   // El mando y el disparo van debajo de los aros que se tocan. Sin aros, en computadora, a los costados
   findGrips() {
@@ -597,7 +882,7 @@ class CockpitView {
     const before = fx.scale.value;
     fx.scale.value = domElement.height / (this.tan.y * 2);
     fx.look(true);
-    backdrop.look(this.camera, this.tan);
+    backdrop.look(this.camera, this.tan, view);
     EYE.value = 1;
     renderer.render(scene, this.camera);
     EYE.value = 0;
@@ -627,45 +912,47 @@ class CockpitView {
   drawInside(renderer) {
     const { game, cabin, pose, input, radar, target } = this;
     const { player, stats, tick } = game;
-    // Se arma en tramos: primero el marco, después las consolas y las manos, y al final se encienden los hologramas
+    // Se arma en tramos: primero el frente, después el marco y las consolas, y al final se encienden los hologramas
     const boot = this.boot / COCKPIT.boot;
-    cabin.wings.forEach(({ group, from }, i) => group.position.copy(from).multiplyScalar(1 - ease((boot - i * 0.06) * 1.7)));
+    const rest = (from, speed) => 1 - ease((boot - from) * speed);
     const lit = ease((boot - 0.55) * 2.2);
     radar.disc.scale.setScalar(Math.max(0.01, lit));
     radar.group.visible = lit > 0;
     // La cabina acompaña apenas: lo que se inclina es el espacio
     const sway = pose.roll / COCKPIT.lean;
     const push = Math.max(0, 1 - (tick - (this.hitAt ?? -99)) / 12) * 0.012;
-    cabin.group.position.set(-sway * 0.012 + (Math.random() - 0.5) * push, (Math.random() - 0.5) * push, 0);
+    const [px, py] = [-sway * 0.012 + (Math.random() - 0.5) * push, (Math.random() - 0.5) * push];
+    const { layers, still } = this;
+    const size = Math.min(still.x, still.y);
+    // Corrimiento en la pantalla de algo que está a esa distancia
+    const seen = (x, y, far) => [x / (far * still.x), y / (far * still.y)];
+    const drop = -size * 0.8 * rest(0.12, 1.7);
+    layers.move('hood', ...seen(-sway * 0.1, -1.4 * rest(0, 1.4) + pose.pitch * 0.5, 2.6), sway * 0.035);
+    layers.move('frame', (size * 0.9 * rest(0, 1.7)) / (1.7 * still.x), py / still.y, sway * 0.018);
+    layers.move('desk', ...seen(px, py + drop, 1.05), sway * 0.018);
+    cabin.group.position.set(px, py + drop, 0);
     cabin.group.rotation.z = sway * 0.018;
-    cabin.hood.position.set(-sway * 0.1, cabin.hoodY - 1.4 * (1 - ease(boot * 1.4)) + pose.pitch * 0.5, 0);
-    cabin.hood.rotation.z = sway * 0.035;
     const isFiring = tick - (game.lastShot ?? -99) < 7;
-    const { stick, glove, trigger } = cabin;
+    const { stick, trigger } = cabin;
     const lean = Math.max(-1, Math.min(1, input.turn + this.turned * 4));
     stick.rotation.z += (-lean * 0.34 - stick.rotation.z) * 0.2;
     stick.rotation.x += (-input.push * 0.3 - stick.rotation.x) * 0.2;
-    // El guante flota: va un poco atrás de la palanca y respira
-    const t = tick / 60;
-    glove.position.y = 0.012 * Math.sin(t * 1.9);
-    glove.rotation.set(0.03 * Math.sin(t * 1.3) - stick.rotation.x * 0.35, 0.05 * Math.sin(t * 0.8) - lean * 0.12, -stick.rotation.z * 0.4);
-    trigger.cap.position.y += ((isFiring ? -0.035 : 0) - trigger.cap.position.y) * 0.5;
-    trigger.paint.emissiveIntensity += ((isFiring ? 0.9 : 0.12) - trigger.paint.emissiveIntensity) * 0.4;
+    trigger.position.y += ((isFiring ? -0.035 : 0) - trigger.position.y) * 0.5;
+    const { material } = trigger.children[0];
+    material.emissiveIntensity += ((isFiring ? 0.9 : 0.12) - material.emissiveIntensity) * 0.4;
     radar.update(game);
-    target.update(lit > 0.9 ? this.threats[0] : null, tick);
-    const isHurt = player.health < stats.health * 0.3;
-    this.lamp.color.setHex(isHurt && tick % 50 < 25 ? 0xff5a5a : HOLO);
+    const isReady = lit > 0.9;
+    target.update(isReady ? this.threats[0] : null, tick);
+    this.tactical.update(game, this.threats, isReady);
+    // Con el casco al límite la cabina titila en rojo
+    const isHurt = player.health < stats.health * 0.3 && tick % 50 < 25;
+    this.lamp.color.setHex(isHurt ? 0xff5a5a : HOLO);
     this.lamp.intensity = 0.4 * lit;
-    this.scene.environment = game.scene.environment;
-    // Primero el frente de la nave y después la cabina, que siempre queda por delante
+    ['frame', 'desk'].forEach((name) => layers.list[name].uniforms.tint.value.setHex(isHurt ? 0xff9a94 : 0xffffff));
     renderer.autoClear = false;
-    [cabin.hood, cabin.group].forEach((layer) => {
-      cabin.hood.visible = layer === cabin.hood;
-      cabin.group.visible = !cabin.hood.visible;
-      this.rim.visible = this.lamp.visible = cabin.group.visible;
-      renderer.clearDepth();
-      renderer.render(this.scene, this.inner);
-    });
+    renderer.render(layers.scene, layers.camera);
+    renderer.clearDepth();
+    renderer.render(this.scene, this.inner);
     renderer.autoClear = true;
   }
 
@@ -685,7 +972,7 @@ class CockpitView {
     const radius = isTall ? Math.min(width * 0.36, height * 0.24) : Math.min(height * 0.33, width * 0.22);
     this.drawLevel(middle, radius, pose.roll);
     this.drawVitals(middle, radius);
-    // Nada se marca sobre las manos
+    // Nada se marca sobre los mandos
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, width, height * (isTall ? 0.7 : 0.72));
@@ -750,12 +1037,14 @@ class CockpitView {
       line(center - span, center + span, 'rgba(143, 244, 255, 0.16)', wide);
       const full = Math.max(0, Math.min(1, share)) * span * 2;
       if (full < 0.01) return;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 7;
       // Se llenan desde abajo
-      if (side > 0) line(center + span - full, center + span, color, wide);
-      else line(center - span, center - span + full, color, wide);
-      ctx.shadowBlur = 0;
+      const ends = side > 0 ? [center + span - full, center + span] : [center - span, center - span + full];
+      // El brillo son trazos anchos casi transparentes: una sombra difuminada cuesta mucho más
+      const { globalAlpha } = ctx;
+      ctx.globalAlpha = globalAlpha * 0.07;
+      [12, 9, 6, 3].forEach((more) => line(...ends, color, wide + more));
+      ctx.globalAlpha = globalAlpha;
+      line(...ends, color, wide);
     };
     ctx.lineCap = 'butt';
     const hull = player.health / stats.health;

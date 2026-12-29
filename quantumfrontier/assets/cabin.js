@@ -2,8 +2,8 @@
  * Quantum Frontier: lo que se ve de la nave propia desde adentro
  * Aquí solo se arman las piezas. Cómo se vuela y qué se marca está en cockpit.js, que se carga después.
  * La cabina casi no tiene tablero: los datos son luces que flotan. El blindaje se cierra en tramos alrededor del piloto,
- * y el mando y el botón de disparo van justo debajo de los pulgares. Al mando lo mueve un guante que flota.
- * Índice: chapa (textura) · formas · HOODS (el frente de cada nave) · guante y mando · Cabin (todo junto)
+ * y el mando y el botón de disparo van justo debajo de los pulgares.
+ * Índice: chapa (textura) · formas · HOODS (el frente de cada nave) · mando y disparo · Cabin (todo junto)
  * El frente no es la nave del juego vista de cerca, que tiene pocas piezas: es un modelo aparte, con sus mismos colores.
  */
 
@@ -257,79 +257,43 @@ const HOODS = {
   }
 };
 
-// ---------- Guante y mando ----------
-// Tubo gordo de puntas redondas: los dedos
-function sausage(points, r) {
-  const line = new THREE.CatmullRomCurve3(points);
-  const cap = (at) => new THREE.SphereGeometry(r, 16, 12).translate(at.x, at.y, at.z);
-  return [new THREE.TubeGeometry(line, 18, r, 14), cap(points[0]), cap(points[points.length - 1])];
-}
-// Un guante de dibujo animado, liso y sin brazo: tres dedos y el pulgar, apoyado sobre la bola del mando. El cero es el centro de la bola
-// inner: de qué lado queda el pulgar, hacia el medio de la cabina
-function buildGlove(inner, tone, light) {
-  const glove = new THREE.Group();
-  const soft = [
-    // Dorso, redondo y un poco levantado
-    new THREE.SphereGeometry(1, 28, 20).scale(0.148, 0.098, 0.15).rotateX(0.16).translate(0, 0.128, 0.08)
-  ];
-  [-1, 0, 1].forEach((i) => {
-    const reach = i ? 0 : 0.022; // el del medio, más largo
-    soft.push(...sausage([v3(i * 0.078, 0.14, 0.05), v3(i * 0.112, 0.186, -0.05), v3(i * 0.132, 0.158, -0.155 - reach), v3(i * 0.126, 0.05, -0.2 - reach)], 0.053));
-  });
-  soft.push(...sausage([v3(inner * 0.07, 0.115, 0.14), v3(inner * 0.185, 0.115, 0.135), v3(inner * 0.242, 0.07, 0.07), v3(inner * 0.2, 0.01, 0.0)], 0.052));
-  // Puño enrollado, y adentro nada: el guante flota
-  const back = turnTo(v3(0, 0, 1), v3(0, 0.1, 1));
-  const cuff = (geometry) => geometry.applyMatrix4(back).translate(0, 0.118, 0.232);
-  const trim = [cuff(new THREE.TorusGeometry(0.076, 0.034, 16, 36)), cuff(new THREE.CylinderGeometry(0.08, 0.09, 0.08, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.03))];
-  const hole = [cuff(new THREE.CircleGeometry(0.076, 28).translate(0, 0, 0.01))];
-  const plain = { roughness: 0.75, metalness: 0, envMapIntensity: 0.35 };
-  glove.add(
-    weld(soft, new THREE.MeshStandardMaterial({ color: color3(light).lerp(color3(0xffffff), 0.62).multiplyScalar(0.84), ...plain })),
-    weld(trim, new THREE.MeshStandardMaterial({ color: color3(tone).multiplyScalar(0.8), ...plain })),
-    weld(hole, new THREE.MeshBasicMaterial({ color: 0x0a0d14 }))
-  );
-  return glove;
-}
-// Palanca con una bola arriba. El guante va suelto encima: se mueve con ella
-// face: cuánto gira la mano hacia los ojos
-function buildStick(inner, tone, light, face) {
+// ---------- Mando y disparo ----------
+// La palanca se mueve; su pie, con el fuelle, queda fijo en la consola. El cero es el centro de la bola
+function buildStick(tone, light) {
   const stick = new THREE.Group();
-  const metal = [new THREE.CylinderGeometry(0.15, 0.19, 0.05, 24).translate(0, -0.42, 0), new THREE.CylinderGeometry(0.03, 0.036, 0.4, 14).translate(0, -0.2, 0)];
-  const dark = [0, 1, 2, 3].map((i) => new THREE.TorusGeometry(0.1 - i * 0.017, 0.022, 10, 26).rotateX(Math.PI / 2).translate(0, -0.38 + i * 0.034, 0)); // fuelle
-  const ball = [new THREE.SphereGeometry(0.13, 28, 20)];
-  const glow = [new THREE.TorusGeometry(0.158, 0.007, 6, 32).rotateX(Math.PI / 2).translate(0, -0.392, 0)];
-  const glove = buildGlove(inner, tone, light);
-  // Con los dedos hacia arriba y adelante se ve el dorso
-  const wrist = new THREE.Group();
-  wrist.rotation.set(0.34, face, 0, 'YXZ');
-  wrist.add(glove);
+  const paint = new THREE.MeshStandardMaterial({ color: tone, metalness: 0.25, roughness: 0.32 });
   stick.add(
-    weld(metal, new THREE.MeshStandardMaterial({ color: 0x7c8794, metalness: 0.9, roughness: 0.3 }), 8),
-    weld(dark, new THREE.MeshStandardMaterial({ color: 0x181b20, metalness: 0.2, roughness: 0.7 }), 8),
-    weld(ball, new THREE.MeshStandardMaterial({ color: tone, metalness: 0.2, roughness: 0.3 })),
-    weld(glow, new THREE.MeshBasicMaterial({ color: light })),
-    wrist
+    weld([new THREE.CylinderGeometry(0.036, 0.046, 0.34, 16).translate(0, -0.21, 0)], new THREE.MeshStandardMaterial({ color: 0x9aa4b0, metalness: 0.9, roughness: 0.28 }), 8),
+    weld([new THREE.SphereGeometry(0.108, 32, 22)], paint),
+    weld([new THREE.CylinderGeometry(0.062, 0.075, 0.06, 20).translate(0, -0.125, 0)], new THREE.MeshStandardMaterial({ color: 0x343b45, metalness: 0.6, roughness: 0.45 })),
+    weld([new THREE.TorusGeometry(0.066, 0.008, 8, 32).rotateX(Math.PI / 2).translate(0, -0.1, 0)], new THREE.MeshBasicMaterial({ color: light }))
   );
-  return { stick, glove };
+  return stick;
 }
-// El disparo: un botón grande que se hunde y se enciende
+function stickFoot() {
+  return {
+    steel: [new THREE.CylinderGeometry(0.17, 0.21, 0.05, 28).translate(0, -0.42, 0)],
+    shade: [0, 1, 2, 3].map((i) => new THREE.TorusGeometry(0.112 - i * 0.018, 0.024, 10, 28).rotateX(Math.PI / 2).translate(0, -0.38 + i * 0.036, 0)), // fuelle
+    glow: [new THREE.TorusGeometry(0.176, 0.007, 6, 36).rotateX(Math.PI / 2).translate(0, -0.392, 0)]
+  };
+}
+// El disparo: un botón grande que se hunde y se enciende. El pie también queda fijo
 function buildTrigger() {
-  const base = new THREE.Group();
   const cap = new THREE.Group();
-  const glow = new THREE.MeshBasicMaterial({ color: 0xff5a68 });
-  base.add(
-    weld([new THREE.CylinderGeometry(0.2, 0.23, 0.09, 32)], new THREE.MeshStandardMaterial({ color: 0x343b45, metalness: 0.6, roughness: 0.45 }), 8),
-    weld([new THREE.TorusGeometry(0.182, 0.014, 10, 40).rotateX(Math.PI / 2).translate(0, 0.05, 0)], new THREE.MeshStandardMaterial({ color: 0xaab4c0, metalness: 0.95, roughness: 0.2 })),
-    weld([new THREE.TorusGeometry(0.162, 0.007, 6, 40).rotateX(Math.PI / 2).translate(0, 0.053, 0)], glow),
-    cap
-  );
   cap.add(
     weld(
       [new THREE.CylinderGeometry(0.146, 0.152, 0.07, 32).translate(0, 0.05, 0), new THREE.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.146, 0.032, 0.146).translate(0, 0.085, 0)],
       new THREE.MeshStandardMaterial({ color: 0x9c1420, metalness: 0.1, roughness: 0.42, emissive: 0xff2a3c, emissiveIntensity: 0.12 })
     )
   );
-  return { base, cap, paint: cap.children[0].material };
+  return cap;
+}
+function triggerFoot() {
+  return {
+    steel: [new THREE.CylinderGeometry(0.2, 0.23, 0.09, 32)],
+    chrome: [new THREE.TorusGeometry(0.182, 0.014, 10, 40).rotateX(Math.PI / 2).translate(0, 0.05, 0)],
+    alarm: [new THREE.TorusGeometry(0.162, 0.007, 6, 40).rotateX(Math.PI / 2).translate(0, 0.053, 0)]
+  };
 }
 
 // ---------- Todo junto ----------
@@ -341,33 +305,31 @@ class Cabin {
     this.group = new THREE.Group();
     this.tan = tan;
     this.isTall = tan.x < tan.y;
-    this.hand = Math.min(tan.x, tan.y) * 1.3; // tamaño del guante
+    this.hand = Math.min(tan.x, tan.y) * 1.3; // tamaño del mando y del botón
     this.at = (x, y, far) => v3(x * tan.x * far, y * tan.y * far, -far);
     const template = SHIP_TEMPLATES[ship] ?? SHIP_TEMPLATES.fighter;
     this.tone = template.primaryColor;
     this.light = color3(template.accentColor).lerp(color3(0xffffff), 0.25);
-    // Cada grupo entra por su lado cuando se arma la cabina
-    this.wings = [];
+    // Lo quieto (marco, consolas y frente) se dibuja una sola vez y queda como imagen: cockpit.js lo pinta en cada cuadro casi gratis.
+    // En group va solo lo que se mueve: la palanca, el botón y los hologramas
+    this.frame = new THREE.Group();
+    this.desk = new THREE.Group();
     const steel = new THREE.MeshStandardMaterial({ color: 0x4a525d, metalness: 0.72, roughness: 0.42, map: skinTexture(), bumpMap: skinTexture(), bumpScale: 0.004, envMapIntensity: 0.8 });
     this.materials = {
       steel,
       shade: new THREE.MeshStandardMaterial({ color: 0x20242b, metalness: 0.5, roughness: 0.6, map: skinTexture(), envMapIntensity: 0.6 }),
       tint: new THREE.MeshStandardMaterial({ color: this.tone, metalness: 0.5, roughness: 0.4, map: skinTexture(), envMapIntensity: 0.8 }),
       chrome: new THREE.MeshStandardMaterial({ color: 0xaab4c0, metalness: 0.95, roughness: 0.2 }),
-      glow: new THREE.MeshBasicMaterial({ color: this.light })
+      glow: new THREE.MeshBasicMaterial({ color: this.light }),
+      alarm: new THREE.MeshBasicMaterial({ color: 0xff5a68 })
     };
     this.buildFrame();
     this.buildConsole(grips);
     this.buildControls(grips);
     this.buildHood(ship);
   }
-  // Suelda un grupo de piezas. from: desde dónde entra
-  assemble(parts, from) {
-    const group = new THREE.Group();
+  assemble(parts, group) {
     Object.entries(parts).forEach(([kind, list]) => list.length && group.add(weld(list, this.materials[kind], 9)));
-    this.wings.push({ group, from });
-    this.group.add(group);
-    return group;
   }
   // El marco: dos costillas de blindaje en tramos, con pistones a la vista. Parado van pegadas a los bordes y dejan libre toda la vista
   buildFrame() {
@@ -396,7 +358,7 @@ class Cabin {
         parts.steel.push(new THREE.SphereGeometry(wide * 0.13, 12, 8).translate(to.x, to.y, to.z));
       });
       if (!isTall) parts.steel.push(...armorAlong([at(side * 0.79, 0.34, 1.68), at(side * 1.02, 0.5, 1.55), at(side * 1.3, 0.6, 1.4)], wide * 0.62, wide * 0.6, 2));
-      this.assemble(parts, v3(side * size * 0.9, 0.1, 0));
+      this.assemble(parts, this.frame);
     });
   }
   // Abajo: dos consolas, la del mando y la del disparo, y, en el medio, el proyector del radar
@@ -413,7 +375,7 @@ class Cabin {
       pod(0.52, 0.08, 0.46, 0, 0, 'steel');
       pod(0.12, 0.05, 0.4, 0.045, 0.02, 'tint');
       parts.glow.push(block(0.5 * size, 0.012 * size, 0.012 * size).translate(foot.x + side * 0.05 * size, foot.y - 0.05 * size, foot.z - 0.24 * size));
-      this.assemble(parts, v3(side * size * 0.7, -size * 0.7, 0));
+      this.assemble(parts, this.desk);
     });
     const radar = isTall ? at(0, -0.63, 1.15) : at(0, -0.6, 1.25);
     this.radarSpot = radar;
@@ -429,30 +391,34 @@ class Cabin {
     base.chrome.push(new THREE.TorusGeometry(0.17 * size, 0.014 * size, 8, 36).rotateX(Math.PI / 2).translate(lens.x, lens.y + 0.05 * size, lens.z));
     base.glow.push(new THREE.CylinderGeometry(0.07 * size, 0.07 * size, 0.01, 28).translate(lens.x, lens.y + 0.048 * size, lens.z));
     this.lens = lens;
-    this.assemble(base, v3(0, -size * 0.8, 0));
+    this.assemble(base, this.desk);
   }
   // Un solo mando, bajo el pulgar que mueve la nave. Del otro lado, el botón de disparo
   buildControls(grips) {
-    const { at, tan, tone, light, hand } = this;
-    const set = (object, [x, y], drop, side) => {
-      object.scale.setScalar(hand);
-      object.position.copy(at(x, y, 1)).add(v3(0, -drop * hand, 0));
-      const wing = new THREE.Group();
-      wing.add(object);
-      this.group.add(wing);
-      this.wings.push({ group: wing, from: v3(side * hand * 0.5, -hand * 0.75, 0.1) });
+    const { at, tone, light, hand } = this;
+    const place = (object, scale, [x, y], drop, lean = 0) => {
+      object.scale.setScalar(scale);
+      object.position.copy(at(x, y, 1)).add(v3(0, -drop * scale, 0));
+      object.rotation.x = lean;
+      return object;
     };
-    // La palanca gira desde la base, no desde la bola
+    const fix = (parts, ...where) => {
+      const foot = place(new THREE.Group(), ...where);
+      this.assemble(parts, foot);
+      this.desk.add(foot);
+    };
+    // La palanca gira desde el pie, no desde la bola
     this.stick = new THREE.Group();
-    const { stick, glove } = buildStick(1, tone, light, Math.atan(-grips.left[0] * tan.x) * 0.75);
-    stick.position.y = HAND_REACH;
-    this.stick.add(stick);
-    this.glove = glove;
-    set(this.stick, grips.left, HAND_REACH + 0.05, -1);
+    const lever = buildStick(tone, light);
+    lever.position.y = HAND_REACH;
+    this.stick.add(lever);
+    place(this.stick, hand, grips.left, HAND_REACH);
+    fix(stickFoot(), hand, grips.left, 0);
+    const holder = place(new THREE.Group(), hand * 0.8, grips.right, 0, 0.35);
     this.trigger = buildTrigger();
-    this.trigger.base.rotation.x = 0.35;
-    set(this.trigger.base, grips.right, 0, 1);
-    this.trigger.base.scale.multiplyScalar(0.8);
+    holder.add(this.trigger);
+    fix(triggerFoot(), hand * 0.8, grips.right, 0, 0.35);
+    this.group.add(this.stick, holder);
   }
   buildHood(ship) {
     const { tan, isTall } = this;
@@ -486,12 +452,20 @@ class Cabin {
     this.hoodY = y;
     this.hood = hood;
   }
+  // Lo que ya quedó en las imágenes
+  release() {
+    this.empty(this.hood, this.frame, this.desk);
+  }
   dispose() {
-    [this.group, this.hood].forEach((root) =>
+    this.empty(this.group);
+  }
+  empty(...roots) {
+    roots.forEach((root) => {
       root.traverse(({ geometry, material }) => {
         geometry?.dispose();
         material?.dispose();
-      })
-    );
+      });
+      root.clear();
+    });
   }
 }

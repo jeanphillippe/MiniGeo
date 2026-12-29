@@ -1,626 +1,416 @@
-# Siete golpes: la historia de Quantum Frontier
+# La darkship: la historia de Quantum Frontier
+
+Lo aprobado hasta ahora: el tutorial, Helios, Nyx y Lyra, y el camino de Vesper, Keth, Vharok y el final. Los textos de esos últimos sistemas son nuevos: se pueden cambiar con libertad.
 
-Todos los textos que se leen en el juego, copiados tal cual. En el juego se descubren de a poco: cada planeta que se visita agrega un capítulo al Diario.
+Los diálogos de este documento son los mismos que se leen en el juego. Si cambias uno aquí, se cambia también en `quantumfrontier/assets/story.js`.
 
-**Contiene toda la trama, incluido el final.**
+**Reglas**
 
-- Los textos salen de `quantumfrontier/assets/story.js`. Si se cambia uno, se cambia ahí.
-- Los planetas se pueden visitar en distinto orden, así que ningún capítulo da por leído a otro.
+- Los jefes son malos y trabajan para los secuestradores o para la IA. La excepción son los Sarn, y descubrirlo es el giro de Vharok. Las pistas las da la gente que rescatas.
+- **La darkship aparece cuatro veces:** el tutorial, Abisal, el rescate de Rhea y la última, al final. En el medio no vuelve.
+- Los planetas de historia van en orden. Al completar los de un sistema se abre el siguiente.
+- Los planetas opcionales no hacen falta para entender la historia: vences al jefe y ganas su arma.
+- La estación es zona segura. Los refugios de Nyx, Keth y Vharok, también.
+- Desde Vesper, cada capítulo tiene algo para hacer que no sea vencer a un jefe o acompañar una nave.
+- **Una misión se completa al aterrizar, al entrar a la estación o al refugio**, nunca al pasar cerca. Lo importante se lee ahí, en un cartel y con el juego quieto. Por radio va solo lo que se entiende de paso.
+- Cada frase dice de quién habla: “A Rhea la subieron a un transporte”, no “La subieron a un transporte”.
+- Cada grupo rescatado tiene su propio número: 20 en el prólogo, y después 12, 7, 31, 5, 3, 9, 43 y 26.
+- **VIP** es la marca de la nave que hay que proteger. Se reutiliza en las escoltas.
+- Si algo sale mal (destruyen la nave VIP, se acaba el tiempo o te derriban), se reintenta desde ese tramo, no desde el principio.
+- **La bitácora de Rhea** está en Equipo, en la pestaña Diario. Marca el próximo destino y aconseja qué mejorar. Es solo un consejo: no obliga a nada.
 
-## Índice
+## Lo nuevo de cada mapa
 
-- [Menú y prólogo](#menú-y-prólogo)
-- [Parte 1. Doce cajas (Helios)](#parte-1)
-- [Parte 2. Lo que crece en la oscuridad (Nyx)](#parte-2)
-- [Parte 3. Alguien contesta (Lyra)](#parte-3)
-- [Parte 4. La mujer que renunció (Vesper)](#parte-4)
-- [Parte 5. El hombre que les vendía a los dos (Keth)](#parte-5)
-- [Parte 6. Los hermanos (Vharok)](#parte-6)
-- [Final](#final)
-- [Avisos de los jefes](#avisos-de-los-jefes)
-- [Lo que pasó antes](#lo-que-pasó-antes)
+Cada sistema suma algo que en el anterior no estaba. Nada de esto hace falta para seguir la historia, y todo queda en los bordes del mapa, lejos de las órbitas. La primera vez que llegas, te lo cuentan por radio.
 
-## Menú y prólogo
+| Mapa | Qué suma | Qué descubre el jugador |
+|---|---|---|
+| Helios | La estación y su patrulla | Que hay un lugar seguro adonde volver. |
+| Nyx | Un refugio y un Tanker | Que hay enemigos para pelear en varias tandas, usando la zona segura. |
+| Lyra | Un agujero negro con 2 blobs | La gravedad, y enemigos que saltan de un lugar a otro. |
+| Vesper | Dos agujeros negros unidos, con 1 blob cada uno | Que caer en un agujero también puede servir para viajar. |
+| Keth | Un refugio, un Tanker con escolta y un agujero negro con 2 blobs | Las dos cosas juntas, y un Tanker que pide refuerzos. |
+| Vharok | Un refugio, el Tanker de guerra y un agujero negro con marea y 3 blobs | Un agujero que cada 24 segundos brilla y atrae hasta el doble. |
 
-**Pantalla de inicio**
+Los números de cada uno están en `NAVES-Y-ARTEFACTOS.md`.
 
-> De noche, algo golpea siete veces debajo de tu asiento.
+## Prólogo jugable (es el tutorial)
 
-**Prólogo**
+> Tu primer trabajo: escoltar una nave con mineros y sus familias hasta Asteria Prime.
 
-**En vuelo**, una frase por vez:
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Sales de la estación | Aprendes a volar. Rhea y tú escoltan una nave VIP hasta Asteria Prime. | Rhea: “Aquí Rhea. Hoy escoltamos esa nave VIP hasta Asteria Prime. Sígueme.” |
+| En la ruta | Aprendes a mantenerte cerca. | Rhea: “Quédate al lado de la nave VIP. Si te alejas, no la puedes cubrir.” |
+| Unos segundos después | Conoces a Bruno. | Bruno: “Aquí Bruno, el piloto de la nave VIP. Llevo 20 pasajeros. Son familias de mineros.” |
+| Llegan dos enemigos | Aprendes a disparar. | Rhea: “Vienen dos enemigos. Yo me encargo del de la derecha.” |
+| Los derriban | Recoges la chatarra que sueltan. | Rhea: “Recoge la chatarra que soltaron. Te va a servir para mejorar tu nave.” |
+| Aparece la darkship | No figura en el radar. La cámara se abre para mostrarla. Tiene la forma de la nave del Contramaestre Keth, pero negra. | Rhea: “Es una darkship. No aparece en el radar.” |
+| Le disparas | No le haces daño. | Rhea: “No gastes munición. Tus disparos no le hacen nada.” |
+| Rhea se le cruza | Pelean las dos: la darkship ronda, dispara en abanico, apunta y embiste. | Rhea: “Yo distraigo a la darkship. Lleva la nave VIP a Asteria Prime. Es una orden.” |
+| Te alejas | La darkship engancha a Rhea con un rayo y se la lleva. | Rhea: “Me enganchó. No vuelvas por mí.” |
+| Si te quedas | Rhea sigue peleando. Si después del aviso te quedas más de 10 segundos, Rhea muere y pierdes la misión. | Rhea: “¿Qué haces aquí todavía? ¡Llévate la nave VIP!” |
+| Aterrizas en Asteria Prime | La nave VIP aterriza a tu lado y bajan los 20 pasajeros. Rhea no contesta la radio: la darkship se la llevó. En tu nave quedó su bitácora. Dice que la darkship es de unos secuestradores y que el Capataz Oxidado trabaja para ellos: tiene encerrados a doce mineros en este planeta. Mejora la nave en el Taller y vence al Capataz. La bitácora está en Equipo, en la pestaña Diario. | Bruno: “Llegamos todos. ¿Y Rhea?” |
 
-> Compré esta nave usada. Demasiado barata.
->
-> De noche hace ruidos.
->
-> Siete golpes, debajo de mi asiento. *(se oyen los siete golpes)*
-
-**En el Diario**
-
-> Compré la nave porque era barata. Demasiado barata. El vendedor no quiso subir a probarla conmigo.
->
-> “Vuela bien”, dijo, mirando el piso. “Pero de noche hace ruidos.”
->
-> Le pregunté de quién había sido. Contó los billetes dos veces antes de contestar. “De una piloto. Firmaba con una R. Nunca volvió a buscarla.”
->
-> La primera noche escuché siete golpes. Venían de abajo de mi asiento.
-
-## Parte 1
-
-### Doce cajas
-
-**Sistema Helios**, peligro 1 a 17, abierto desde el inicio.
-
-**Leyenda del mapa estelar**
-
-> Mundos mineros tomados por mercenarios.
-
-#### Asteria Prime: La mesa puesta
-
-Peligro 1. Jefe: Capataz Oxidado. Al despegar, la flecha marca Helion IV.
-
-> En Asteria vivían seis mil mineros y se fueron todos la misma noche. Las mesas siguen puestas. En una hay un pastel de cumpleaños con las velas enteras.
->
-> Revisé el registro del puerto. La última nave en salir iba a Helion IV, y quien la pilotaba firmó con una sola letra: R.
->
-> Leí la matrícula dos veces. Es la de mi nave.
-
-Misiones:
-
-- “Derriba 8 naves enemigas.” Paga 80 de chatarra y un artefacto.
-- “Sigue la pista de R.: aterriza en Helion IV.” Paga 120 de chatarra y un artefacto.
-
-#### Helion IV: El que cobra por callar
-
-Peligro 3. Jefe: Comandante Mercenario. Al despegar, la flecha marca Glacialis.
-
-> En Helion IV los mercenarios cobran por no contar nada. Uno aceptó un café y bajó la voz.
->
-> “R. pasó con doce cajas. Los de Asteria se las habían escondido en la mina. Cuando la flota fue a buscarlas, escaparon todos con lo puesto.” ¿Qué llevaba? “Toqué una. Estaba tibia.”
->
-> Ella pagó el doble por un solo dato: dónde encontrar frío. La mandaron a Glacialis.
-
-Misiones:
-
-- “Derriba 12 naves enemigas.” Paga 150 de chatarra y un artefacto.
-- “Vence al Centinela de Hielo, en Glacialis.” Paga 260 de chatarra y un artefacto.
-
-#### Glacialis: No abrir si golpean
-
-Peligro 6. Jefe: Centinela de Hielo. Al despegar, la flecha marca Pyrrhos.
-
-> En el piso de la bóveda helada quedaron doce marcas cuadradas. En la puerta hay un cartel: “No abrir si golpean desde adentro”. Más abajo, con otra letra: “¿Y si están pidiendo ayuda?”.
->
-> La última orden manda las cajas a la forja de Pyrrhos. Alguien tachó “forja” y escribió “incubadora”.
->
-> Esa noche volvieron los siete golpes. Contesté con los nudillos. Se hizo silencio, como cuando alguien no esperaba respuesta.
-
-Misiones:
-
-- “Averigua qué incubaban: aterriza en Pyrrhos.” Paga 240 de chatarra y un artefacto.
-- “Derriba 15 naves enemigas.” Paga 240 de chatarra y un artefacto.
-
-#### Pyrrhos: La caja rota
-
-Peligro 10. Jefe: Guardián de la Forja. Al despegar, la flecha marca Aridus.
-
-> Para fundir metal hacen falta más de mil grados. La forja de Pyrrhos está a treinta y ocho. A esa temperatura no se derrite nada. A esa temperatura nacen cosas.
->
-> Once cajas ya no están. La que queda se rompió desde adentro.
->
-> En el polvo hay un rastro que va hasta la pista y, al lado, las pisadas de una persona. No corría ni escapaba. Caminaba despacio, para no dejar a nadie atrás. Después, los dos despegaron hacia Aridus.
-
-Misiones:
-
-- “Vence al Cazador de las Dunas, en Aridus.” Paga 480 de chatarra y un artefacto.
-- “Derriba 18 naves enemigas.” Paga 340 de chatarra y un artefacto.
-
-#### Aridus: Perdón
-
-Peligro 12. Jefe: Cazador de las Dunas. Al despegar, la flecha marca Tempest Major.
-
-> En medio del desierto hay un puesto de escucha con la antena apuntando a Tempest Major. Lleva diez años grabando lo mismo: siete pulsos, una pausa, siete pulsos.
->
-> Acerqué el oído al parlante y se me erizó la piel. Son los golpes de mi nave.
->
-> En la consola alguien rayó un mensaje con un destornillador: “Contesté. Ahora saben dónde estamos. Perdón. R.”
-
-Misiones:
-
-- “Busca el origen de la señal: aterriza en Tempest Major.” Paga 420 de chatarra y un artefacto.
-- “Derriba 20 naves enemigas.” Paga 450 de chatarra y un artefacto.
-
-#### Tempest Major: La nave contesta
-
-Peligro 17. Jefe: Señor de la Tormenta.
-
-> Apagué la radio para atravesar la tormenta. La señal siguió sonando. No salía de la radio. Salía de mi nave.
->
-> Con cada pulso se encendían las luces del tablero. Siete veces, y yo tenía las manos en el aire.
->
-> En el centro de la tormenta entendí que la señal solo rebota ahí. Nace mucho más lejos, del otro lado de Nyx. Fui a cambiar el rumbo. La nave empezó a girar un segundo antes que yo.
-
-Misiones:
-
-- “Derriba 25 naves enemigas.” Paga 650 de chatarra y un artefacto.
-- “Compara la matrícula: vuelve a Asteria Prime.” Paga 400 de chatarra y un artefacto.
-
-## Parte 2
-
-### Lo que crece en la oscuridad
-
-**Sistema Nyx**, peligro 15 a 29, se abre liberando 3 planetas de Helios.
-
-**Leyenda del mapa estelar**
-
-> Bosques de hongos y océanos sin luz.
-
-**En vuelo**, una frase por vez:
-
-> “Los que fueron a mirar no volvieron a contarlo.”
->
-> La nave ya había elegido el rumbo.
-
-**En el Diario**
-
-> En la estación de Nyx compré un mapa con la mitad en blanco.
->
-> “Es que ahí no hay luz”, se disculpó el vendedor. “Los que fueron a mirar no volvieron a contarlo.”
->
-> Lo guardé sin abrirlo. La nave ya había elegido el rumbo.
-
-#### Micelia: El dibujo
-
-Peligro 15. Jefe: Tejedora de Esporas. Al despegar, la flecha marca Fungaria.
-
-> Aquí las cajas tienen otro nombre: huevos. Crecen debajo de hongos más altos que una grúa y brillan cuando pasa una nave.
->
-> Una recolectora me mostró un dibujo que hizo de chica: una mujer, doce huevos y mi nave. “Dijo que venían a robarlos. Que ella los iba a esconder.”
->
-> ¿Y le creíste? Dobló el papel con cuidado. “Al principio no. Después llegaron los otros, y traían armas.”
-
-Misiones:
-
-- “Derriba 20 naves enemigas.” Paga 500 de chatarra y un artefacto.
-- “Busca a la mujer del dibujo: aterriza en Fungaria.” Paga 550 de chatarra y un artefacto.
-
-#### Fungaria: Trescientos por mes
-
-Peligro 19. Jefe: Coloso de Ocre. Al despegar, la flecha marca Nidaria.
-
-> Alguien cortó medio bosque para hacer una pista. De aquí salen trescientos huevos por mes.
->
-> En la garita encontré la lista de compradores. Son solo dos. En el margen reconocí la letra: “A los dos no. R.”
->
-> El guardia me vio leer y bajó el arma. “Ella también se quedó mirando esa hoja”, dijo. “Al día siguiente renunció.”
-
-Si ya se visitó Helion IV, se agrega:
-
-> Los contenedores llevan el sello de Helion IV. La tinta todavía mancha los dedos.
-
-Misiones:
-
-- “Vence a la Madre del Nido, en Nidaria.” Paga 800 de chatarra y un artefacto.
-- “Derriba 22 naves enemigas.” Paga 600 de chatarra y un artefacto.
-
-#### Nidaria: La canción del nido
-
-Peligro 23. Jefe: Madre del Nido. Al despegar, la flecha marca Abisal.
+## Helios
 
-> Los recolectores pintan las naves que se llevan sus huevos, para reconocerlas si vuelven. Vuelven sin piloto. Los huevos aprendieron a volarlas.
->
-> De noche el pueblo les canta una canción de siete notas. Le pregunté a un anciano qué dice. “Es lo que preguntan las crías cuando se pierden: ¿hay alguien ahí?”
->
-> No dormí. Siete notas. Siete golpes. Alguien llevaba diez años preguntando.
-
-Misiones:
-
-- “Sigue la carga: aterriza en Abisal.” Paga 700 de chatarra y un artefacto.
-- “Derriba 25 naves enemigas.” Paga 750 de chatarra y un artefacto.
-
-#### Abisal: Un traje de mi talla
-
-Peligro 29. Jefe: Vigía del Abismo.
-
-> A dos kilómetros bajo el agua hay una fábrica. Entra un huevo y sale un núcleo, el cerebro de una nave de guerra. Los pedidos llegan desde Keth, firmados por el almirante Draxis.
->
-> Todas las luces estaban apagadas menos una, sobre un casillero. Adentro había un traje de vuelo con una R. bordada.
->
-> Me lo probé. Es de mi talla. Entonces sentí el olor a jabón. Alguien lo había lavado esa semana.
-
-Misiones:
-
-- “Sigue la pista hasta Keth: aterriza en Keth Menor.” Paga 900 de chatarra y un artefacto.
-- “Derriba 28 naves enemigas.” Paga 900 de chatarra y un artefacto.
-
-## Parte 3
-
-### Alguien contesta
-
-**Sistema Lyra**, peligro 27 a 36, se abre liberando 2 planetas de Nyx.
-
-**Leyenda del mapa estelar**
-
-> Cristales que guardan sonidos.
-
-**En vuelo**, una frase por vez:
-
-> Lyra se oye antes de verse.
->
-> Por primera vez, nada golpea debajo de mi asiento.
->
-> También está escuchando.
-
-**En el Diario**
+Buscas a Rhea.
 
-> Lyra se oye antes de verse. Son miles de torres y todas suenan.
->
-> Apagué el motor para escuchar mejor. Entonces noté lo que faltaba: por primera vez en semanas, nada golpeaba debajo de mi asiento.
->
-> También estaba escuchando.
-
-#### Coralia: Por cortesía
-
-Peligro 27. Jefe: Farera Coral. Al despegar, la flecha marca Sonara.
-
-> Las torres de Coralia lanzan luz al cielo siete veces por hora. Pregunté si eran faros. La encargada cerró la puerta antes de hablar.
->
-> “Hace diez años llegó una señal. Parecía una pregunta, y aquí es de mala educación no contestar.” ¿Y si dejan de hacerlo? “Probamos una vez. Una hora.”
->
-> Me mostró una foto del cielo de aquel día. No se veían las estrellas. Lo tapaban las naves.
-
-Misiones:
-
-- “Derriba 22 naves enemigas.” Paga 650 de chatarra y un artefacto.
-- “Encuentra quién preguntó: aterriza en Sonara.” Paga 650 de chatarra y un artefacto.
-
-#### Sonara: Debajo del asiento
+### 1. Asteria Prime
 
-Peligro 31. Jefe: Eco Mayor. Al despegar, la flecha marca Vitrea.
+- **El malo:** el Capataz Oxidado tiene encerrados a doce mineros para entregarlos a los secuestradores.
+- **Qué haces:** lo vences y llevas a los mineros a la estación en tu nave.
+- **La pista:** a los otros se los llevaron a Helion IV.
+- **Ganas:** el Dispersor.
 
-> Los cristales de Sonara guardan sonidos. Toqué uno y oí una lluvia de hace cien años. Toqué otro y me habló ella.
->
-> “Si escuchas esto, te vendieron mi nave. No la lleves a un taller. Mira debajo del asiento.”
->
-> Volví corriendo. Hay una placa soldada que no figura en los planos. Apoyé la mano y estaba tibia. Del otro lado, algo golpeó siete veces, muy suave.
-
-Misiones:
-
-- “Vence al Cartógrafo de Vidrio, en Vitrea.” Paga 950 de chatarra y un artefacto.
-- “Derriba 24 naves enemigas.” Paga 750 de chatarra y un artefacto.
-
-#### Vitrea: Uno
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Asteria Prime | Venciste al Capataz Oxidado. Los doce mineros quedan libres, pero no tienen nave y suben a la tuya. | Minera: “Somos doce. ¿Entramos todos en tu nave?” |
+| A mitad de camino | Te persiguen enemigos. A bordo: 12 mineros. | Minera: “¡Nos están disparando! ¿Esta nave aguanta?” |
+| Entras a la estación | Los doce mineros bajan en la estación. Les preguntas por Rhea. | Minera: “Gracias por sacarnos. A Rhea no la vi, pero a todos los que secuestran los llevan a Helion IV.” |
 
-Peligro 36. Jefe: Cartógrafo de Vidrio.
+### 2. Helion IV
 
-> El mejor cartógrafo de Vitrea revisó la placa con una lupa y dio un paso atrás. “Es un núcleo. Por el número, el primero que nació. Todos los demás lo buscan. Por eso te atacan apenas te acercas.”
->
-> ¿Es peligroso? Me mostró el registro de vuelo. Once veces mi nave esquivó un disparo antes de que yo lo viera. “Peligroso no sé. A ti te cuida.”
->
-> Esa noche le puse un nombre: Uno.
+- **El malo:** el Comandante Mercenario captura gente y la vende.
+- **Qué haces:** lo vences y liberas a una mecánica que tenía trabajando a la fuerza.
+- **La pista:** ella vio cómo se llevaban a Rhea a Glacialis.
+- **Ganas:** la Escopeta, y la mecánica te mejora las armas en la estación (un nivel de Daño y uno de Cadencia, gratis).
 
-Misiones:
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Helion IV | Venciste al Comandante Mercenario. Alguien golpea desde adentro la puerta de un taller. | Mecánica: “¿Ya no hay guardias? Abre, está cerrado por fuera.” |
+| Abrir el taller | Sale una mecánica a la que obligaban a trabajar. Le preguntas por Rhea. | Mecánica: “Sí, la vi. A Rhea la subieron a un transporte para Glacialis. Iba esposada.”<br>Mecánica: “¿Me llevas a la estación? Allá puedo mejorarte los cañones.” |
+| Entras a la estación | La mecánica abre su taller en la estación. | Mecánica: “Gracias por traerme. Deja tu nave aquí: empiezo por los cañones.” |
 
-- “Sigue la placa hasta Vesper: aterriza en Castra.” Paga 900 de chatarra y un artefacto.
-- “Derriba 26 naves enemigas.” Paga 850 de chatarra y un artefacto.
+### 3. Glacialis
 
-## Parte 4
+- **El malo:** el Centinela de Hielo vigila la prisión donde juntan a todos.
+- **Qué haces:** lo vences y escoltas a los prisioneros en una nave VIP.
+- **La pista:** llegas tarde. A Rhea se la llevaron a Nyx.
+- **Ganas:** el Pulso EMP, que más adelante sirve para detener la darkship sin destruirla.
 
-### La mujer que renunció
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Glacialis | Venciste al Centinela de Hielo y se abre la prisión. Adentro hay siete personas. Rhea no está. Los siete suben a una nave VIP. Escóltala hasta la estación. | Prisionero: “Se abrió la puerta. ¿Podemos salir?” |
+| A mitad de camino | Los enemigos atacan la nave VIP. A bordo: 7 prisioneros. | Prisionero: “¡Le están disparando a nuestra nave!” |
+| Entras a la estación | Los siete prisioneros bajan en la estación. Les preguntas por Rhea. | Prisionero: “Rhea estuvo presa con nosotros. Ayer se la llevaron al sistema Nyx.” |
 
-**Sistema Vesper**, peligro 38 a 50, se abre liberando 2 planetas de Lyra.
+**Termina Helios:** sabes que Rhea está viva y adónde la llevaron. Se abre Nyx.
 
-**Leyenda del mapa estelar**
+**Opcionales:** Pyrrhos (Guardián de la Forja, Minas), Aridus (Cazador de las Dunas, Misil guiado) y Tempest Major (Señor de la Tormenta, Láser).
 
-> Laboratorios donde siempre atardece.
+## Nyx
 
-**En vuelo**, una frase por vez:
+La primera vez que llegas, por radio:
 
-> Aquí trabajaban novecientas personas.
+> Estación: “Hay un refugio en una esquina del mapa. Venden artefactos mejores que los de aquí.”
 >
-> Alguien dejó una luz encendida.
+> Estación: “Un Tanker da vueltas alrededor del refugio. Aguanta y pega mucho más que un jefe.”
 
-**En el Diario**
+Todavía no sabes para qué se llevan a la gente, y aquí lo descubres.
 
-> En Vesper el sol siempre está por ponerse. Hace diez años trabajaban aquí novecientas personas.
->
-> Quedaron los abrigos en los percheros y las tazas en los escritorios. Los edificios están vacíos y a oscuras.
->
-> Todos menos uno. En el último piso alguien dejó una luz encendida.
+### 1. Micelia
 
-#### Castra: La luz del último piso
+- **El malo:** la Tejedora de Esporas duerme con sus esporas a los pasajeros de las naves que pasan, y así los capturan sin pelear.
+- **Qué haces:** la vences y escoltas hasta la estación una nave VIP llena de gente dormida.
+- **La pista:** a los que sabían pilotar se los llevaron a Fungaria.
+- **Ganas:** las Esporas.
 
-Peligro 38. Jefe: Custodio de Castra. Al despegar, la flecha marca Nimbra.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Micelia | Venciste a la Tejedora de Esporas. Cerca del planeta hay una nave VIP que no contesta la radio. Lleva 31 pasajeros, y las esporas los durmieron a todos. | Estación: “Están todos dormidos. La nave va en piloto automático: escóltala hasta aquí.” |
+| A mitad de camino | Los enemigos atacan la nave VIP. A bordo: 31 pasajeros dormidos. | Estación: “La nave VIP no puede esquivar. Cúbrela tú.” |
+| Entras a la estación | Los 31 pasajeros despiertan en la estación. Rhea es piloto. Puede estar en Fungaria. | Pasajera: “Los secuestradores preguntaban quién sabía pilotar. A los que dijeron que sí se los llevaron a Fungaria.” |
 
-> En Castra estudiaban los huevos antes de que valieran dinero. La jefa del proyecto se llamaba Rhea Oriol. Por fin, R. tiene nombre.
->
-> En su legajo falta la foto y sobra una nota: “Renunció y se llevó el primero. No la persigan. Va a volver por los otros”. Tiene diez años.
->
-> Debajo hay una línea más nueva. La tinta es de la semana pasada: “Volvió”.
+### 2. Fungaria
 
-Misiones:
+- **El malo:** el Coloso de Ocre vigila el campamento donde separan a los pilotos.
+- **Qué haces:** lo vences y defiendes la pista mientras los pilotos encienden una nave y escapan.
+- **La pista:** a Rhea la mandaron a Abisal.
+- **Ganas:** el Rociador ácido.
 
-- “Busca los informes de Rhea: aterriza en Nimbra.” Paga 950 de chatarra y un artefacto.
-- “Derriba 26 naves enemigas.” Paga 950 de chatarra y un artefacto.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Fungaria | Venciste al Coloso de Ocre. Cinco pilotos escapan del campamento y corren hacia una nave VIP. | Piloto: “Danos un minuto. El motor de esta nave tarda en encender.” |
+| Defiendes la nave VIP | Tarda 60 segundos en despegar. A bordo: 5 pilotos. | Piloto: “Estamos encendiendo el motor. ¡Cúbrenos!” |
+| A mitad de camino | Llegan más enemigos. | Piloto: “Ya casi. ¡Que no le den a la nave!” |
+| La nave VIP despega | Va sola hasta la estación. | Piloto: “Despegamos. Nos vemos en la estación.” |
+| Entras a la estación | Los cinco pilotos te esperan en la estación. Uno conoció a Rhea en el campamento. | Piloto: “Rhea no quiso decir que era piloto, pero un guardia la reconoció. La mandaron a Abisal.” |
 
-#### Nimbra: La falla
+### 3. Abisal
 
-Peligro 43. Jefe: Doctora Nimbra. Al despegar, la flecha marca Ocaso.
+- **El malo:** el Vigía del Abismo protege la fábrica de darkships.
+- **Qué haces:** lo vences y sacas a una obrera en tu nave.
+- **La pista:** en cada darkship encierran a un piloto, y una IA le controla la mente.
+- **Ganas:** el Rayo en cadena.
 
-> Los informes de Nimbra advierten de una falla grave: si dos núcleos se encuentran, dejan de obedecer. ¿Y qué hacen? Leí doscientas páginas para saberlo. Estaba en la última, escrito a mano: “Conversan”.
->
-> Para evitarlo los venden por separado, a ejércitos que solo se acercan para dispararse.
->
-> Leí esa página en voz alta, en la cabina. Esa noche no hubo golpes debajo del asiento. Hubiera preferido que los hubiera.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Abisal | Venciste al Vigía del Abismo. De la fábrica de darkships sale una obrera a la que obligaban a trabajar. Sube a tu nave. | Obrera: “En cada darkship encierran a un piloto. Una IA le controla la mente y lo obliga a volar.” |
+| Una darkship despega delante de ti | La cámara la sigue unos segundos. Lleva el cartel “Nave de Rhea”. | Obrera: “¡No dispares! En esa darkship está Rhea.” |
+| Entras a la estación | La darkship con Rhea adentro se fue hacia el sistema Lyra. La obrera sabe cómo detenerla. | Obrera: “Con un pulso EMP puedes apagar esa nave sin lastimar a Rhea.” |
 
-Misiones:
+**Termina Nyx:** ya sabes dónde está Rhea y por qué no puedes destruir esa nave. Se abre Lyra.
 
-- “Vence a la Sombra de R., en Ocaso.” Paga 1.500 de chatarra y un artefacto.
-- “Derriba 28 naves enemigas.” Paga 1.100 de chatarra y un artefacto.
+**Opcional:** Nidaria (Madre del Nido, Nube tóxica).
 
-#### Ocaso: La última grabación
+## Lyra
 
-Peligro 50. Jefe: Sombra de R..
+La primera vez que llegas, por radio:
 
-> Rhea grabó su último mensaje en mi cabina. Se ven mi asiento, mi ventana y sus manos, que tiemblan.
+> Estación: “Hay un agujero negro en una esquina del mapa. Atrae a las naves: no te acerques demasiado.”
 >
-> “El que llevas se llama Uno. Tiene dos hermanos mellizos. Draxis le vendió uno a cada bando de la guerra de Vharok, y desde entonces se llaman todas las noches. Yo no pude llegar hasta ellos.”
->
-> Se acerca a la cámara. “Él conoce el camino. Cuídalo. Y si golpea, contéstale.”
-
-Misiones:
-
-- “Busca al vendedor de núcleos: aterriza en Draxis, en Keth.” Paga 1.600 de chatarra y un artefacto.
-- “Derriba 30 naves enemigas.” Paga 1.300 de chatarra y un artefacto.
+> Estación: “De ahí salen blobs. Saltan de un lugar a otro y dejan los mejores artefactos.”
 
-## Parte 5
+Llegas para rescatar a Rhea. Son dos planetas, y al terminar el segundo aparece su nave.
 
-### El hombre que les vendía a los dos
+### 1. Coralia
 
-**Sistema Keth**, peligro 48 a 70, se abre liberando 3 planetas de Nyx.
+- **El malo:** la Farera Coral usa su faro para transmitir la señal de la IA a las darkships del sistema.
+- **Qué haces:** la vences y apagas el faro. La IA pierde fuerza en Lyra.
+- **La pista:** la nave de Rhea pasa por Sonara todas las noches.
+- **Ganas:** las Astillas.
 
-**Leyenda del mapa estelar**
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Coralia | Venciste a la Farera Coral. Entras al faro y encuentras a su ayudante. | Ayudante del faro: “La señal que controla a las darkships sale de este faro. Ayúdame a apagarlo.” |
+| Apagar el faro | Le preguntas por Rhea. | Ayudante del faro: “Listo. Ahora a las darkships les llega una señal mucho más débil.”<br>Ayudante del faro: “La nave de Rhea pasa por Sonara todas las noches. Espérala ahí.” |
 
-> Un cinturón de rocas y ruinas armadas.
+### 2. Sonara
 
-**En vuelo**, una frase por vez:
+- **El malo:** el Eco Mayor protege la base donde recargan energía las darkships.
+- **Qué haces:** lo vences y destruyes los cargadores antes de que llegue la nave de Rhea.
+- **La pista:** Rhea está por llegar, con poca energía.
+- **Ganas:** el Prisma.
 
-> “No digas R.”, me advirtieron.
->
-> “Él todavía la busca.”
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Sonara | Venciste al Eco Mayor. En este planeta recargan energía las darkships. Liberas a un técnico al que obligaban a trabajar. | Técnico: “La nave de Rhea está por llegar a recargar. Si destruyes los cuatro cargadores, no va a aguantar mucho.” |
+| Destruyes los cuatro cargadores | Tienes 90 segundos. | Técnico: “Quedan dos cargadores. ¡Rápido!” |
+| Cae el último | Aparece la nave de Rhea. | Técnico: “Ese era el último cargador. Prepara el EMP.” |
 
-**En el Diario**
+### 3. El rescate de Rhea
 
-> “Un consejo”, me dijo el encargado de la estación de Keth. “No cuentes de dónde vienes. No preguntes por nadie. Y no digas R.”
->
-> ¿Por qué? Miró por la ventana. Detrás de las rocas había una flota entera, estacionada en fila.
->
-> “Porque él todavía la busca.”
+Rhea llega a recargar, encuentra la base destruida y te ataca.
 
-#### Keth Menor: Memoria borrada
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aparece la darkship | Tienes que bajarle el escudo sin destruirla. | Técnico: “Ahí viene la nave de Rhea. Bájale el escudo y usa el EMP.”<br>IA: “Nave no autorizada.” |
+| Le das con el EMP | Alcanza con uno. La IA se corta y la nave se apaga. | Rhea: “¿Quién está ahí? No puedo soltar los controles… Se apagó. Sácame de aquí.” |
+| Rhea sube a tu nave | A bordo: Rhea. | Rhea: “Me traje los modelos de los drones que usan. Con esto puedes armar los tuyos.” |
+| Entras a la estación | Rhea baja en la estación. Está libre. | Rhea: “La IA recibía las órdenes desde el sistema Vesper. Allá hay más pilotos encerrados, como estaba yo.” |
 
-Peligro 48. Jefe: Contramaestre Keth. Al despegar, la flecha marca Obelia.
+- **Ganas:** el Dron de combate.
 
-> Una mecánica reconoció mi nave antes de que apagara el motor. “La dueña anterior me pagó para borrarle la memoria.”
->
-> ¿Y lo hiciste? “Casi. Había una coordenada que no quiso soltar. Yo la borraba y ella la escribía de nuevo.” Me la anotó en la mano. Es un lugar en Obelia.
->
-> Ya me iba cuando agregó: “Si la ves, dile que me debe un café”. ¿Desde hace cuánto? “Desde el martes.”
+**Termina Lyra:** Rhea está libre y te guía por radio. Se abre Vesper.
 
-Misiones:
+**Opcional:** Vitrea (Cartógrafo de Vidrio, Diapasón).
 
-- “Derriba 25 naves enemigas.” Paga 1.000 de chatarra y un artefacto.
-- “Sigue la coordenada de la nave: aterriza en Obelia.” Paga 1.000 de chatarra y un artefacto.
+## Vesper
 
-#### Obelia: Una pirámide menos
+La primera vez que llegas, por radio:
 
-Peligro 54. Jefe: Portadora del Faro. Al despegar, la flecha marca Ankhara.
+> Rhea: “En Vesper hay dos agujeros negros unidos. Si entras por uno, sales por el otro.”
 
-> La cuidadora de Obelia anota cada visita a las pirámides. El almirante Draxis vino tres veces. R. vino una, el mismo día que él.
->
-> “Llegaron juntos, riéndose. Se fueron por separado y sin hablarse. Esa noche faltó una pirámide.”
->
-> ¿Cómo se roba una pirámide? Señaló el cielo, hacia Ankhara. “Con mucho dinero y muy poca vergüenza.”
+Llegas para encontrar a quien creó la IA y liberar a los demás pilotos. Rhea te guía por radio.
 
-Misiones:
+### 1. Del otro lado (Nimbra)
 
-- “Vence al Arquitecto, en Ankhara.” Paga 1.400 de chatarra y un artefacto.
-- “Derriba 28 naves enemigas.” Paga 1.200 de chatarra y un artefacto.
+- **El malo:** la Doctora Nimbra creó la IA y la prueba con personas.
+- **Qué haces:** buscas una señal que no figura en el mapa, cruzas los agujeros negros unidos y copias los archivos de un laboratorio escondido.
+- **La pista:** quedan pilotos en Ocaso.
+- **Ganas:** la Lanza de vacío.
 
-#### Ankhara: Las copias
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Buscas la señal | No hay marca en el mapa. Un pitido y cinco puntos dicen si se oye más fuerte o más débil. | Rhea: “A la IA le mandaban las órdenes desde un laboratorio de Vesper. No figura en el mapa, pero su señal se oye. Búscala.” |
+| La encuentras |  | Rhea: “La señal sale del agujero negro. El laboratorio tiene que estar del otro lado.” |
+| Entras al agujero negro | Sales por el otro, en la otra punta del mapa. | Rhea: “Saliste por el otro agujero negro. La señal del laboratorio está mucho más cerca.” |
+| Sigues la señal | Del otro lado se oye mucho más fuerte. | (sin diálogo) |
+| La encuentras |  | Rhea: “Ese es el laboratorio. Quédate cerca y copia sus archivos.” |
+| Copias los archivos | Te quedas 45 segundos cerca del laboratorio. Llegan dos oleadas. Si te alejas, la copia se detiene pero no se pierde. | Rhea: “El laboratorio pidió ayuda. No te alejes, que la copia se detiene.” |
+| Termina la copia |  | Rhea: “Tengo los archivos. La IA la creó la Doctora Nimbra, y la prueba con personas. Está en el planeta Nimbra.” |
+| Aterrizas en Nimbra | Venciste a la Doctora Nimbra. En una sala hay tres pilotos con cascos conectados a la IA: así aprendía a volar. Los desconectas y suben a tu nave. | Piloto: “¿Dónde estoy? Lo último que recuerdo es el campamento de Fungaria.” |
+| A mitad de camino | Te persiguen enemigos. A bordo: 3 pilotos. | (sin diálogo) |
+| Entras a la estación | Rhea recibe a los tres pilotos en la estación. | Piloto: “Quedan más pilotos en Ocaso. Un instructor los obliga a volar para que la IA los copie.” |
 
-Peligro 61. Jefe: Arquitecto. Al despegar, la flecha marca Draxis.
+### 2. Sin que te vean (Ocaso)
 
-> La pirámide robada está aquí, abierta al medio y llena de cables. Draxis la usa para copiar núcleos. Las copias vuelan igual y obedecen sin protestar.
->
-> Hice una prueba. Di siete golpes en la pared del hangar. Había cuatrocientas copias y no contestó ninguna.
->
-> Desde el fondo de la pista, dentro de mi nave cerrada y vacía, sí contestaron.
+- **El malo:** el Instructor Varo obliga a los pilotos a volar para que la IA los copie.
+- **Qué haces:** entras a un hangar vigilado con reflectores y abres tres cerraduras sin que te vean.
+- **La pista:** el que recibe los avances de la IA es el almirante Draxis, en Keth.
+- **Ganas:** el Enjambre.
 
-Misiones:
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Llegas al hangar | Cinco reflectores giran alrededor. Medio segundo en la luz, o un disparo, y suena la alarma: llegan tres enemigos y después puedes volver a probar. | Rhea: “Los pilotos están en un hangar con tres cerraduras. No entres en la luz de los reflectores y no dispares, que te oyen.” |
+| Abres la tercera cerradura | Los nueve pilotos se van solos. | Piloto: “¡Se abrió el hangar! Somos nueve y las naves tienen combustible. Nos vamos solos a la estación.” |
+| Vas hacia Ocaso | Rhea te habla por radio. | Rhea: “Falta el Instructor Varo. Mientras siga en Ocaso, va a buscar otros pilotos.” |
+| Aterrizas en Ocaso | Venciste al Instructor Varo. En su escritorio hay una carta: le mandaba los avances de la IA a un almirante que se llama Draxis. | Rhea: “A Draxis lo conozco: comanda la flota de los secuestradores, en el sistema Keth.” |
+| Entras a la estación | Los nueve pilotos te esperan en la estación. | Piloto: “Con lo que nos copió, la IA ya vuela sola. No necesita encerrar a nadie más.” |
 
-- “Vence al almirante, en Draxis.” Paga 2.000 de chatarra y un artefacto.
-- “Derriba 30 naves enemigas.” Paga 1.400 de chatarra y un artefacto.
+**Opcional:** Castra (Custodio de Castra, Lluvia ácida).
 
-#### Draxis: Las facturas
+## Keth
 
-Peligro 70. Jefe: Almirante Draxis.
+La primera vez que llegas, por radio:
 
-> En el puente de mando de Draxis no hay medallas. Hay facturas. Les vendía armas a los dos bandos de una misma guerra, y cuando uno empezaba a ganar le subía el precio.
->
-> “R. era mi socia”, dijo, ya sin flota. “Un día se arrepintió y huyó con la única pieza que nunca pude copiar.”
+> Rhea: “El Tanker de Keth no pelea solo: cuando lo atacan, pide refuerzos.”
 >
-> ¿Dónde está? El almirante se rio por primera vez. “Llevas semanas viajando encima de ella.”
+> Rhea: “También hay un agujero negro, en la esquina opuesta al refugio.”
 
-Misiones:
+Vas por el jefe de los secuestradores.
 
-- “Derriba 40 naves enemigas.” Paga 2.200 de chatarra y un artefacto.
-- “Cuéntales a los recolectores: vuelve a Micelia, en Nyx.” Paga 1.800 de chatarra y un artefacto.
+### 1. Seis segundos (Keth Menor)
 
-## Parte 6
+- **El malo:** el Contramaestre Keth recibe a la gente secuestrada y la reparte.
+- **Qué haces:** le compras el Camuflaje a Mora, una contrabandista, y entras invisible a la nave prisión donde está Teo, el aprendiz de Rhea.
+- **La pista:** la IA recibe las órdenes por las antenas de Ankhara.
+- **Ganas:** el Plasma y el Camuflaje.
 
-### Los hermanos
-
-**Sistema Vharok**, peligro 74 a 100, se abre liberando 4 planetas de Keth y 3 planetas de Vesper.
-
-**Leyenda del mapa estelar**
-
-> Dos civilizaciones en guerra.
-
-**En vuelo**, una frase por vez:
-
-> Dos ejércitos, y una línea en el medio.
->
-> Algo tiembla debajo de mi asiento.
->
-> Reconoció las voces.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Vas hacia Keth Menor | Rhea te habla por radio. | Rhea: “A todos los secuestrados los llevaron primero a Keth Menor.” |
+| Aterrizas en Keth Menor | Venciste al Contramaestre Keth. En su registro figura Teo, el aprendiz de Rhea. Está en una nave prisión rodeada de sensores. | Rhea: “A Teo le enseñé a volar yo. En el refugio hay una contrabandista, Mora. Ella sabe cómo entrar a esa prisión.” |
+| Entras al refugio | Mora arregla su nave en un rincón del refugio. Le preguntas cómo se entra a la nave prisión. | Mora: “Los sensores ven todo, menos lo que yo vendo. Con este camuflaje eres invisible seis segundos.”<br>Mora: “Hay dos anillos, y cada uno gasta el camuflaje entero. Cruza el primero, espera a que se recargue y cruza el otro. Si disparas, se corta.” |
+| Comprar el Camuflaje |  | Mora: “Si Teo pregunta quién te lo vendió, no me conoces.” |
+| Llegas a la nave prisión | La rodean dos anillos rojos de sensores. Se cruzan con el Camuflaje, y cada uno lo gasta entero. | Rhea: “Ahí está la nave prisión. Usa el Camuflaje antes de cada anillo rojo.” |
+| Llegas al centro | Teo sube a tu nave. | Teo: “Soy Teo. Apagué los sensores desde adentro: ya puedes salir. ¿Rhea está bien?” |
+| A mitad de camino | Te persiguen enemigos. A bordo: Teo. | Teo: “Nos siguen. Son los mismos que me secuestraron.” |
+| Entras a la estación | Rhea estaba esperando a Teo en la estación. | Teo: “La IA recibe las órdenes por las antenas de Ankhara.” |
 
-**En el Diario**
+### 2. Las antenas (Ankhara)
 
-> El mapa de Vharok tiene una línea en el medio. De un lado está el Dominio Ion. Del otro, el Enjambre Sarn. Llevan diez años disparándose y la línea sigue en el mismo lugar.
->
-> Apenas llegamos, algo empezó a temblar debajo de mi asiento. Creí que era miedo.
->
-> Tardé en entenderlo. Había reconocido las voces.
+- **El malo:** el Arquitecto cuida las antenas por donde la IA recibe las órdenes.
+- **Qué haces:** lo vences y destruyes las antenas contra el reloj.
+- **La pista:** falta Draxis.
+- **Ganas:** el Lanzallamas.
 
-#### Voltaria: Diez años ganando
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Ankhara | Venciste al Arquitecto. Alrededor del planeta están las cuatro antenas que le pasan las órdenes a la IA. | Rhea: “Destruye las cuatro antenas antes de que avisen a Draxis.” |
+| Destruyes las cuatro antenas | Tienes 90 segundos. | Rhea: “Quedan dos antenas. ¡Rápido!” |
+| Cae la última |  | Rhea: “Esa era la última antena. Vuelve a la estación.” |
+| Entras a la estación | Rhea te espera en la estación. | Rhea: “Las antenas ya no transmiten: Draxis no puede darle más órdenes a la IA. Ahora falta él.” |
 
-Peligro 74. Jefe: Heraldo Ion. Al despegar, la flecha marca Galvan.
+### 3. El que daba las órdenes (Draxis)
 
-> Los carteles de Voltaria dicen que el Dominio está ganando la guerra. Son los mismos carteles de hace diez años.
->
-> Un oficial muy joven me pidió un favor raro. “No apagues el motor. Cuando tu nave está cerca, las armas tardan en disparar. Las nuestras y las de ellos.”
->
-> Miró alrededor antes de seguir. “Anoche dormí seis horas. No me pasaba desde que llegué.”
+- **El malo:** el Almirante Draxis es el jefe de los secuestradores.
+- **Qué haces:** lo vences y defiendes la nave de Bruno mientras sube la gente.
+- **La pista:** Draxis le vendió otra copia de la IA al Dominio, uno de los ejércitos de Vharok.
+- **Ganas:** la Carga nuclear.
 
-Misiones:
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Draxis | Venciste al almirante Draxis, el jefe de los secuestradores. En sus celdas hay 43 personas. Bruno, el piloto de tu primera escolta, vino a buscarlas con la nave VIP. | Bruno: “Son 43. Dame un minuto para que suban todos.” |
+| Defiendes la nave VIP | Tarda 60 segundos en despegar. A bordo: 43 personas. | Bruno: “Ya están subiendo. ¡Cúbrenos!” |
+| A mitad de camino | Llegan más enemigos. | Bruno: “Faltan pocos. ¡Que no le den a la nave!” |
+| La nave VIP despega | Va sola hasta la estación. | Bruno: “Estamos todos. Nos vemos en la estación.” |
+| Entras a la estación | Las 43 personas bajan en la estación. Draxis también viene en la nave, esposado, y Rhea le pregunta por la IA. | Draxis: “Sin las antenas no puedo mandarle nada. Pero hay otra copia de la IA: se la vendí al Dominio, un ejército de Vharok.”<br>Rhea: “En Vharok hay una guerra. Si la IA maneja uno de los dos ejércitos, esa guerra no termina nunca.” |
 
-- “Vence a la Carcelera, en Galvan.” Paga 3.500 de chatarra y un artefacto.
-- “Derriba 35 naves enemigas.” Paga 2.600 de chatarra y un artefacto.
+**Opcional:** Obelia (Portadora del Faro, Cañón de riel).
 
-#### Marjal: Los que no duermen
+## Vharok
 
-Peligro 74. Jefe: Rastrero Sarn. Al despegar, la flecha marca Bilis.
+La primera vez que llegas, por radio:
 
-> Esperaba monstruos. Los Sarn crían sus naves en charcos de ácido, comen de pie y se ríen fuerte. Una me hizo lugar en la pista.
+> Rhea: “El agujero negro de Vharok tiene marea: cuando brilla más fuerte, atrae el doble. Aléjate antes.”
 >
-> “No odiamos al Dominio. Casi no lo conocemos.” ¿Y por qué pelean? “Cada noche algo nos despierta con siete golpes. Si peleamos, se calla.”
->
-> Le conté que los golpes eran una pregunta. Se quedó quieta un rato largo. “Nadie nos dijo”, contestó.
+> Rhea: “Al norte hay un refugio, y el Tanker de guerra no se aleja de ahí.”
 
-Misiones:
+Dos ejércitos en guerra. Al principio los Sarn parecen los monstruos. En realidad defienden su casa: el Dominio ya no tiene soldados, lo maneja la IA.
 
-- “Vence a la Nodriza, en Bilis.” Paga 3.500 de chatarra y un artefacto.
-- “Derriba 35 naves enemigas.” Paga 2.600 de chatarra y un artefacto.
+### 1. Nadie a bordo (Voltaria)
 
-#### Galvan: Cerrada por dentro
+- **El malo:** el Heraldo Ion, una máquina que defiende una base sin soldados.
+- **Qué haces:** remolcas una nave rota del Dominio hasta el refugio. Adentro no hay nadie: solo una cría Sarn enjaulada.
+- **La pista:** el Dominio se lleva a las crías de los Sarn.
+- **Ganas:** la Centella.
 
-Peligro 84. Jefe: Carcelera Galvan. Al despegar, la flecha marca Trono Ion.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Vas hacia Voltaria | Rhea te habla por radio. | Rhea: “El Dominio tiene una base en Voltaria. El Heraldo Ion la defiende: es una máquina, y el ácido les hace más daño.” |
+| Aterrizas en Voltaria | Venciste al Heraldo Ion. En la base no hay ni un soldado, y las órdenes suenan igual por los altavoces. Cerca del planeta flota una nave rota del Dominio. | Rhea: “Mora está en el refugio de Vharok y puede abrir esa nave. Remólcala hasta ahí.” |
+| Enganchas la nave rota | La nave va más pesada y sin crucero. El cable se corta si le pegan mucho o si te alejas: se vuelve a enganchar al acercarse. | Rhea: “Acércate a la nave rota para engancharla. Con ese peso vas a ir más lento.” |
+| En el camino | Te persiguen dos oleadas del Dominio. | Rhea: “El Dominio quiere recuperar su nave. Si le pegan mucho, se corta el cable.” |
+| Entras al refugio | Mora corta la puerta de la nave del Dominio. La cabina está vacía: la volaba la IA. En la bodega hay una jaula, y adentro, una cría Sarn. | Mora: “Los Sarn son esos bichos que atacan a todo el mundo. A esta la sacaron de su nido, en Marjal.”<br>Rhea: “Si el Dominio se lleva a sus crías, ya sé por qué atacan.” |
+| Subir la cría a tu nave |  | Mora: “Mientras la lleves, los Sarn no te van a disparar. El Dominio sí.” |
 
-> Los generadores de Galvan podrían iluminar veinte ciudades. Las veinte están a oscuras. Toda la energía va a una jaula en Trono Ion, donde está el núcleo que dirige la flota.
->
-> Una ingeniera desplegó los planos. “Hay algo que nadie quiere firmar.” Puso el dedo sobre la cerradura. Está del lado de adentro.
->
-> No lo tienen preso. Se escondió.
+### 2. La cría (Marjal)
 
-Misiones:
+- **El malo:** no hace falta vencer a nadie. El Rastrero Sarn sigue siendo un jefe opcional: deja el Mortero biliar.
+- **Qué haces:** llevas la cría a su nido. Mientras la lleves, los Sarn no te atacan y te cubren; el Dominio te persigue.
+- **La pista:** las órdenes del Dominio salen de Trono Ion.
+- **Ganas:** un artefacto.
 
-- “Vence al Arconte Ion, en Trono Ion.” Paga 7.000 de chatarra y un artefacto.
-- “Derriba 40 naves enemigas.” Paga 3.200 de chatarra y un artefacto.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Sales hacia Marjal | A bordo: una cría Sarn. Te persiguen tres oleadas del Dominio. | Rhea: “Lleva la cría a Marjal. No les dispares a los Sarn: se van a defender.” |
+| Cerca del nido | Cinco naves Sarn salen a cubrirte. | Rhea: “Esas naves Sarn no te atacan. Te están cubriendo.” |
+| Aterrizas en Marjal | Aterrizas entre los nidos y ningún Sarn te ataca. La cría baja de un salto y corre con los suyos. Todo alrededor está lleno de cráteres. | Rhea: “Esos cráteres los hizo el Dominio. La IA quiere los planetas de los Sarn, y ellos defienden su casa.”<br>Rhea: “Nosotros también creíamos que los malos eran ellos.” |
+| Entras a la estación | En la estación, Rhea sigue las órdenes del Dominio hasta el lugar de donde salen. | Rhea: “Salen todas de Trono Ion. Ahí está el Arconte, el que comanda el Dominio.” |
 
-#### Bilis: Siete segundos antes
+### 3. La armadura (Trono Ion)
 
-Peligro 84. Jefe: Nodriza Bilis. Al despegar, la flecha marca Matriz Sarn.
+- **El malo:** el Arconte Ion, una armadura vacía que mueve la IA.
+- **Qué haces:** lo vences y encuentras presos a los 26 oficiales del Dominio.
+- **La pista:** la IA se fue hacia Matriz Sarn.
+- **Ganas:** el Juicio Ion.
 
-> En Bilis lo anotan todo, y hay algo que no pueden explicar. Cada vez que el Dominio dispara, los escudos Sarn se cierran siete segundos antes.
->
-> “Tenemos un espía del otro lado”, me dijo el encargado. “Lo raro es que nunca pidió nada a cambio.”
->
-> Seguimos el aviso hasta su origen. Sale de Trono Ion, del mismo lugar que da la orden de atacar.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Aterrizas en Trono Ion | Venciste al Arconte Ion. Abres su armadura y adentro no hay nadie: la movía la IA. En las celdas hay 26 oficiales del Dominio. | Oficial: “Primero le dimos a la IA una nave. Después, la flota. Cuando quisimos apagarla, nos encerró.”<br>Oficial: “La IA ya no está aquí. Se fue hacia Matriz Sarn, el nido más grande.” |
+| Entras a la estación | Le cuentas a Rhea lo que encontraste en Trono Ion. | Rhea: “Le aviso a Bruno para que busque a los 26 oficiales.”<br>Rhea: “La IA les hizo creer a los Sarn que vas a atacar Matriz Sarn. La Reina te está esperando.” |
 
-Misiones:
+### 4. La Reina (Matriz Sarn)
 
-- “Vence a la Reina Sarn, en Matriz Sarn.” Paga 7.000 de chatarra y un artefacto.
-- “Derriba 40 naves enemigas.” Paga 3.200 de chatarra y un artefacto.
+- **El malo:** la Reina Sarn, engañada por la IA.
+- **Qué haces:** peleas con ella hasta que se cansa, y la cría que salvaste la convence.
+- **La pista:** la señal de la IA viene del agujero negro.
+- **Ganas:** el Corazón de Sarn.
 
-#### Trono Ion: El Arconte
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Vas hacia Matriz Sarn | Rhea te habla por radio. | Rhea: “La Reina Sarn cree que eres del Dominio. No va a parar hasta que se canse.” |
+| Aterrizas en Matriz Sarn | La Reina Sarn ya no puede pelear. La cría que salvaste corre hasta tu nave y se queda al lado. La Reina la mira, y las naves Sarn dejan de apuntarte. | Rhea: “La Reina ya sabe quién eres. Y yo encontré a la IA: su señal viene del agujero negro.” |
 
-Peligro 100. Jefe: Arconte Ion. Al despegar, la flecha marca Matriz Sarn.
+### 5. La última darkship (Matriz Sarn)
 
-> El Arconte era una armadura enorme y vacía, con un núcleo adentro. Cuando cayó, toda la flota Ion se quedó quieta. Pasaron siete segundos.
->
-> Por mi radio salió una voz de niño. “¿Hay alguien ahí?”
->
-> “Estoy yo”, contesté. Y debajo de mi asiento, siete golpes. La voz lo pensó un momento. “¿Y mi hermana?”
+- **El malo:** la IA, en una darkship tres veces más grande que el Arconte.
+- **Qué haces:** le rompes las cuatro partes y después el casco, con Rhea y los Sarn peleando a tu lado.
+- **La pista:** falta una escolta.
+- **Ganas:** tres artefactos de los mejores.
 
-Si ya se visitó Matriz Sarn, se agrega:
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Te acercas al agujero negro | Sale la última darkship. La cámara va hasta ella. | IA: “Nave no autorizada.”<br>Rhea: “Es la última darkship. La vuela la IA y no lleva a nadie adentro: a esta la puedes destruir.”<br>Rhea: “Le cuesta girar: rodéala. Y mira a los costados: los Sarn vinieron con nosotros.” |
+| Rompes las cuatro partes | Cada parte que cae le saca un ataque y le deja otro: ala izquierda (mortero por espiral), ala derecha (tormenta por red), antena (refuerzos por barrido de rayos) y motor (embestida por salto). | Rhea: “Se quedó sin partes. ¡Dispárale al casco!” |
+| Destruyes el casco | Se apaga de a poco y explota. | Rhea: “La señal de la IA se cortó. Se terminó.” |
+| Entras a la estación | Las naves del Dominio se detuvieron todas al mismo tiempo. Los Sarn volvieron a sus nidos. Quedan patrullas sueltas, pero la guerra terminó. | Rhea: “Falta una escolta. Bruno está en Trono Ion con los 26 oficiales. Esta vez voy yo también.” |
 
-> Le dije que la había conocido. Que preguntó por él. Y que no estaba enojada.
+### 6. Todos de vuelta (Trono Ion)
 
-Misiones:
+- **El malo:** nadie. Son naves del Dominio que quedaron sueltas.
+- **Qué haces:** escoltas a Bruno, como en el tutorial, con Rhea volando al lado.
 
-- “Busca a la hermana: aterriza en Matriz Sarn.” Paga 5.000 de chatarra y un artefacto.
-- “Derriba 45 naves enemigas.” Paga 4.000 de chatarra y un artefacto.
+| Momento | Qué pasa | Diálogo |
+|---|---|---|
+| Sales con Bruno | A bordo: 26 oficiales. Rhea vuela del otro lado de la nave VIP. | Bruno: “Aquí Bruno. Llevo 26 pasajeros. ¿Me escoltan hasta la estación?”<br>Rhea: “Quédate al lado de la nave VIP. Yo voy del otro lado.” |
+| A mitad de camino | Los enemigos atacan la nave VIP. | Rhea: “A esas naves del Dominio nadie las apagó. ¡Van contra Bruno!” |
+| Entras a la estación | La nave de Bruno, la de Rhea y la tuya entran juntas a la estación. | Bruno: “Llegamos todos. Esta vez, Rhea también.” |
 
-#### Matriz Sarn: La Reina
+**Opcionales:** Marjal (Rastrero Sarn, Mortero biliar), Galvan (Carcelera Galvan, Repetidor iónico) y Bilis (Nodriza Bilis, Sierra biliar).
 
-Peligro 100. Jefe: Reina Sarn. Al despegar, la flecha marca Trono Ion.
+### Final
 
-> Debajo de la Reina no había un monstruo. Había un núcleo no más grande que una pelota.
+> En la estación no queda lugar. Están los doce mineros, la mecánica, los pilotos, los oficiales y las familias que salieron con Bruno. Teo les cuenta a todos cómo apagó los sensores.
 >
-> La separaron de su mellizo el día que nacieron. A cada uno le dieron un ejército, y los dos lo usaron para lo mismo: intentar llegar al otro lado. Diez años de guerra eran dos hermanos buscándose.
+> Rhea tacha el último nombre de la bitácora y te la devuelve.
 >
-> “¿Viste a mi hermano?”, preguntó por la radio, en voz muy baja. “¿Está enojado conmigo?”
-
-Si ya se visitó Trono Ion, se agrega:
-
-> Le dije que sí, que lo había visto. Que lo primero que hizo fue preguntar por ella.
-
-Misiones:
+> Rhea: “Quédatela. La próxima escolta la llevas tú.”
 
-- “Lleva la respuesta a Trono Ion.” Paga 5.000 de chatarra y un artefacto.
-- “Derriba 45 naves enemigas.” Paga 4.000 de chatarra y un artefacto.
+## Volver a jugar un capítulo
 
-## Final
+En el Diario, cada capítulo desde Vesper tiene el botón Volver a jugar. Al terminarlo, o con Dejar este capítulo, se sigue donde uno estaba. La recompensa se da una sola vez.
 
-Aparece al despegar después de haber visitado Trono Ion y Matriz Sarn, en cualquier orden.
-
-### ¿Hay alguien ahí?
-
-> Llevé los dos núcleos a mi cabina y los dejé uno al lado del otro. No dijeron nada. Después, debajo del asiento, Uno golpeó siete veces.
->
-> Los mellizos contestaron a la vez.
->
-> Hablaron durante horas, muy rápido, de cosas que no entendí. Afuera, dos flotas enteras apagaron los motores. En una trinchera alguien preguntó en voz alta si ya se podía ir a casa.
->
-> Cuando se callaron, Uno dijo su primera palabra en mi idioma. “Falta.” ¿Quién falta? La radio hizo un ruido. Siete golpes. No venían de Vharok ni de ningún sistema conocido. Venían de fuera del mapa, y la señal traía una firma: R.
->
-> Diez años atrás, ella contestó una llamada así y pidió perdón. Yo contesté y puse el rumbo.
-
-## Avisos de los jefes
-
-Se leen arriba de la pantalla cuando el jefe prepara un ataque.
-
-| Ataque | Texto |
-|---|---|
-| Embestida | Se detiene y apunta: sal de su línea |
-| Espiral | Dispara en espiral: toma distancia |
-| Refuerzos | Llama a parte de su guardia |
-| Mortero | Los proyectiles caen donde está la marca |
-| Tormenta | Los rayos caen en las marcas violetas |
-| Red iónica | Un anillo de rayos te rodea: escapa entre dos marcas |
-| Marea ácida | Donde cae queda ácido: no te quedes ahí |
-
-## Lo que pasó antes
-
-Esto no se cuenta de corrido en el juego. Es la guía para escribir capítulos nuevos sin contradecir los que ya están.
-
-- Rhea Oriol, la “R.” de las notas, estudiaba en Castra los huevos que crecen en Nyx.
-- De un mismo nido nacieron tres núcleos: Uno, el mayor, y dos mellizos, un hermano y una hermana.
-- El almirante Draxis era socio de Rhea. Vendió un mellizo al Dominio Ion y el otro al Enjambre Sarn, y cobraba por mantener pareja la guerra.
-- Rhea huyó con doce huevos para esconderlos. Los mineros de Asteria la ayudaron y tuvieron que irse.
-- Le quitaron once. Solo pudo salvar a Uno.
-- Lo soldó debajo del asiento de su nave, hizo que la vendieran barata y siguió buscando desde fuera del mapa.
-- Los siete golpes son la pregunta que hacen las crías cuando se pierden: “¿Hay alguien ahí?”.
-- La guerra de Vharok son dos hermanos que se buscan con los ejércitos que les dieron.
+Los pasos que no son de siempre (señal, agujero, archivos, reflectores, sensores, remolque, cría y final) están en `quantumfrontier/assets/missions.js`.

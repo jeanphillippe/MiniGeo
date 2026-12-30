@@ -17,7 +17,7 @@ Los diálogos de este documento son los mismos que se leen en el juego. Si cambi
 - Cada grupo rescatado tiene su propio número: 20 en el prólogo, y después 12, 7, 31, 5, 3, 9, 43 y 26.
 - **VIP** es la marca de la nave que hay que proteger. Se reutiliza en las escoltas.
 - Si algo sale mal (destruyen la nave VIP, se acaba el tiempo o te derriban), se reintenta desde ese tramo, no desde el principio.
-- **La bitácora de Rhea** está en Equipo, en la pestaña Diario. Marca el próximo destino y aconseja qué mejorar. Es solo un consejo: no obliga a nada.
+- **La bitácora de Rhea** está en la pestaña Diario, que en todos lados va al lado de Equipo. Marca el próximo destino y aconseja qué mejorar. Es solo un consejo: no obliga a nada.
 
 ## Lo nuevo de cada mapa
 
@@ -40,17 +40,17 @@ Los números de cada uno están en `NAVES-Y-ARTEFACTOS.md`.
 
 | Momento | Qué pasa | Diálogo |
 |---|---|---|
-| Sales de la estación | Aprendes a volar. Rhea y tú escoltan una nave VIP hasta Asteria Prime. | Rhea: “Aquí Rhea. Hoy escoltamos esa nave VIP hasta Asteria Prime. Sígueme.” |
+| Sales de la estación | La cámara muestra la estación entera, tu nave enciende los motores de plasma y sale, y el plano se va cerrando sobre ella. Se puede saltar. Rhea y la nave VIP esperan afuera: no se van hasta que te mueves, y si te quedas atrás, te esperan. Aprendes a volar. Rhea y tú escoltan una nave VIP hasta Asteria Prime. | Rhea: “Aquí Rhea. Hoy escoltamos esa nave VIP hasta Asteria Prime. Sígueme.” |
 | En la ruta | Aprendes a mantenerte cerca. | Rhea: “Quédate al lado de la nave VIP. Si te alejas, no la puedes cubrir.” |
 | Unos segundos después | Conoces a Bruno. | Bruno: “Aquí Bruno, el piloto de la nave VIP. Llevo 20 pasajeros. Son familias de mineros.” |
 | Llegan dos enemigos | Aprendes a disparar. | Rhea: “Vienen dos enemigos. Yo me encargo del de la derecha.” |
 | Los derriban | Recoges la chatarra que sueltan. | Rhea: “Recoge la chatarra que soltaron. Te va a servir para mejorar tu nave.” |
-| Aparece la darkship | No figura en el radar. La cámara se abre para mostrarla. Tiene la forma de la nave del Contramaestre Keth, pero negra. | Rhea: “Es una darkship. No aparece en el radar.” |
+| Aparece la darkship | No figura en el radar. La cámara se corre un poco hacia ella, sin alejarse. Tiene la forma de la nave del Contramaestre Keth, pero negra y con la proa afinada. | Rhea: “Es una darkship. No aparece en el radar.” |
 | Le disparas | No le haces daño. | Rhea: “No gastes munición. Tus disparos no le hacen nada.” |
 | Rhea se le cruza | Pelean las dos: la darkship ronda, dispara en abanico, apunta y embiste. | Rhea: “Yo distraigo a la darkship. Lleva la nave VIP a Asteria Prime. Es una orden.” |
 | Te alejas | La darkship engancha a Rhea con un rayo y se la lleva. | Rhea: “Me enganchó. No vuelvas por mí.” |
 | Si te quedas | Rhea sigue peleando. Si después del aviso te quedas más de 10 segundos, Rhea muere y pierdes la misión. | Rhea: “¿Qué haces aquí todavía? ¡Llévate la nave VIP!” |
-| Aterrizas en Asteria Prime | La nave VIP aterriza a tu lado y bajan los 20 pasajeros. Rhea no contesta la radio: la darkship se la llevó. En tu nave quedó su bitácora. Dice que la darkship es de unos secuestradores y que el Capataz Oxidado trabaja para ellos: tiene encerrados a doce mineros en este planeta. Mejora la nave en el Taller y vence al Capataz. La bitácora está en Equipo, en la pestaña Diario. | Bruno: “Llegamos todos. ¿Y Rhea?” |
+| Aterrizas en Asteria Prime | La nave VIP aterriza a tu lado y bajan los 20 pasajeros. Rhea no contesta la radio: la darkship se la llevó. En tu nave quedó su bitácora. Dice que la darkship es de unos secuestradores y que el Capataz Oxidado trabaja para ellos: tiene encerrados a doce mineros en este planeta. Mejora la nave en el Taller y vence al Capataz. La bitácora está en la pestaña Diario, que en todos lados va al lado de Equipo. | Bruno: “Llegamos todos. ¿Y Rhea?” |
 
 ## Helios
 
@@ -66,7 +66,7 @@ Buscas a Rhea.
 | Momento | Qué pasa | Diálogo |
 |---|---|---|
 | Aterrizas en Asteria Prime | Venciste al Capataz Oxidado. Los doce mineros quedan libres, pero no tienen nave y suben a la tuya. | Minera: “Somos doce. ¿Entramos todos en tu nave?” |
-| A mitad de camino | Te persiguen enemigos. A bordo: 12 mineros. | Minera: “¡Nos están disparando! ¿Esta nave aguanta?” |
+| A mitad de camino | Te cortan el paso unos enemigos. No se los puede eludir: te alcanzan aunque aceleres, y si cruzas un agujero negro vuelven a salirte al paso. La estación no abre hasta que caigan. La minera habla recién cuando te disparan de cerca. A bordo: 12 mineros. | Minera: “¡Nos están disparando! ¿Esta nave aguanta?” |
 | Entras a la estación | Los doce mineros bajan en la estación. Les preguntas por Rhea. | Minera: “Gracias por sacarnos. A Rhea no la vi, pero a todos los que secuestran los llevan a Helion IV.” |
 
 ### 2. Helion IV
@@ -132,7 +132,7 @@ Todavía no sabes para qué se llevan a la gente, y aquí lo descubres.
 | Momento | Qué pasa | Diálogo |
 |---|---|---|
 | Aterrizas en Fungaria | Venciste al Coloso de Ocre. Cinco pilotos escapan del campamento y corren hacia una nave VIP. | Piloto: “Danos un minuto. El motor de esta nave tarda en encender.” |
-| Defiendes la nave VIP | Tarda 60 segundos en despegar. A bordo: 5 pilotos. | Piloto: “Estamos encendiendo el motor. ¡Cúbrenos!” |
+| Defiendes la nave VIP | Está parada en una plataforma, sobre el planeta. Tarda 60 segundos en despegar. A bordo: 5 pilotos. | Piloto: “Estamos encendiendo el motor. ¡Cúbrenos!” |
 | A mitad de camino | Llegan más enemigos. | Piloto: “Ya casi. ¡Que no le den a la nave!” |
 | La nave VIP despega | Va sola hasta la estación. | Piloto: “Despegamos. Nos vemos en la estación.” |
 | Entras a la estación | Los cinco pilotos te esperan en la estación. Uno conoció a Rhea en el campamento. | Piloto: “Rhea no quiso decir que era piloto, pero un guardia la reconoció. La mandaron a Abisal.” |
@@ -383,8 +383,8 @@ Dos ejércitos en guerra. Al principio los Sarn parecen los monstruos. En realid
 
 | Momento | Qué pasa | Diálogo |
 |---|---|---|
-| Te acercas al agujero negro | Sale la última darkship. La cámara va hasta ella. | IA: “Nave no autorizada.”<br>Rhea: “Es la última darkship. La vuela la IA y no lleva a nadie adentro: a esta la puedes destruir.”<br>Rhea: “Le cuesta girar: rodéala. Y mira a los costados: los Sarn vinieron con nosotros.” |
-| Rompes las cuatro partes | Cada parte que cae le saca un ataque y le deja otro: ala izquierda (mortero por espiral), ala derecha (tormenta por red), antena (refuerzos por barrido de rayos) y motor (embestida por salto). | Rhea: “Se quedó sin partes. ¡Dispárale al casco!” |
+| Te acercas al agujero negro | Sale la última darkship. No se parece a las otras: es un erizo de púas negras, la forma de las naves que vuela la IA. La cámara va hasta ella. | IA: “Nave no autorizada.”<br>Rhea: “Es la última darkship. La vuela la IA y no lleva a nadie adentro: a esta la puedes destruir.”<br>Rhea: “Le cuesta girar: rodéala. Y mira a los costados: los Sarn vinieron con nosotros.” |
+| Rompes las cuatro partes | Cada parte que cae le saca un ataque y le deja otro: púas izquierdas (mortero por espiral), púas derechas (tormenta por red), antena (refuerzos por barrido de rayos) y motor (embestida por salto). | Rhea: “Se quedó sin partes. ¡Dispárale al casco!” |
 | Destruyes el casco | Se apaga de a poco y explota. | Rhea: “La señal de la IA se cortó. Se terminó.” |
 | Entras a la estación | Las naves del Dominio se detuvieron todas al mismo tiempo. Los Sarn volvieron a sus nidos. Quedan patrullas sueltas, pero la guerra terminó. | Rhea: “Falta una escolta. Bruno está en Trono Ion con los 26 oficiales. Esta vez voy yo también.” |
 

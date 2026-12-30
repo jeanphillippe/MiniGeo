@@ -4,7 +4,7 @@
  * Las naves están en ships.js, que se carga antes.
  * La cámara mira en diagonal: los planos acostados son del piso, los que miran a la cámara (face) son luces.
  * Índice: DANGER_SKIES y SUN_LOOKS (colores) · Baker (texturas calculadas en la placa) · Backdrop · PLANET_LOOKS, atmósferas y soles ·
- * estación y objetos · disparos y rayos · Particles · íconos de armas
+ * estación y objetos · disparos y rayos · Particles
  */
 
 // El fondo de un sistema sale de su nivel de peligro: azul y celeste los fáciles, después verde, rosa,
@@ -1196,55 +1196,4 @@ class Smoke {
       item.mesh.visible = false;
     });
   }
-}
-
-// ---------- Íconos de armas ----------
-// Trazos sobre una grilla de 24 por 24
-const WEAPON_ICONS = {
-  1: 'M12 3v11M9 18h6M10 21h4',
-  2: 'M12 20V4M10 20 5 6M14 20l5-14',
-  3: 'M12 20V3M10 20 7 5M14 20l3-15M9 20 3 9M15 20l6-11',
-  4: 'M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
-  5: 'M12 2v20M8 6v12M16 6v12',
-  6: 'M13 2 6 13h5l-1 9 8-12h-5z',
-  7: 'M12 2c3 3 3 7 3 11v4H9v-4c0-4 0-8 3-11zM9 13l-3 4v3l3-2M15 13l3 4v3l-3-2M12 19v3',
-  8: 'M10 21 4 4h16l-6 17zM6 10h12M8 15h8',
-  9: 'M12 3c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10zM9.5 13.5a2.5 2.5 0 0 0 2.5 2.5',
-  10: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-3 1-6 0-9z',
-  11: 'M12 2v20M7 7l5-5 5 5M9 12h6M9 16h6',
-  12: 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20',
-  13: 'M4 3l6 6-3 3 8 3-2 3 7 3M10 9l6-3M15 15l5-2',
-  14: 'M12 6a6 6 0 1 0 0 12a6 6 0 0 0 0-12M12 9a3 3 0 0 0-3 3M12 2v2M12 20v2M2 12h2M20 12h2',
-  15: 'M12 3v7M10 6l2-3 2 3M5 8v7M3 11l2-3 2 3M19 8v7M17 11l2-3 2 3M9 14v7M15 14v7',
-  16: 'M11 9a6 6 0 1 0 0 12a6 6 0 0 0 0-12M15 10l3-3c0-2 1-3 3-4M8 15h6',
-  17: 'M12 4a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M6 13a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M18 13a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M11 9l-4 4M13 9l4 4',
-  18: 'M7 3v4M7 10v4M7 17v4M12 5v4M12 12v4M17 3v4M17 10v4M17 17v4',
-  19: 'M7 18a4 4 0 0 1 0-8 5 5 0 0 1 10-1 4.5 4.5 0 0 1 0 9z',
-  20: 'M4 4c9 0 16 7 16 16l-5-1c0-6-4-10-10-10z',
-  21: 'M12 8l4 4-4 4-4-4zM4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5M2 6l4-4M18 2l4 4M2 18l4 4M18 22l4-4',
-  22: 'M12 10a2 2 0 1 0 0 4a2 2 0 0 0 0-4M9 8 6.5 4a10 10 0 0 1 11 0L15 8M8 13H2a10 10 0 0 0 5.5 8l2.5-4.5M16 13h6a10 10 0 0 1-5.5 8L14 16.5',
-  23: 'M3 12h5M12 12h9M17 8l4 4-4 4M8 5v14M12 5v14',
-  24: 'M12 2l9 5v10l-9 5-9-5V7zM12 8v8M8 12h8',
-  26: 'M12 3v18M7 6l2 12M17 6l-2 12M3 11l3 8M21 11l-3 8',
-  27: 'M12 3 4 17h16zM12 3v14M2 10l6 2M16 12l6-3M17 14l5 1',
-  28: 'M12 10v4M9 7v10M15 7v10M6 4v16M18 4v16M3 9v6M21 9v6',
-  29: 'M7 12a4 4 0 0 1 0-8 5 5 0 0 1 10-1 4.5 4.5 0 0 1 0 9zM8 15l-1 4M12 15l-1 6M16 15l-1 4',
-  30: 'M12 2v20M12 2l4 7h-8zM7 15c3 3 7 3 10 0M9 21h6',
-  31: 'M12 11a2 2 0 1 0 0 4a2 2 0 0 0 0-4M5 5l3 3M19 5l-3 3M3 13h4M21 13h-4M6 20l3-3M18 20l-3-3M12 3v4',
-  32: 'M12 2v7M12 15v7M8 9h8l-2 6h-4zM4 4l4 5M20 4l-4 5M4 20l5-5M20 20l-5-5',
-  33: 'M12 21c-6-4-9-7-9-11a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 4-3 7-9 11zM9 12l3 2 3-2',
-  34: 'M4 3l5 6-3 2 6 3-2 3 8 4M9 9l7-5M12 14l8-4M16 4l4 1',
-  35: 'M8 4a3 3 0 1 0 0 6a3 3 0 0 0 0-6M16 7a3 3 0 1 0 0 6a3 3 0 0 0 0-6M10 14a3.500 3.500 0 1 0 0 7a3.500 3.500 0 0 0 0-7',
-  36: 'M6 3v5M6 11v5M12 2v6M12 11v6M18 3v5M18 11v5M6 19v2M12 20v2M18 19v2',
-  37: 'M12 4a8 8 0 1 0 8 8M12 9a3 3 0 1 0 3 3M12 4l3-2M20 12l2 3M12 20l-3 2M4 12l-2-3',
-  25: 'M2 12c4-7 16-7 20 0-4 7-16 7-20 0zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M4 4l16 16'
-};
-function weaponIcon(id) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', WEAPON_ICONS[id]);
-  svg.append(path);
-  return svg;
 }

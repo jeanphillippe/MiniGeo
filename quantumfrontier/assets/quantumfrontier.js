@@ -1,10 +1,11 @@
 /*
  * Quantum Frontier
- * Índice: CONFIG y WEAPONS (balance) · áreas del piso · PlanetFactory ·
+ * Índice: CONFIG (balance) · áreas del piso · PlanetFactory ·
  * NetClient (cooperativo) · MinimapManager · EventLogger · Enemy · PatrolShip ·
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
+ * Las armas y las naves del jugador están en arsenal.js. Los mandos del celular y el cambio de armas en vuelo, en controls.js.
  * Los textos, misiones y tiendas de cada planeta están en story.js. Los bonus de las naves, los artefactos, las cápsulas y el
  * Diario, en gear.js. El chat y los grupos, en chat.js. La música, en music.js, y los efectos, en sound.js. El mapa estelar y el salto entre sistemas, en travel.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
@@ -67,509 +68,8 @@ const CONFIG = {
     }
   }
 };
-// kind: cómo dispara (ver SpaceShooter.fireWeapon). type: tipo de daño, definido en world.js
-// cooldown: pasos entre disparos. energy: gasto por disparo (el rayo tractor, por paso)
-// aoe: radio de explosión. dot: daño continuo que deja cada impacto. price: valor en la estación o la tienda
-const WEAPONS = {
-  1: {
-    name: 'Blaster',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 10,
-    cooldown: 9,
-    energy: 2,
-    detail: 'Disparo simple, casi no gasta energía'
-  },
-  2: {
-    name: 'Dispersor',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 10,
-    count: 3,
-    spread: 0.52,
-    cooldown: 16,
-    energy: 6,
-    detail: 'Tres disparos en abanico'
-  },
-  3: {
-    name: 'Escopeta',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 11,
-    count: 5,
-    spread: 0.52,
-    cooldown: 26,
-    energy: 11,
-    detail: 'Cinco disparos, mejor de cerca'
-  },
-  4: {
-    name: 'Minas',
-    kind: 'mine',
-    type: 'energy',
-    damage: 60,
-    aoe: 9,
-    cooldown: 40,
-    energy: 14,
-    detail: 'Explotan al acercarse un enemigo'
-  },
-  5: {
-    name: 'Láser',
-    kind: 'beam',
-    type: 'energy',
-    damage: 20,
-    cooldown: 10,
-    energy: 5,
-    detail: 'Rayo continuo que atraviesa naves'
-  },
-  6: { name: 'Pulso EMP', kind: 'emp', cooldown: 360, energy: 40, detail: 'Paraliza y corta los ataques de los jefes' },
-  7: {
-    name: 'Misil guiado',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 35,
-    speed: 1.8,
-    life: 120,
-    size: 0.45,
-    homing: { turn: 0.12, delay: 16 },
-    cooldown: 32,
-    energy: 12,
-    detail: 'Persigue al enemigo más cercano'
-  },
-  8: {
-    name: 'Rayo tractor',
-    kind: 'tractor',
-    type: 'energy',
-    damage: 2,
-    cooldown: 0,
-    energy: 0.5,
-    detail: 'Atrae y daña lo que tienes enfrente'
-  },
-  9: {
-    name: 'Rociador ácido',
-    kind: 'shots',
-    type: 'corrosive',
-    damage: 2,
-    dot: 14,
-    jitter: 0.3,
-    speed: 1.5,
-    life: 22,
-    size: 0.4,
-    grow: 3,
-    reach: 1,
-    cooldown: 4,
-    energy: 1.6,
-    price: 600,
-    detail: 'Corto alcance; el ácido se acumula'
-  },
-  10: {
-    name: 'Lanzallamas',
-    kind: 'shots',
-    type: 'energy',
-    damage: 4,
-    dot: 8,
-    jitter: 0.35,
-    speed: 1.4,
-    life: 20,
-    size: 0.5,
-    grow: 4,
-    reach: 1.5,
-    pierce: true,
-    cooldown: 3,
-    energy: 1.3,
-    price: 900,
-    tint: 0xff7a1f,
-    detail: 'Quema a todos los que toca'
-  },
-  11: {
-    name: 'Cañón de riel',
-    kind: 'rail',
-    type: 'kinetic',
-    damage: 110,
-    range: 110,
-    cooldown: 62,
-    energy: 24,
-    price: 1200,
-    detail: 'Un tiro instantáneo que atraviesa todo'
-  },
-  12: {
-    name: 'Nova',
-    kind: 'nova',
-    type: 'energy',
-    damage: 45,
-    aoe: 24,
-    cooldown: 85,
-    energy: 24,
-    price: 450,
-    detail: 'Onda que golpea a todos alrededor'
-  },
-  13: {
-    name: 'Rayo en cadena',
-    kind: 'chain',
-    type: 'energy',
-    damage: 24,
-    range: 45,
-    jumps: 4,
-    cooldown: 22,
-    energy: 9,
-    price: 700,
-    detail: 'Salta entre cuatro enemigos'
-  },
-  14: {
-    name: 'Plasma',
-    kind: 'shots',
-    type: 'energy',
-    damage: 42,
-    dot: 20,
-    aoe: 10,
-    speed: 1.2,
-    life: 90,
-    size: 0.9,
-    cooldown: 40,
-    energy: 16,
-    price: 900,
-    detail: 'Proyectil lento que explota y quema'
-  },
-  15: {
-    name: 'Misiles racimo',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 18,
-    count: 5,
-    spread: 1.4,
-    aoe: 6,
-    speed: 1.5,
-    life: 110,
-    size: 0.35,
-    homing: { turn: 0.1, delay: 14 },
-    cooldown: 68,
-    energy: 22,
-    price: 1200,
-    detail: 'Cinco misiles guiados con explosión'
-  },
-  16: {
-    name: 'Bomba adhesiva',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 95,
-    aoe: 12,
-    sticky: 75,
-    speed: 1.4,
-    life: 80,
-    size: 0.6,
-    cooldown: 60,
-    energy: 18,
-    price: 700,
-    detail: 'Se pega al enemigo y explota'
-  },
-  17: {
-    name: 'Esporas',
-    kind: 'shots',
-    type: 'corrosive',
-    damage: 6,
-    dot: 45,
-    count: 3,
-    spread: 1,
-    speed: 0.9,
-    life: 170,
-    size: 0.5,
-    homing: { turn: 0.07, delay: 10 },
-    cooldown: 46,
-    energy: 15,
-    price: 700,
-    detail: 'Buscan al enemigo y lo envenenan'
-  },
-  18: {
-    name: 'Ametralladora',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 6,
-    jitter: 0.08,
-    speed: 2.4,
-    life: 60,
-    size: 0.18,
-    cooldown: 4,
-    energy: 1.4,
-    price: 300,
-    detail: 'Cadencia muy alta, poco daño por bala'
-  },
-  19: {
-    name: 'Nube tóxica',
-    kind: 'cloud',
-    type: 'corrosive',
-    damage: 5,
-    dot: 12,
-    aoe: 15,
-    cooldown: 150,
-    energy: 30,
-    price: 800,
-    detail: 'Deja una nube que envenena por 5 segundos'
-  },
-  20: {
-    name: 'Búmeran',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 22,
-    pierce: true,
-    boomerang: true,
-    speed: 1.7,
-    life: 72,
-    size: 0.7,
-    cooldown: 38,
-    energy: 8,
-    price: 300,
-    detail: 'Atraviesa, vuelve y golpea dos veces'
-  },
-  21: {
-    name: 'Dron de combate',
-    kind: 'drone',
-    type: 'kinetic',
-    cooldown: 420,
-    energy: 45,
-    price: 1100,
-    detail: 'Un dron pelea a tu lado 25 segundos'
-  },
-  22: {
-    name: 'Carga nuclear',
-    kind: 'shots',
-    type: 'energy',
-    damage: 420,
-    dot: 60,
-    aoe: 28,
-    speed: 0.9,
-    life: 75,
-    size: 1.3,
-    cooldown: 480,
-    energy: 70,
-    price: 2500,
-    detail: 'Explosión enorme; tarda en recargar'
-  },
-  23: {
-    name: 'Teletransporte',
-    kind: 'blink',
-    range: 45,
-    cooldown: 170,
-    energy: 22,
-    price: 350,
-    detail: 'Salta hacia adelante al instante'
-  },
-  24: {
-    name: 'Nanobots',
-    kind: 'repair',
-    cooldown: 420,
-    energy: 45,
-    price: 600,
-    detail: 'Repara el 18% del casco, y a tus aliados'
-  },
-  25: {
-    name: 'Camuflaje',
-    kind: 'cloak',
-    cooldown: 900,
-    energy: 45,
-    price: 700,
-    detail: 'Invisible 6 segundos o hasta disparar'
-  },
-  // Lyra
-  26: {
-    name: 'Astillas',
-    kind: 'shots',
-    type: 'kinetic',
-    damage: 15,
-    count: 4,
-    spread: 0.24,
-    pierce: true,
-    speed: 2.4,
-    life: 60,
-    size: 0.3,
-    cooldown: 17,
-    energy: 7,
-    detail: 'Cuatro agujas de cristal que atraviesan naves'
-  },
-  27: {
-    name: 'Prisma',
-    kind: 'shots',
-    type: 'energy',
-    damage: 24,
-    dot: 14,
-    count: 3,
-    spread: 1.1,
-    speed: 1.7,
-    life: 110,
-    size: 0.4,
-    homing: { turn: 0.13, delay: 12 },
-    cooldown: 34,
-    energy: 13,
-    tint: 0xff9ae0,
-    detail: 'Tres rayos que doblan hacia el blanco y queman'
-  },
-  28: {
-    name: 'Diapasón',
-    kind: 'nova',
-    type: 'kinetic',
-    damage: 95,
-    aoe: 32,
-    cooldown: 105,
-    energy: 28,
-    detail: 'Onda de choque amplia alrededor de la nave'
-  },
-  // Vesper
-  29: {
-    name: 'Lluvia ácida',
-    kind: 'cloud',
-    type: 'corrosive',
-    damage: 9,
-    dot: 26,
-    aoe: 25,
-    cooldown: 165,
-    energy: 34,
-    detail: 'Una nube enorme que disuelve lo que toca'
-  },
-  30: {
-    name: 'Lanza de vacío',
-    kind: 'rail',
-    type: 'corrosive',
-    damage: 85,
-    dot: 130,
-    range: 130,
-    cooldown: 58,
-    energy: 24,
-    detail: 'Atraviesa todo y deja ácido en cada nave'
-  },
-  31: {
-    name: 'Enjambre',
-    kind: 'shots',
-    type: 'corrosive',
-    damage: 7,
-    dot: 26,
-    count: 8,
-    spread: 2.4,
-    speed: 1.3,
-    life: 150,
-    size: 0.35,
-    homing: { turn: 0.1, delay: 10 },
-    cooldown: 62,
-    energy: 22,
-    detail: 'Ocho larvas que buscan al enemigo'
-  },
-  // Vharok
-  32: {
-    name: 'Centella',
-    kind: 'chain',
-    type: 'energy',
-    damage: 60,
-    range: 55,
-    jumps: 9,
-    cooldown: 24,
-    energy: 13,
-    detail: 'Un rayo que salta entre nueve enemigos'
-  },
-  33: {
-    name: 'Mortero biliar',
-    kind: 'shots',
-    type: 'corrosive',
-    damage: 45,
-    dot: 55,
-    count: 3,
-    spread: 0.5,
-    aoe: 13,
-    speed: 1.4,
-    life: 75,
-    size: 0.7,
-    cooldown: 56,
-    energy: 22,
-    detail: 'Tres bombas de ácido en abanico'
-  },
-  34: {
-    name: 'Repetidor iónico',
-    kind: 'shots',
-    type: 'energy',
-    damage: 15,
-    dot: 4,
-    jitter: 0.06,
-    speed: 2.6,
-    life: 62,
-    size: 0.22,
-    cooldown: 4,
-    energy: 1.7,
-    detail: 'Ráfaga continua de energía'
-  },
-  35: {
-    name: 'Sierra biliar',
-    kind: 'shots',
-    type: 'corrosive',
-    damage: 38,
-    dot: 42,
-    pierce: true,
-    boomerang: true,
-    speed: 1.8,
-    life: 84,
-    size: 0.9,
-    reach: 2,
-    cooldown: 36,
-    energy: 12,
-    detail: 'Va, vuelve y corta dos veces con ácido'
-  },
-  36: {
-    name: 'Juicio Ion',
-    kind: 'rail',
-    type: 'energy',
-    damage: 420,
-    dot: 180,
-    range: 160,
-    width: 4,
-    cooldown: 95,
-    energy: 42,
-    detail: 'Un haz ancho que cruza toda la pantalla'
-  },
-  37: {
-    name: 'Corazón de Sarn',
-    kind: 'shots',
-    type: 'corrosive',
-    damage: 150,
-    dot: 320,
-    aoe: 22,
-    speed: 1.5,
-    life: 130,
-    size: 1.1,
-    homing: { turn: 0.09, delay: 12 },
-    cooldown: 80,
-    energy: 36,
-    detail: 'Persigue, explota y disuelve todo alrededor'
-  }
-};
-const LOADOUT_SIZE = 5;
-const weaponColor = (weapon) => QFWorld.DAMAGE_TYPES[weapon.type]?.color ?? 0xb9a7ff;
+
 const STORM_HEIGHT = 26; // altura a la que se carga el rayo de los jefes
-function weaponTags({ type, aoe, dot, homing }) {
-  const tags = [QFWorld.DAMAGE_TYPES[type]?.name ?? 'Utilidad'];
-  if (aoe) tags.push('Área');
-  if (dot) tags.push('Daño continuo');
-  if (homing) tags.push('Guiada');
-  return tags.join(' · ');
-}
-
-// Armas que vende la estación de cada sistema. Las cápsulas sueltan estas mismas, según dónde se esté
-const STATION_WEAPONS = {
-  helios: [18, 20, 23, 12],
-  nyx: [16, 24, 25],
-  lyra: [20, 23],
-  vesper: [24, 25],
-  keth: [15, 18],
-  vharok: [24, 25]
-};
-const SHOP_WEAPONS = [2, 3, 4, 5, 6, 7, 8];
-const STORY_WEAPONS = { lyra: [21] }; // las que da la historia
-// Las que se consiguen en un solo sistema, comprándolas o venciendo a sus jefes
-const EXCLUSIVE_WEAPONS = (() => {
-  const sources = Object.entries(QFWorld.SYSTEMS).map(([id, { planets }]) => [
-    id,
-    [...new Set([...planets.map(({ boss }) => boss.reward), ...STATION_WEAPONS[id], ...(STORY_WEAPONS[id] ?? [])])]
-  ]);
-  const times = (weapon) => sources.filter(([, list]) => list.includes(weapon)).length;
-  return Object.fromEntries(
-    sources.map(([id, list]) => [id, list.filter((w) => times(w) === 1 && !SHOP_WEAPONS.includes(w))])
-  );
-})();
-
 const STEP = 1000 / 60;
 const UP = new THREE.Vector3(0, 1, 0);
 // Instalado en iPhone, la página mide de menos: le falta el alto de la barra de estado, y abajo quedaba una franja negra
@@ -1465,16 +965,6 @@ class EventLogger {
     this.logEvent(`📡 ${message}`, 'system');
   }
 }
-// Naves del jugador. weapon: arma con la que empieza, además del Blaster
-const SHIPS = {
-  player: { name: 'Pionera', health: 1000, shield: 300, energy: 100, speed: 1, weapon: 8 },
-  fighter: { name: 'Caza', health: 900, shield: 250, energy: 110, speed: 1.1, weapon: 2 },
-  interceptor: { name: 'Interceptor', health: 700, shield: 350, energy: 100, speed: 1.25, weapon: 7 },
-  heavy: { name: 'Pesado', health: 1600, shield: 400, energy: 90, speed: 0.75, weapon: 3 },
-  scout: { name: 'Explorador', health: 600, shield: 250, energy: 130, speed: 1.4, weapon: 6 },
-  purplediamond: { name: 'Diamante', health: 900, shield: 500, energy: 110, speed: 0.95, weapon: 5 },
-  doradito: { name: 'Doradito', health: 800, shield: 300, energy: 140, speed: 1.1, weapon: 4 }
-};
 CustomShip.register(SHIPS); // la nave hecha en shipeditor.html, si hay una
 // Mejoras del taller: cada nivel suma step a la base
 const UPGRADES = {
@@ -1484,7 +974,6 @@ const UPGRADES = {
   engine: { name: 'Motor', step: 0.06, detail: '+6% de velocidad' }
 };
 const UPGRADE_COSTS = [40, 80, 150, 260, 420, 700, 1100, 1700, 2600, 3900, 5600, 8000];
-const WEAPON_PRICE = 350;
 // Diferencia de nivel con un enemigo. free: niveles sin efecto. taken y dealt: cuánto sube lo que pega y baja lo que recibe por cada uno más
 const HAVEN_COLOR = 0xffb84a;
 const HAVEN_SCALE = 0.72;
@@ -1863,14 +1352,14 @@ class PlanetMenu {
     const { CLASSES, DAMAGE_TYPES } = QFWorld;
     const guide = Object.values(CLASSES).map(({ name, weak }) => `${name}: ${DAMAGE_TYPES[weak].name}`);
     const rows = [
-      this.note(`Llevas ${loadout.length} de ${LOADOUT_SIZE} armas, en las teclas 1 a ${LOADOUT_SIZE}.`),
+      this.note(`Llevas ${loadout.length} de ${LOADOUT_SIZE} armas, en las teclas 1 a ${LOADOUT_SIZE}. En vuelo, mantén apretada una para poner otra en su lugar.`),
       this.note(`Punto débil de cada nave. ${guide.join(' · ')}`)
     ];
     const sorted = [...loadout, ...weapons.filter((id) => !loadout.includes(id))];
     sorted.forEach((id) => {
       const slot = loadout.indexOf(id);
       const equipped = slot >= 0;
-      const enabled = !game.isGearLocked() && (equipped ? loadout.length > 1 : loadout.length < LOADOUT_SIZE);
+      const enabled = equipped ? loadout.length > 1 : loadout.length < LOADOUT_SIZE;
       const row = this.weaponRow(id, equipped ? 'Quitar' : 'Equipar', () => game.toggleWeapon(id), enabled);
       if (equipped) row.querySelector('strong').textContent = `${slot + 1}. ${WEAPONS[id].name}`;
       rows.push(row);
@@ -2312,6 +1801,7 @@ class SpaceShooter {
     this.net = new NetClient(this);
     this.chat = new GameChat(this);
     this.cockpit = new CockpitView(this);
+    this.swap = new WeaponSwap(this);
   }
   initializeScene() {
     addShipLights(this.scene);
@@ -3535,7 +3025,7 @@ class SpaceShooter {
   }
   // Jugando solo, el juego espera mientras se lee o se cambia el equipo
   get isPaused() {
-    return this.isReading && !this.net.connected;
+    return (this.isReading || this.swap.isOpen) && !this.net.connected;
   }
   get isReading() {
     return this.book.isOpen || this.isGearOpen;
@@ -3625,6 +3115,7 @@ class SpaceShooter {
     document.getElementById('hitInfo').classList.toggle('hidden', !hit);
     if (hit) this.setText('hitInfo', `-${short(hit.amount)} ${hit.source}`);
     this.updateBossHUD(x, z);
+    this.swap.review();
   }
   gameOver() {
     if (this.isGameOver) return;
@@ -3705,6 +3196,10 @@ class SpaceShooter {
     });
     document.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return; // escribiendo en el chat
+      if (this.swap.isOpen && this.swap.key(e.code)) {
+        e.preventDefault();
+        return;
+      }
       if (e.code === 'Enter' && this.chat.running && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         this.chat.panel.toggle(true, true);
@@ -3732,13 +3227,21 @@ class SpaceShooter {
       });
       if (e.code === 'KeyM') this.minimapManager.toggleExpanded();
       if (e.code === 'KeyH') this.toggleControls(!document.getElementById('controls').classList.contains('open'));
-      if (e.code.startsWith('Digit')) this.switchWeapon(this.progress.loadout[Number(e.code.slice(5)) - 1]);
+      if (e.code.startsWith('Digit')) {
+        const id = this.progress.loadout[Number(e.code.slice(5)) - 1];
+        this.switchWeapon(id);
+        if (id) this.swap.press(id);
+      }
     });
-    document.addEventListener('keyup', (e) => (this.keys[e.code] = false));
+    document.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+      if (e.code.startsWith('Digit')) this.swap.cancel();
+    });
     // Al cambiar de ventana no llega el keyup: sin esto la nave queda acelerando o disparando
     window.addEventListener('blur', () => {
       this.keys = {};
-      this.touchControls.firing = false;
+      this.pads.release();
+      this.swap.cancel();
     });
     window.addEventListener('pagehide', () => {
       if (this.gameStarted) this.progress.save();
@@ -3753,44 +3256,8 @@ class SpaceShooter {
     this.updateMenu();
   }
   setupMobileControls() {
-    const dpad = document.getElementById('dpad');
-    const dpadInner = document.getElementById('dpadInner');
-    const fireBtn = document.getElementById('fireBtn');
-    const maxDistance = 40;
-    const setDpad = (x, y) => {
-      dpadInner.style.transform = `translate(${x}px, ${y}px)`;
-      this.touchControls.moveX = x / maxDistance;
-      this.touchControls.moveY = y / maxDistance;
-    };
-    const moveDpad = (e) => {
-      e.preventDefault();
-      // targetTouches: solo el dedo que está sobre la cruceta, no el que dispara
-      const touch = e.targetTouches[0];
-      const rect = dpad.getBoundingClientRect();
-      const x = touch.clientX - rect.left - rect.width / 2;
-      const y = touch.clientY - rect.top - rect.height / 2;
-      const scale = Math.min(1, maxDistance / (Math.hypot(x, y) || 1));
-      setDpad(x * scale, y * scale);
-    };
-    const setFiring = (firing) => (e) => {
-      e.preventDefault();
-      this.touchControls.firing = firing;
-      if (firing) this.fireQueued = true;
-    };
-    dpad.addEventListener('touchstart', moveDpad);
-    dpad.addEventListener('touchmove', moveDpad);
-    fireBtn.addEventListener('touchstart', setFiring(true));
-    // Desde la cabina, sin soltar el disparo se apunta: el dedo que arrastra gira la nave
-    let thumb = null;
-    const place = ({ targetTouches: [touch] }) => ({ x: touch.clientX, y: touch.clientY });
-    fireBtn.addEventListener('touchstart', (e) => (thumb = place(e)));
-    fireBtn.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      const spot = place(e);
-      if (this.cockpit.isOn && thumb) this.cockpit.drag(spot.x - thumb.x, spot.y - thumb.y);
-      thumb = spot;
-    });
-    // Lo mismo sobre el vidrio, con un dedo o con el mouse
+    this.pads = new ThumbPads(this); // la cruceta y el disparo: controls.js
+    // Sobre el vidrio también se apunta, con un dedo o con el mouse
     const glass = this.renderer.domElement;
     let finger = null;
     glass.addEventListener('pointerdown', (e) => (finger = this.cockpit.isOn ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null));
@@ -3802,10 +3269,6 @@ class SpaceShooter {
     ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, (e) => finger?.id === e.pointerId && (finger = null)));
     // Safari puede acercar la página con dos toques rápidos o con dos dedos
     ['gesturestart', 'dblclick'].forEach((type) => document.addEventListener(type, (e) => e.preventDefault()));
-    ['touchend', 'touchcancel'].forEach((type) => {
-      dpad.addEventListener(type, () => setDpad(0, 0));
-      fireBtn.addEventListener(type, setFiring(false));
-    });
   }
   startGame() {
     if (document.getElementById('shipSelector')) return;
@@ -3955,6 +3418,7 @@ class SpaceShooter {
     this.camera.bottom = -distance;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, viewHeight());
+    this.pads?.resize();
     this.setZoom(this.camera.zoom);
   }
 
@@ -4571,7 +4035,7 @@ class SpaceShooter {
     if (equipped) loadout.push(id);
     this.renderWeaponBar();
     this.showNotification(`Nueva arma: ${WEAPONS[id].name}`, true);
-    if (!equipped) this.showNotification('Equípala al aterrizar o en la estación');
+    if (!equipped) this.showNotification('Para usarla, mantén apretada un arma de la barra y elige esta');
     this.eventLogger.logSystem(`Nueva arma: ${WEAPONS[id].name}`);
     this.audioManager.playPowerUp();
   }
@@ -5144,19 +4608,47 @@ class SpaceShooter {
     const { loadout } = this.progress;
     const slot = loadout.indexOf(id);
     if (slot >= 0 && loadout.length > 1) loadout.splice(slot, 1);
-    else if (slot < 0 && loadout.length < LOADOUT_SIZE) loadout.push(id);
+    else if (slot < 0 && loadout.length < LOADOUT_SIZE) {
+      loadout.push(id);
+      this.settle(id);
+    }
     if (!loadout.includes(this.player.currentWeapon)) this.switchWeapon(loadout[0]);
     this.renderWeaponBar();
     this.progress.save();
   }
+  // Cambia un arma de la barra por otra, en el mismo lugar y sin aterrizar (WeaponSwap, en controls.js)
+  swapWeapon(out, id) {
+    const { loadout, weapons } = this.progress;
+    const slot = loadout.indexOf(out);
+    if (slot < 0 || loadout.includes(id) || !weapons.includes(id)) return;
+    loadout[slot] = id;
+    this.settle(id);
+    this.switchWeapon(id);
+    this.progress.save();
+  }
+  // El arma recién puesta tarda un momento en quedar lista, y la que todavía recargaba sigue recargando
+  settle(id) {
+    this.nextShot[id] = Math.max(this.nextShot[id] || 0, this.tick + SWAP.ready);
+  }
 
   renderWeaponBar() {
     const { loadout } = this.progress;
-    this.weaponSlots = loadout.map((id, index) => {
+    // Con las mismas armas no se arma de nuevo: el dedo puede estar apoyado en una
+    const isSame = this.weaponSlots?.length === loadout.length && this.weaponSlots.every(({ id }, i) => id === loadout[i]);
+    if (!isSame) this.buildWeaponBar();
+    this.weaponSlots.forEach(({ id, slot }) => slot.classList.toggle('active', id === this.player.currentWeapon));
+    document.getElementById('weaponSlots').classList.toggle('has-more', this.progress.weapons.length > loadout.length);
+    // El nombre se muestra un momento al cambiar de arma
+    this.setText('weaponName', WEAPONS[this.player.currentWeapon].name);
+    const label = document.getElementById('weaponName');
+    label.getAnimations().forEach((animation) => animation.cancel());
+    label.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
+  }
+  buildWeaponBar() {
+    this.weaponSlots = this.progress.loadout.map((id, index) => {
       const weapon = WEAPONS[id];
       const slot = document.createElement('button');
       slot.className = 'weapon-slot';
-      slot.classList.toggle('active', id === this.player.currentWeapon);
       slot.style.setProperty('--type', cssColor(weaponColor(weapon)));
       slot.title = weapon.name;
       slot.setAttribute('aria-label', weapon.name);
@@ -5167,15 +4659,11 @@ class SpaceShooter {
       slot.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.switchWeapon(id);
+        this.swap.press(id, { pointer: e.pointerId, x: e.clientX, y: e.clientY });
       });
       return { id, slot, cooldown };
     });
     document.getElementById('weaponSlots').replaceChildren(...this.weaponSlots.map(({ slot }) => slot));
-    // El nombre se muestra un momento al cambiar de arma
-    this.setText('weaponName', WEAPONS[this.player.currentWeapon].name);
-    const label = document.getElementById('weaponName');
-    label.getAnimations().forEach((animation) => animation.cancel());
-    label.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
   }
 
   spawnShots(weapon, position, angle, visualOnly = false) {

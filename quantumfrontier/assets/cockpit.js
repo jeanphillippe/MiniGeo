@@ -620,6 +620,7 @@ class CockpitView {
   // Arma todo antes de que haga falta, para que el pase no se trabe
   prepare() {
     const { cabin } = this;
+    if (this.seat !== this.game.pads.key) this.width = null; // los pulgares se acostumbraron a otro lugar: las consolas van ahí
     this.resize();
     if (this.cabin !== cabin) this.game.renderer.compile(this.scene, this.inner);
   }
@@ -691,15 +692,30 @@ class CockpitView {
   findGrips() {
     // En la cabina el de disparo cambia de tamaño: se miden como van a quedar
     const { classList } = document.getElementById('gameContainer');
+    const { pads } = this.game;
+    this.seat = pads.key;
     classList.add('in-cockpit');
-    const place = (id, side) => {
-      const { left, top, width, height } = document.getElementById(id).getBoundingClientRect();
-      if (!width) return [side * 0.6, -0.74];
-      return [((left + width / 2) / this.width) * 2 - 1, 1 - ((top + height / 2) / this.height) * 2];
-    };
-    const grips = { left: place('dpad', -1), right: place('fireBtn', 1) };
+    const grips = Object.fromEntries(
+      [['left', -0.6], ['right', 0.6]].map(([side, x]) => {
+        const spot = pads[side].spot(pads[side].home);
+        return [side, spot ? this.toView(spot) : [x, -0.74]];
+      })
+    );
     classList.toggle('in-cockpit', this.isOn);
+    this.held = { left: [...grips.left], right: [...grips.right] };
     return grips;
+  }
+  toView({ x, y }) {
+    return [(x / this.width) * 2 - 1, 1 - (y / this.height) * 2];
+  }
+  // La palanca y el botón van detrás de los aros
+  followThumbs() {
+    Object.entries(this.held).forEach(([side, held]) => {
+      const spot = this.isOn && this.game.pads[side].spot();
+      if (!spot) return;
+      this.toView(spot).forEach((goal, i) => (held[i] += (goal - held[i]) * 0.4));
+      this.cabin.moveGrip(side, ...held);
+    });
   }
   // open: cuánto más ancho se ve. A toda velocidad la vista se abre
   setLens(camera, open) {
@@ -933,6 +949,7 @@ class CockpitView {
     cabin.group.position.set(px, py + drop, 0);
     cabin.group.rotation.z = sway * 0.018;
     const isFiring = tick - (game.lastShot ?? -99) < 7;
+    this.followThumbs();
     const { stick, trigger } = cabin;
     const lean = Math.max(-1, Math.min(1, input.turn + this.turned * 4));
     stick.rotation.z += (-lean * 0.34 - stick.rotation.z) * 0.2;

@@ -6,6 +6,7 @@
  */
 const CACHE = 'quantumfrontier-4';
 const PAGE = new URL('./quantumfrontier.html', self.location).href;
+const WIKI = new URL('./quantumfrontier-wiki.html', self.location).href; // sin conexión se abre si ya se la visitó
 const FIXED = /\.(png|jpe?g|webp|woff2|mp3|bin)$|\/three\.min\.js$/;
 
 self.addEventListener('install', (event) => {
@@ -52,14 +53,16 @@ const asPage = (html) => new Response(html, { headers: { 'Content-Type': 'text/h
 
 async function openPage(request) {
   const cache = await caches.open(CACHE);
+  const { pathname } = new URL(request.url);
+  const page = /\/quantumfrontier-wiki(\.html)?$/.test(pathname) ? WIKI : PAGE;
   try {
     const response = await fetch(request);
-    if (response.status === 200 && /\/quantumfrontier(\.html)?$/.test(new URL(request.url).pathname)) {
-      await cache.put(PAGE, asPage(await response.clone().text()));
+    if (response.status === 200 && (page === WIKI || /\/quantumfrontier(\.html)?$/.test(pathname))) {
+      await cache.put(page, asPage(await response.clone().text()));
     }
     return response;
   } catch {
-    return (await cache.match(PAGE)) || Response.error();
+    return (await cache.match(page)) || (await cache.match(PAGE)) || Response.error();
   }
 }
 async function fromNetwork(request) {

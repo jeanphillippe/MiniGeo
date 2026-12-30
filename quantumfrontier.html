@@ -141,7 +141,7 @@
         background: radial-gradient(circle, transparent 58%, rgb(255 90 104 / 0.12) 72%);
         box-shadow: 0 0 14px rgb(255 90 104 / 0.2);
       }
-      .in-cockpit #fireBtn:active {
+      .in-cockpit #fireBtn.held {
         background: radial-gradient(circle, transparent 52%, rgb(255 90 104 / 0.42) 74%);
       }
       .in-cockpit #fireBtn svg {
@@ -170,7 +170,7 @@
           margin-left: 0;
         }
         #gameContainer.in-cockpit > #narration {
-          top: 62%;
+          top: min(62%, 100% - 276px - var(--thumbs, 0px));
         }
         #gameContainer.in-cockpit > #hitInfo {
           top: 56%;
@@ -304,6 +304,12 @@
         color: #fff;
         border-color: #6fe07a;
         background: linear-gradient(#36b04a, #14702a);
+      }
+      #intro nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0 10px;
       }
       #intro a {
         padding: 8px 14px;
@@ -1197,6 +1203,91 @@
       #weaponSlots {
         display: flex;
         gap: 6px;
+      }
+      #weaponBar,
+      #weaponBar * {
+        touch-action: none; /* el dedo puede quedarse apoyado y correrse hasta el arma nueva */
+        -webkit-touch-callout: none;
+      }
+      /* Tiene más armas de las que entran: la esquina doblada avisa que hay algo al mantener apretado */
+      .has-more .weapon-slot::after {
+        content: "";
+        position: absolute;
+        bottom: 3px;
+        right: 3px;
+        border: 4px solid;
+        border-color: transparent var(--type) var(--type) transparent;
+        opacity: 0.85;
+      }
+      .has-more .weapon-slot.active::after {
+        border-color: transparent #fff #fff transparent;
+      }
+      .weapon-slot.leaving {
+        outline: 2px dashed #fff;
+        outline-offset: 2px;
+      }
+      #weaponSwap {
+        position: absolute;
+        bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px);
+        left: 50%;
+        z-index: 215;
+        width: min(620px, 100vw - 20px);
+        max-height: calc(var(--vh, 100dvh) - 90px - env(safe-area-inset-bottom));
+        padding: 10px;
+        overflow-y: auto;
+        transform: translateX(-50%);
+      }
+      #weaponSwapInfo {
+        min-height: 2.5em;
+        margin: 0 2px 8px;
+        font-size: 0.82rem;
+        line-height: 1.25;
+        color: var(--muted);
+      }
+      #weaponSwapInfo strong {
+        display: block;
+        color: #fff;
+      }
+      #weaponSwapList {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+        gap: 5px;
+      }
+      #weaponSwap * {
+        touch-action: pan-y;
+      }
+      .swap-weapon {
+        display: grid;
+        grid-template-rows: 24px 2.1em;
+        justify-items: center;
+        align-items: center;
+        gap: 3px;
+        padding: 5px 0 3px;
+        font-size: 0.58rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+        color: #dfe8f1;
+        border: 1px solid color-mix(in srgb, var(--type) 40%, #000);
+        border-radius: 4px;
+        background: linear-gradient(#2b323b, #161a20);
+      }
+      .swap-weapon * {
+        pointer-events: none;
+      }
+      .swap-weapon svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: var(--type);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .swap-weapon:is(.aimed, :focus-visible) {
+        color: #fff;
+        border-color: #fff;
+        background: color-mix(in srgb, var(--type) 45%, #10151c);
       }
       .weapon-slot {
         position: relative;
@@ -2869,6 +2960,31 @@
         border-radius: 50%;
         background: rgb(6 12 30 / 0.22);
       }
+      /* Van a buscar el pulgar (ThumbPad, en controls.js): se corren con translate y vuelven solos */
+      #dpad,
+      #fireBtn {
+        transition: translate 0.22s ease-out;
+      }
+      #dpad.held,
+      #fireBtn.held {
+        transition: none;
+      }
+      /* Dónde los puede llamar el pulgar. Debajo de todo lo que se toca, así no tapa ningún botón */
+      #dpadZone,
+      #fireBtnZone {
+        position: absolute;
+        bottom: 0;
+        z-index: 61;
+        height: 46%;
+      }
+      #dpadZone {
+        left: 0;
+        width: min(44%, 340px);
+      }
+      #fireBtnZone {
+        right: 0;
+        width: min(46%, 200px);
+      }
       #dpad {
         left: max(14px, env(safe-area-inset-left));
         width: 108px;
@@ -2888,7 +3004,7 @@
         border: 2px solid rgb(255 90 104 / 0.6);
         background: rgb(255 90 104 / 0.18);
       }
-      #fireBtn:active {
+      #fireBtn.held {
         background: rgb(255 90 104 / 0.42);
       }
       #fireBtn svg {
@@ -2992,7 +3108,7 @@
           padding: 9px 14px;
         }
         #narration {
-          bottom: 188px;
+          bottom: calc(188px + var(--thumbs, 0px));
           padding: 6px 12px;
           font-size: 0.98rem;
           line-height: 1.32;
@@ -3140,6 +3256,9 @@
           margin-bottom: 2px;
           font-size: 0.7rem;
         }
+        #weaponSwap {
+          bottom: calc(max(10px, env(safe-area-inset-bottom)) + 48px);
+        }
         #hitInfo {
           bottom: 104px;
           max-width: calc(100vw - 20px);
@@ -3208,6 +3327,28 @@
         #fireBtn {
           bottom: max(12px, env(safe-area-inset-bottom));
         }
+        #dpadZone,
+        #fireBtnZone {
+          height: 60%;
+        }
+        #weaponSwap {
+          padding: 7px 9px;
+        }
+        #weaponSwapInfo {
+          min-height: 0;
+          margin-bottom: 6px;
+        }
+        #weaponSwapInfo strong {
+          display: inline;
+        }
+        #weaponSwapList {
+          gap: 4px;
+        }
+        .swap-weapon {
+          grid-template-rows: 22px 2.1em;
+          padding: 3px 0 2px;
+          gap: 2px;
+        }
         #hitInfo {
           bottom: 100px;
         }
@@ -3275,7 +3416,10 @@
         <h1>Quantum Frontier</h1>
         <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
         <button id="startBtn" class="big-btn">PLAY</button>
-        <a href="./shipeditor.html">Editor de naves</a>
+        <nav>
+          <a href="./quantumfrontier-wiki.html">Wiki</a>
+          <a href="./shipeditor.html">Editor de naves</a>
+        </nav>
         <button id="introSound">Sonido</button>
         <button id="installBtn" hidden>Instalar como app</button>
         <p id="installHelp" hidden>
@@ -3388,6 +3532,10 @@
         </form>
       </div>
       <div id="hitInfo" class="hidden"></div>
+      <div id="weaponSwap" class="panel" role="dialog" aria-label="Cambiar arma" hidden>
+        <p id="weaponSwapInfo" aria-live="polite"></p>
+        <div id="weaponSwapList"></div>
+      </div>
       <div id="weaponBar">
         <div id="weaponName"></div>
         <div id="itemBar"></div>
@@ -3402,6 +3550,8 @@
           <dd>Disparar</dd>
           <dt>1 a 5</dt>
           <dd>Cambiar arma</dd>
+          <dt>Mantener 1 a 5</dt>
+          <dd>Poner otra en ese lugar</dd>
           <dt>E</dt>
           <dd>Aterrizar o entrar</dd>
           <dt>Z, X, C</dt>
@@ -3421,6 +3571,8 @@
       </div>
 
       <div id="mobileControls">
+        <div id="dpadZone"></div>
+        <div id="fireBtnZone"></div>
         <div id="dpad"><div id="dpadInner"></div></div>
         <div id="fireBtn" role="button" aria-label="Disparar">
           <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -3501,21 +3653,23 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=26"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=26"></script>
-    <script src="./quantumfrontier/assets/art.js?v=26"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=26"></script>
-    <script src="./quantumfrontier/assets/story.js?v=26"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=26"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=26"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=26"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=26"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=26"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=26"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=26"></script>
-    <script src="./quantumfrontier/assets/music.js?v=26"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=26"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=26"></script>
-    <script src="./quantumfrontier/assets/install.js?v=26"></script>
+    <script src="./quantumfrontier/assets/world.js?v=27"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=27"></script>
+    <script src="./quantumfrontier/assets/art.js?v=27"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=27"></script>
+    <script src="./quantumfrontier/assets/story.js?v=27"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=27"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=27"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=27"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=27"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=27"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=27"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=27"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=27"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=27"></script>
+    <script src="./quantumfrontier/assets/music.js?v=27"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=27"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=27"></script>
+    <script src="./quantumfrontier/assets/install.js?v=27"></script>
   </body>
 </html>

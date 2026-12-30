@@ -436,8 +436,7 @@ class GearPanel {
     });
     if (this.section === 'artifacts') return [tabs, this.board()];
     const rows = this.section === 'ship' ? this.shipRows() : this.menu.weaponLoadout();
-    const notes = this.game.isGearLocked() ? [this.menu.note('En combate no puedes cambiar el equipo. Aléjate unos segundos.')] : [];
-    return [tabs, ...notes, ...rows];
+    return [tabs, ...rows];
   }
   // Las listas se arman de nuevo con cada toque: vuelven al mismo lugar
   restore() {

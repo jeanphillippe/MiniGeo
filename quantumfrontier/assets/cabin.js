@@ -2,7 +2,7 @@
  * Quantum Frontier: lo que se ve de la nave propia desde adentro
  * Aquí solo se arman las piezas. Cómo se vuela y qué se marca está en cockpit.js, que se carga después.
  * La cabina casi no tiene tablero: los datos son luces que flotan. El blindaje se cierra en tramos alrededor del piloto,
- * y el mando y el botón de disparo van justo debajo de los pulgares.
+ * y el mando y el botón de disparo van justo debajo de los pulgares: si el aro que se toca se corre, van con él (moveGrip).
  * Índice: chapa (textura) · formas · HOODS (el frente de cada nave) · mando y disparo · Cabin (todo junto)
  * El frente no es la nave del juego vista de cerca, que tiene pocas piezas: es un modelo aparte, con sus mismos colores.
  */
@@ -402,10 +402,17 @@ class Cabin {
       object.rotation.x = lean;
       return object;
     };
-    const fix = (parts, ...where) => {
+    const stand = (parts, ...where) => {
       const foot = place(new THREE.Group(), ...where);
       this.assemble(parts, foot);
-      this.desk.add(foot);
+      return foot;
+    };
+    // Cada mando se mueve entero, con su pie. El brazo lo une a la consola y se ve solo cuando está corrido
+    const hold = (spot, ...pieces) => {
+      const arm = weld([new THREE.CylinderGeometry(0.05 * hand, 0.075 * hand, 1, 14).translate(0, 0.5, 0)], this.materials.chrome);
+      arm.visible = false;
+      this.group.add(arm, ...pieces);
+      return { home: at(...spot, 1), foot: pieces[0].position.clone(), arm, pieces: pieces.map((piece) => [piece, piece.position.clone()]) };
     };
     // La palanca gira desde el pie, no desde la bola
     this.stick = new THREE.Group();
@@ -413,12 +420,25 @@ class Cabin {
     lever.position.y = HAND_REACH;
     this.stick.add(lever);
     place(this.stick, hand, grips.left, HAND_REACH);
-    fix(stickFoot(), hand, grips.left, 0);
     const holder = place(new THREE.Group(), hand * 0.8, grips.right, 0, 0.35);
     this.trigger = buildTrigger();
     holder.add(this.trigger);
-    fix(triggerFoot(), hand * 0.8, grips.right, 0, 0.35);
-    this.group.add(this.stick, holder);
+    this.grips = {
+      left: hold(grips.left, this.stick, stand(stickFoot(), hand, grips.left, 0)),
+      right: hold(grips.right, holder, stand(triggerFoot(), hand * 0.8, grips.right, 0, 0.35))
+    };
+  }
+  // x, y: dónde está ahora el aro en la pantalla, de -1 a 1
+  moveGrip(side, x, y) {
+    const { home, foot, arm, pieces } = this.grips[side];
+    const shift = this.at(x, y, 1).sub(home);
+    pieces.forEach(([piece, rest]) => piece.position.copy(rest).add(shift));
+    const long = shift.length();
+    arm.visible = long > 0.02;
+    if (!arm.visible) return;
+    arm.position.copy(foot).add(v3(0, 0, -0.03)); // por detrás del pie
+    arm.scale.set(1, long, 1);
+    arm.quaternion.setFromUnitVectors(UP, shift.normalize());
   }
   buildHood(ship) {
     const { tan, isTall } = this;

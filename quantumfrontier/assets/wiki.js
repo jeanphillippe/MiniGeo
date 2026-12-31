@@ -34,7 +34,7 @@ const PLANET_NOTES = {
   Galvan: 'Los generadores que alimentan al Dominio Ion.',
   Bilis: 'Donde el Enjambre Sarn cuida sus huevos.',
   'Trono Ion': 'Desde aquí comanda la IA el Dominio Ion. Es el planeta más difícil del juego.',
-  'Matriz Sarn': 'El nido más grande de los Sarn. Lo cuida su Reina, una superjefa.'
+  'Matriz Sarn': 'El nido más grande de los Sarn. Su Reina, una superjefa, vuela alrededor sin una ruta fija.'
 };
 // Para qué sirve cada modificador, en una frase
 const MOD_NOTES = {

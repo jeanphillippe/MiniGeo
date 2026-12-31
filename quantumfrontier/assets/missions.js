@@ -433,9 +433,23 @@ Object.defineProperties(
     get friend() {
       return this.ally && this.game.tick > (this.angryUntil ?? 0) ? this.ally : null;
     },
-    // Después de devolver la cría, los Sarn toman al jugador como su reina y quedan de aliados por el resto del juego. La Reina muere antes
+    // La Reina muere en su capítulo y no vuelve más, salvo que se repita esa pelea. En una sala otros la pueden estar peleando: aquí no se la ve
+    updateQueen() {
+      const { game } = this;
+      if (game.world.id !== 'vharok') return;
+      const body = this.planet('Matriz Sarn');
+      const at = SAGA.findIndex(({ id }) => id === 'matriz');
+      const isFight = this.chapter?.id === 'matriz' && this.step?.do !== 'land';
+      const isGone = !isFight && (this.reached > at || this.chapter?.id === 'matriz');
+      const queen = game.enemies[body.boss.id];
+      if (queen) queen.isGone = isGone;
+      if (!isGone || game.net.connected) return;
+      body.boss.hp = 0;
+      body.bossIn = Infinity;
+    },
+    // Después de devolver la cría, los Sarn toman al jugador como su reina y quedan de aliados por el resto del juego
     get isAllied() {
-      if (this.game.world.id !== 'vharok') return false;
+      if (this.game.world.id !== 'vharok' || (this.step?.fresh && this.chapter.id === 'matriz')) return false; // al repetir la pelea con la Reina, los Sarn vuelven a atacar
       const at = SAGA.findIndex(({ id }) => id === 'marjal');
       return this.reached > at || (this.chapter?.id === 'marjal' && this.step?.do === 'dock');
     },

@@ -9,7 +9,7 @@
  * Diálogos: [quién habla, qué dice].
  * Pasos (do):
  *   tutorial  el prólogo
- *   boss      vencer al jefe del planeta. Si ya estaba vencido, sigue de largo. aboard: quién viaja mientras tanto
+ *   boss      vencer al jefe del planeta. Si ya estaba vencido, sigue de largo. fresh: hay que vencerlo en este capítulo, aunque ya se lo haya vencido antes
  *   land      aterrizar. scene: qué se ve. action: botón que hay que tocar antes de despegar, con done: lo que se dice después
  *   carry     llevar gente en la nave propia. Termina al entrar a la estación. aboard: quiénes. chase: oleadas que la persiguen. flyby: despega una darkship
  *   escort    acompañar a la nave VIP hasta la estación. crew: quiénes van
@@ -36,7 +36,7 @@
  */
 const IMAGES = './quantumfrontier/assets/images/';
 const BOOK = 'La darkship';
-const SAGA_VERSION = 3; // cambia cuando los capítulos o sus pasos dejan de coincidir con los de las partidas guardadas (Progress.placeSaga, en quantumfrontier.js, las acomoda)
+const SAGA_VERSION = 5; // cambia cuando los capítulos o sus pasos dejan de coincidir con los de las partidas guardadas (Progress.placeSaga, en quantumfrontier.js, las acomoda)
 const SAGA = [
   {
     id: 'prologo',
@@ -476,14 +476,30 @@ const SAGA = [
 
   // ---------- Vharok ----------
   {
+    id: 'matriz',
+    again: true,
+    system: 'vharok',
+    planet: 'Matriz Sarn',
+    title: 'La Reina',
+    log: 'Un pedido de auxilio te llevó hasta Matriz Sarn. La Reina Sarn te atacó, y tuviste que destruir su nave. La Reina murió. El pedido era falso: lo había mandado la IA.',
+    steps: [
+      { do: 'boss', fresh: true, start: [['Rhea', 'Llegó un pedido de auxilio desde Matriz Sarn. Los Sarn atacan a todos los que pasan. Ve ahí primero.']] },
+      {
+        do: 'land',
+        scene: 'Destruiste la nave de la Reina Sarn, y ella murió adentro. Aterrizas a buscar a quien pidió auxilio, y no hay nadie.',
+        lines: [['Rhea', 'El pedido de auxilio salió de Voltaria, la base del Dominio. La IA nos usó para matar a la Reina Sarn.']]
+      }
+    ]
+  },
+  {
     id: 'voltaria',
     again: true,
     system: 'vharok',
     planet: 'Voltaria',
     title: 'Nadie a bordo',
-    log: 'El Heraldo Ion defendía una base sin soldados. Remolcaste hasta el refugio una nave rota del Dominio y Mora la abrió: la volaba la IA. En la bodega había una cría Sarn enjaulada.',
+    log: 'El Heraldo Ion defendía una base sin soldados. Remolcaste hasta el refugio una nave rota del Dominio y Mora la abrió: la volaba la IA. En la bodega había una cría Sarn enjaulada: la que buscaba la Reina.',
     steps: [
-      { do: 'boss', start: [['Rhea', 'La base del Dominio en Voltaria la defiende el Heraldo Ion. Es una máquina: el ácido le hace más daño.']] },
+      { do: 'boss', fresh: true, start: [['Rhea', 'La base del Dominio en Voltaria la defiende el Heraldo Ion. Es una máquina: el ácido le hace más daño.']] },
       {
         do: 'land',
         scene: 'Venciste al Heraldo Ion. En la base no hay ni un soldado, y las órdenes suenan igual por los altavoces. Cerca del planeta flota una nave rota del Dominio.',
@@ -500,28 +516,11 @@ const SAGA = [
         from: 3,
         scene: 'Mora corta la puerta de la nave del Dominio. La cabina está vacía: la volaba la IA. En la bodega hay una jaula, y adentro, una cría Sarn.',
         lines: [
-          ['Mora', 'Los Sarn son esos bichos que atacan a todo el mundo. A esta la sacaron de su nido, en Marjal.'],
-          ['Rhea', 'Si el Dominio se lleva a sus crías, ya sé por qué atacan.']
+          ['Mora', 'Es una cría Sarn. El Dominio la sacó de su nido, en Marjal.'],
+          ['Rhea', 'La Reina Sarn la estaba buscando. Por eso atacaba a todos los que pasaban.']
         ],
         action: 'Subir la cría a tu nave',
-        done: [['Mora', 'Ten cuidado: si los Sarn la ven en tu nave, van a creer que la robaste.']]
-      }
-    ]
-  },
-  {
-    id: 'matriz',
-    again: true,
-    system: 'vharok',
-    planet: 'Matriz Sarn',
-    title: 'La Reina',
-    log: 'La Reina Sarn vio la cría en tu nave y creyó que la habías robado. Te atacó, y tuviste que destruir su nave. La Reina murió.',
-    steps: [
-      { do: 'boss', aboard: 'una cría Sarn', start: [['Rhea', 'La Reina Sarn vio la cría en tu nave y cree que la robaste. No te va a dejar llegar a Marjal.']] },
-      {
-        do: 'land',
-        friend: 'sarn',
-        scene: 'Destruiste la nave de la Reina Sarn, y ella murió adentro. Su guardia deja de disparar: espera a ver qué haces con la cría.',
-        lines: [['Rhea', 'La Reina murió creyendo que robaste la cría. Lo que podemos hacer es llevar la cría a su nido, en Marjal.']]
+        done: [['Mora', 'Mientras la lleves, los Sarn no te van a disparar. El Dominio sí.']]
       }
     ]
   },
@@ -567,7 +566,7 @@ const SAGA = [
     title: 'La armadura',
     log: 'El Arconte Ion era una armadura sin nadie adentro: la movía la IA. En las celdas estaban los 26 oficiales del Dominio que habían intentado apagarla. La IA se escapó al agujero negro.',
     steps: [
-      { do: 'boss' },
+      { do: 'boss', fresh: true },
       {
         do: 'land',
         scene: 'Venciste al Arconte Ion. Abres su armadura y adentro no hay nadie: la movía la IA. En las celdas hay 26 oficiales del Dominio.',
@@ -683,7 +682,7 @@ const STORIES = {
   Galvan: { title: 'Los generadores', text: ['Los generadores de Galvan alimentan a la IA del Dominio. La Carcelera cortaba la luz de las celdas cuando faltaba energía.'] },
   Bilis: { title: 'La guardería', text: ['La Nodriza cuida los huevos que los Sarn pudieron salvar. Si peleaste con ella, te equivocaste de enemigo: creyó que venías por ellos.'] },
   'Trono Ion': { title: 'El trono', text: ['La armadura del Arconte sigue sentada en el trono. Adentro solo hay cables.'] },
-  'Matriz Sarn': { title: 'El nido', text: ['El lugar de la Reina quedó vacío. Cuando aterrizas, los Sarn te abren paso hasta ahí.'] }
+  'Matriz Sarn': { title: 'El nido', text: ['El lugar de la Reina quedó vacío. Los nidos de alrededor también: el Dominio se llevó a las crías.'] }
 };
 
 // Qué ofrece cada planeta al aterrizar. Los trabajos no son parte de la historia: cada uno paga chatarra y un artefacto. Tipos: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)

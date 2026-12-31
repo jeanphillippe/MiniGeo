@@ -146,6 +146,8 @@
   const planet = (name, radius, distance, start, guards, boss) => ({ name, radius, distance, start, guards, boss });
   // reward: arma que deja el jefe
   const boss = (name, ship, cls, reward, attacks) => ({ name, ship, cls, reward, attacks });
+  // roams: está afuera desde el principio, sin esperar a que caiga su guardia, y vuela sin una ruta fija (wander)
+  const roaming = (item) => ({ ...item, roams: true });
   // Civilizaciones en guerra. type: el daño que hacen (qué provoca en la nave está en quantumfrontier.js).
   // cls: la clase de todas sus naves. El ácido arruina las máquinas del Dominio y la energía quema a los Sarn:
   // el arma de cada bando es la que sirve contra el otro
@@ -349,7 +351,7 @@
     vharok: {
       name: 'Vharok',
       detail: 'Dos ejércitos en guerra',
-      levels: [62, 68, 80, 80, 100, 75],
+      levels: [72, 74, 80, 80, 100, 62], // la historia empieza por Matriz Sarn
       half: 2000,
       chart: [[0.58, 0.13], [0.91, 0.6]],
       needs: ['keth'],
@@ -389,7 +391,7 @@
             770,
             5.2,
             'ssssddddhh',
-            titan(boss('Reina Sarn', 'scout', 'shielded', 37, ['flood', 'summon', 'spiral', 'charge']))
+            roaming(titan(boss('Reina Sarn', 'scout', 'shielded', 37, ['flood', 'summon', 'spiral', 'charge'])))
           )
         )
       ]
@@ -487,7 +489,7 @@
           orbit: config.radius + (isTitan ? 30 : 18),
           spin: 0.2 / (config.radius + 18)
         });
-        planet.boss.hp = 0; // aparece al caer la guardia
+        if (!config.boss.roams) planet.boss.hp = 0; // aparece al caer la guardia
       });
       this.fronts = this.system.front ? this.createFronts(this.system.front) : [];
       // Van al final por lo mismo: los números de los demás no cambian
@@ -697,12 +699,25 @@
     }
     // Lugar que le toca a una guardia: un círculo alrededor del planeta, tal como se lo ve
     home(enemy) {
+      if (enemy.boss && enemy.planet.config.boss?.roams) return this.wander(enemy);
       const angle = enemy.angle + enemy.spin * this.ticks;
       return {
         x: enemy.planet.x + Math.cos(angle) * enemy.orbit,
         z: enemy.planet.z + (Math.sin(angle) * enemy.orbit) / TILT,
         r: Math.atan2(-Math.sin(angle), Math.cos(angle) / TILT)
       };
+    }
+    // La Reina busca a su cría: se acerca, se aleja y a veces vuelve sobre sus pasos, siempre por afuera de la ruta de su guardia.
+    // Sale solo del tiempo, igual que las órbitas: así en una sala todos la ven en el mismo lugar
+    wander({ planet, angle }) {
+      const spot = (t) => {
+        const turn = angle + t / 1900 + 0.75 * Math.sin(t / 890) + 0.3 * Math.sin(t / 370 + 1);
+        const away = planet.config.radius + 82 + 30 * Math.sin(t / 660 + 2) + 14 * Math.sin(t / 270);
+        return { x: Math.cos(turn) * away, z: (Math.sin(turn) * away) / TILT };
+      };
+      const now = spot(this.ticks);
+      const next = spot(this.ticks + 12);
+      return { x: planet.x + now.x, z: planet.z + now.z, r: Math.atan2(next.x - now.x, next.z - now.z) };
     }
     // Lugar que le toca a una nave de la patrulla
     post(ship) {
@@ -869,6 +884,7 @@
 
     stepPlanet(planet, targets) {
       if (planet.bossIn > 0) planet.bossIn--;
+      if (planet.config.boss.roams && planet.bossIn === 0 && planet.boss.hp <= 0) this.revive(planet.boss);
       // Al volver a modo solo tras una desconexión no se sabe cuánto faltaba: se cuenta de nuevo
       if (planet.respawnIn === 0 && this.ticks % 60 < 1 && this.guards(planet).some((guard) => guard.hp <= 0)) {
         planet.respawnIn = RESPAWN;

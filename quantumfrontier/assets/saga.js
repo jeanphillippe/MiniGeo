@@ -638,6 +638,7 @@ class Saga {
       this[`tick_${this.step.do}`]?.(this.step);
     }
     if (!this.isFrozen) this.foes.forEach((foe) => this.moveFoe(foe));
+    this.updateQueen();
     this.updateHelp();
     this.actors = this.actors.filter((actor) => {
       if (actor.leaving && --actor.leaving.left <= 0) {
@@ -933,21 +934,36 @@ class Saga {
   }
 
   // ---------- Vencer al jefe ----------
-  start_boss({ start, aboard = null }) {
+  // Con fresh no alcanza con haberlo vencido antes: una partida vieja o repetida también tiene que pelear
+  start_boss({ start, aboard = null, fresh }) {
     const { planet } = this.chapter;
     this.aboard = aboard;
-    if (this.game.progress.conquered.includes(planet)) {
+    this.isBeaten = false;
+    const { world, net } = this.game;
+    const body = this.planet();
+    const { roams } = body.config.boss;
+    if (fresh && !net.connected) {
+      // Si cayeron hace poco, no hay que esperar a que vuelvan
+      body.bossIn = 0;
+      const guards = world.guards(body);
+      if (body.boss.hp <= 0 && guards.every(({ hp }) => hp <= 0)) guards.forEach((guard) => world.revive(guard));
+      if (roams && body.boss.hp <= 0) world.revive(body.boss);
+    }
+    if (!fresh && this.game.progress.conquered.includes(planet)) {
       this.next();
       return;
     }
     if (start) this.radio.say(start);
     this.setGoal(`Vence a ${withArticle(this.planet().config.boss.name)}, en ${planet}`.replace(' a el ', ' al '));
-    this.guide(planet);
+    this.guide(roams ? body.boss : planet);
   }
-  tick_boss() {
+  bossDown(name) {
+    if (this.step?.do === 'boss' && name === this.chapter.planet) this.isBeaten = true;
+  }
+  tick_boss({ fresh }) {
     const { game } = this;
     const { planet } = this.chapter;
-    if (game.progress.conquered.includes(planet)) {
+    if (fresh ? this.isBeaten : game.progress.conquered.includes(planet)) {
       this.next();
       return;
     }
@@ -1749,7 +1765,7 @@ class Saga {
     const tips = [];
     const level = game.dangerOf(chapter.planet);
     const { boss } = QFWorld.SYSTEMS[chapter.system].planets.find(({ name }) => name === chapter.planet);
-    const isFight = !progress.conquered.includes(chapter.planet);
+    const isFight = Boolean(this.step?.fresh) || !progress.conquered.includes(chapter.planet);
     if (level > progress.level + 2) tips.push(`${chapter.planet} es de nivel ${level} y tú vas por el ${progress.level}. Un planeta opcional o un trabajo te acercan.`);
     if (isFight) {
       const { name, weak } = QFWorld.CLASSES[boss.cls];

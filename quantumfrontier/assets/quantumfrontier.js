@@ -1071,15 +1071,20 @@ class Progress {
     }
     return progress;
   }
-  // Acomoda la historia de una partida guardada con el orden de antes: la Reina iba después de Trono Ion y ahora va antes que la cría.
-  // Quien ya devolvió la cría sigue adelante, sin volver a pelear con la Reina
+  // Acomoda la historia de una partida guardada con otro orden en Vharok. Hoy: Reina, Voltaria, cría, Trono Ion, última darkship y regreso
   static placeSaga(chapter, step, version) {
     if (version === SAGA_VERSION) return { chapter, step };
     // Antes de la versión 2 cambiaron los pasos de los capítulos desde Vesper: el que estaba a medias empieza de nuevo
-    if (version !== 2 && chapter >= SAGA.findIndex(({ again }) => again)) step = 0;
-    const cub = SAGA.findIndex(({ id }) => id === 'matriz'); // el lugar que tenía la cría
-    if (chapter === cub) return step === 2 ? { chapter: cub + 1, step } : { chapter, step: 0 };
-    return chapter === cub + 1 || chapter === cub + 2 ? { chapter: chapter + 1, step: 0 } : { chapter, step };
+    if (!(version >= 2) && chapter >= SAGA.findIndex(({ again }) => again)) step = 0;
+    const first = SAGA.findIndex(({ id }) => id === 'matriz');
+    const start = { chapter: first, step: 0 };
+    const at = chapter - first;
+    if (at < 0 || at > 3) return { chapter, step };
+    // Hasta la 2 era: Voltaria, cría, Trono Ion y Reina. Quien ya devolvió la cría sigue adelante
+    if (!(version >= 3)) return [start, step === 2 ? { chapter: first + 2, step } : start, { chapter: first + 3, step: 0 }, { chapter: first + 4, step: 0 }][at];
+    // En la 3 y la 4 era: Voltaria, Reina, cría y Trono Ion. La 3 a veces salteaba la pelea con la Reina
+    if (at < 2 || (at === 2 && version === 3 && step < 2)) return start;
+    return { chapter, step };
   }
   save() {
     if (Progress.isTest) return;
@@ -1403,8 +1408,9 @@ class Enemy {
     this.scars = []; // de dónde sale humo: [x, z] en coordenadas de la nave
     this.leap = 0; // pasos que faltan para que el blob aparezca en la marca
   }
+  // isGone: murió en la historia de este jugador (updateQueen, en missions.js)
   get health() {
-    return this.data.hp;
+    return this.isGone ? 0 : this.data.hp;
   }
   get attacking() {
     return this.data.state === 1;
@@ -1456,8 +1462,8 @@ class Enemy {
   update(smooth, near) {
     const { data, mesh } = this;
     if (this.isLast && data.hp <= 0) return; // su final lo dibuja missions.js
-    const appeared = !mesh.visible && data.hp > 0;
-    mesh.visible = data.hp > 0;
+    const appeared = !mesh.visible && this.health > 0;
+    mesh.visible = this.health > 0;
     if (!mesh.visible) {
       this.windup = this.dash = 0;
       return;
@@ -1869,7 +1875,8 @@ class SpaceShooter {
     if (!this.saga.canLand(planet)) return false;
     if (isStation) return true;
     if (!body) return false;
-    if (this.progress.conquered.includes(body.config.name) || this.saga.isGuest(body.config.name)) return true;
+    const isDuel = this.saga.step?.fresh && this.saga.chapter.planet === body.config.name; // primero hay que vencer a su jefe
+    if (!isDuel && (this.progress.conquered.includes(body.config.name) || this.saga.isGuest(body.config.name))) return true;
     return this.world.enemies.every((enemy) => enemy.planet !== body || enemy.hp <= 0);
   }
   // Nombre sobre las naves de otros jugadores, en verde los del grupo
@@ -3920,7 +3927,7 @@ class SpaceShooter {
   handleWorldEvent(event) {
     if (event.x !== undefined) event = { ...event, ...this.near(event) };
     const enemy = this.enemies[event.id];
-    if (!enemy && event.e !== 'patrol') return; // era de la historia y ya no está
+    if ((!enemy && event.e !== 'patrol') || enemy?.isGone) return; // era de la historia y ya no está
     if (event.e === 'shot') this.createEnemyBullet(event);
     else if (event.e === 'patrol') {
       const weapon = { type: 'kinetic', damage: 0, size: event.id === 1 ? 0.45 : 0.25, life: 34, tint: 0x4dffc4 };
@@ -4028,7 +4035,10 @@ class SpaceShooter {
       this.createArtifact(position.clone().add(new THREE.Vector3(-4, 0, 3)), 'crate', 0, origin);
       this.showNotification('Soltó una cápsula sellada: recógela', true);
     }
-    if (boss) this.conquerPlanet(planet.config);
+    if (boss) {
+      this.conquerPlanet(planet.config);
+      this.saga.bossDown(planet.config.name);
+    }
     else this.advanceMission('kill');
   }
 

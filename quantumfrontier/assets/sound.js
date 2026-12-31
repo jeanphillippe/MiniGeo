@@ -314,7 +314,7 @@ class AudioManager {
   // Una nave que se acerca rápido y pasa cerca se oye pasar
   passes(now) {
     const { x, z } = this.game.playerShip.position;
-    this.game.enemies.forEach((enemy) => {
+    this.game.prey.forEach((enemy) => {
       const { position } = enemy.mesh;
       const distance = Math.hypot(position.x - x, position.z - z);
       const last = this.near.get(enemy);
@@ -391,7 +391,7 @@ class Director {
     let foes = 0;
     let nearest = Infinity;
     let boss = null;
-    game.enemies.forEach((enemy) => {
+    game.prey.forEach((enemy) => {
       if (enemy.health <= 0) return;
       const distance = enemy.mesh.position.distanceTo(position);
       nearest = Math.min(nearest, distance);

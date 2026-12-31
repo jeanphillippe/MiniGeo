@@ -4,13 +4,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import '../assets/world.js'; // el mismo mundo que usa el juego en modo solo
 
-const { World, SYSTEMS, SIDES, TYPE_LIST } = globalThis.QFWorld;
+const { World, SYSTEMS, SIDES, TYPE_LIST, ADMIN_KEY, secretOf } = globalThis.QFWorld;
 const STEP = 1000 / 60;
 const EPOCH = Date.UTC(2026, 11, 1); // debe coincidir con NetClient.worldTicks()
 const TICK_MS = 100; // cada cuánto se envía el estado de los enemigos
 const MAX_STEPS = 60; // si el servidor estuvo detenido no recupera más de un segundo
-const HIT_RANGE = 140; // distancia máxima a la que un jugador puede dañar
+const HIT_RANGE = 240; // distancia máxima a la que un jugador puede dañar: alcanza para los misiles, las minas que quedaron atrás y el Juicio Ion
 const MAX_DAMAGE_PER_SECOND = 5e7; // por jugador, sumando todos los enemigos. Alcanza para un piloto de nivel 150 con sus mejores artefactos
+
+const TEST_MS = 6 * 60 * 60 * 1000; // el modo de prueba se apaga solo a las 6 horas
 
 const MAX_PLAYERS = 12;
 const MAX_WITH_GROUP = 18; // para no separar a un grupo, quien tiene un compañero adentro puede pasarse del límite
@@ -58,6 +60,27 @@ function applyActions(world, player, { k, p, m }, players) {
   });
 }
 
+// Golpes a otros jugadores en el espacio abierto. Los ids de jugador son texto; los de los enemigos, números (applyActions).
+// Los dos tienen que estar en el modo de prueba y fuera de las zonas seguras. El que recibe se descuenta la vida y revisa si son del mismo grupo
+function relayHits(world, player, { k, p, m }, find, send) {
+  if (!player.isOpen || player.state.h === 0 || world.isSafe(player.state.x, player.state.z)) return;
+  const list = (value) => (Array.isArray(value) ? value.slice(0, 60) : []);
+  const victimOf = (id) => {
+    const other = typeof id === 'string' && id !== player.id ? find(id) : null;
+    if (!other?.isOpen || other.state.h === 0 || world.isSafe(other.state.x, other.state.z)) return null;
+    return world.gap(other.state, player.state) < HIT_RANGE ? other : null;
+  };
+  list(m).forEach((id) => send(victimOf(id), { t: 'stun', from: player.id }));
+  list(p).forEach((item) => {
+    if (Array.isArray(item)) send(victimOf(item[0]), pullOf(player, player.state, item));
+  });
+  list(k).forEach((item) => {
+    if (Array.isArray(item)) send(victimOf(item[0]), hitOf(player, item));
+  });
+}
+const hitOf = (player, [, damage, type, dot]) => ({ t: 'hit', from: player.id, d: Math.round(number(damage, 0, 1e8)), y: number(type, 0, 20), o: Math.round(number(dot, 0, 1e8)) });
+const pullOf = (player, { x, z }, [, amount]) => ({ t: 'pull', from: player.id, x, z, a: number(amount, 0, 15) });
+
 export class Room extends DurableObject {
   players = new Map(); // socket -> jugador
   timer = null;
@@ -68,7 +91,7 @@ export class Room extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (request.headers.get('Upgrade') !== 'websocket') return new Response('ok'); // ver status()
+    if (request.headers.get('Upgrade') !== 'websocket') return this.testMode(request); // ver status()
     const mode = url.searchParams.get('mode');
     if (Object.hasOwn(MODES, mode)) return (this.party ??= new MODES[mode](this.env)).fetch();
     this.world ??= new World(readSystem(request));
@@ -83,6 +106,7 @@ export class Room extends DurableObject {
       joined: false,
       state: { x: 0, z: 0, r: 0, h: 0 },
       hidden: false, // aterrizado o camuflado: los enemigos no lo atacan
+      isOpen: false, // está en el modo de prueba: otros jugadores lo pueden dañar
       friend: null, // bando de Vharok que no lo ataca, mientras lleva una de sus crías
       damageLeft: MAX_DAMAGE_PER_SECOND,
       ship: 'player',
@@ -101,6 +125,16 @@ export class Room extends DurableObject {
     ws.addEventListener('close', leave);
     ws.addEventListener('error', leave);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // QF TEST MODE: hasta cuándo está encendido. Solo lo usa la sala 'estado'. Contesta cuántos milisegundos le quedan
+  async testMode(request) {
+    this.testUntil ??= (await this.ctx.storage.get('test')) ?? 0;
+    if (request.method === 'POST') {
+      this.testUntil = (await request.json()).on ? Date.now() + TEST_MS : 0;
+      await this.ctx.storage.put('test', this.testUntil);
+    }
+    return Response.json({ test: Math.max(0, this.testUntil - Date.now()) });
   }
 
   hasMate(request) {
@@ -137,7 +171,7 @@ export class Room extends DurableObject {
 
     if (msg.t === 'join' && !player.joined) {
       player.joined = true;
-      player.state = state;
+      Object.assign(player, { state, hidden: msg.l === 1, isOpen: msg.v === 1 });
       player.ship = cleanShip(msg.ship);
       const others = [...this.players.values()].filter((p) => p.joined && p !== player);
       this.startLoop();
@@ -166,10 +200,17 @@ export class Room extends DurableObject {
     } else if (msg.t === 's' && player.joined) {
       player.state = state;
       player.hidden = msg.l === 1;
+      player.isOpen = msg.v === 1;
       player.friend = Object.hasOwn(SIDES, msg.b ?? '') ? msg.b : null;
       applyActions(this.world, player, msg, this.joined().length);
+      const find = (id) => this.joined().find((other) => other.id === id);
+      relayHits(this.world, player, msg, find, (other, message) => other && this.send(other, message));
       const c = Math.round(number(msg.c, 0, 1e12)); // hora de quien envía, para medir cómo varía la señal
-      this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 99)), c }, ws);
+      this.broadcast({ t: 's', id: player.id, ...state, l: player.hidden ? 1 : 0, v: player.isOpen ? 1 : 0, f: Math.floor(number(msg.f, 0, 99)), c }, ws);
+    } else if (msg.t === 'fell' && player.joined && player.isOpen) {
+      // Lo derribó otro jugador
+      const killer = [...this.players.values()].find(({ id }) => id === msg.by);
+      if (killer) this.broadcast({ t: 'fell', id: player.id, by: killer.id }, ws);
     }
   }
 
@@ -204,7 +245,18 @@ export class Room extends DurableObject {
   }
 
   describe(player) {
-    return { id: player.id, ship: player.ship, u: player.user, n: player.name, ...player.state };
+    return { id: player.id, ship: player.ship, u: player.user, n: player.name, l: player.hidden ? 1 : 0, v: player.isOpen ? 1 : 0, ...player.state };
+  }
+
+  send(player, message) {
+    for (const [ws, other] of this.players) {
+      if (other !== player) continue;
+      try {
+        ws.send(JSON.stringify(message));
+      } catch {
+        // el evento close de ese socket lo saca de la lista
+      }
+    }
   }
 
   broadcast(message, except) {
@@ -438,13 +490,17 @@ class Duel extends Party {
     const rival = (id) => this.joined.find((other) => other.id === id && other.team !== player.team && other.alive && Date.now() > other.safeUntil);
     list(msg.m).forEach((id) => {
       const victim = rival(id);
-      if (victim) this.send(victim, { t: 'stun' });
+      if (victim) this.send(victim, { t: 'stun', from: player.id });
+    });
+    list(msg.p).forEach((item) => {
+      const victim = Array.isArray(item) && rival(item[0]);
+      if (victim) this.send(victim, pullOf(player, { x, z }, item));
     });
     list(msg.k).forEach((item) => {
       const victim = Array.isArray(item) && rival(item[0]);
       if (!victim) return;
       Object.assign(victim, { by: player, byAt: Date.now() });
-      this.send(victim, { t: 'hit', from: player.id, d: Math.round(number(item[1], 0, 1e8)), y: number(item[2], 0, 20), o: Math.round(number(item[3], 0, 1e8)) });
+      this.send(victim, hitOf(player, item));
     });
   }
   // El punto es del último que le pegó. Si chocó una pared sin que nadie le pegara, es del otro equipo
@@ -551,22 +607,36 @@ function refuse(error) {
   ws.close(isQuota(error) ? CLOSE_QUOTA : CLOSE_ERROR, isQuota(error) ? 'Sin cupo' : 'Error');
   return new Response(null, { status: 101, webSocket: client });
 }
-// El juego pregunta por aquí cuando no pudo conectarse
+// El juego pregunta por aquí al abrirse (si está encendido el modo de prueba) y cuando no pudo conectarse (si queda cupo).
+// Con POST { key, on } se enciende o se apaga el modo de prueba
 async function status(env, request) {
+  const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+  const change = { method: 'GET' };
+  if (request.method === 'POST') {
+    const { key, on } = await request.json().catch(() => ({}));
+    if (!isAllowed(env, request) || typeof key !== 'string' || key.length > 100 || secretOf(key) !== ADMIN_KEY) {
+      return Response.json({ error: 'Clave' }, { status: 403, headers });
+    }
+    Object.assign(change, { method: 'POST', body: JSON.stringify({ on: on === true }) });
+  }
+  let answer = {};
   let quota = false;
   try {
-    await env.ROOM.get(env.ROOM.idFromName('estado')).fetch(new Request(request.url));
+    answer = await (await env.ROOM.get(env.ROOM.idFromName('estado')).fetch(new Request(request.url, change))).json();
   } catch (error) {
     quota = isQuota(error);
   }
-  return Response.json({ game: 'Quantum Frontier', quota }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+  return Response.json({ game: 'Quantum Frontier', quota, ...answer }, { headers });
 }
+const isAllowed = (env, request) =>
+  env.ALLOWED_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .includes(request.headers.get('Origin'));
 
 export default {
   async fetch(request, env) {
     if (request.headers.get('Upgrade') !== 'websocket') return status(env, request);
-    const allowed = env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim());
-    if (!allowed.includes(request.headers.get('Origin'))) {
+    if (!isAllowed(env, request)) {
       return new Response('Origen no permitido', { status: 403 });
     }
     const { searchParams } = new URL(request.url);

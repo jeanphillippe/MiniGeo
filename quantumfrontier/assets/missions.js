@@ -459,7 +459,7 @@ Object.defineProperties(
       return this.step?.friend ?? (this.isAllied ? 'sarn' : null);
     },
     isFriendly({ data, isRival }) {
-      if (isRival) return false;
+      if (isRival) return false; // otro jugador
       return Boolean(data.side) && data.side === this.friend;
     },
     betray(enemy) {

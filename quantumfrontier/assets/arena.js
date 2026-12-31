@@ -4,8 +4,9 @@
  * Se entra desde el mapa estelar de la estación. Primero hay una sala de espera; el servidor (Duel, en worker/worker.js) reparte los
  * equipos, lleva los puntos y pasa los golpes. El mapa (ARENAS) está en world.js.
  * Todos juegan en nivel 100, con su nave y su equipo, sobre una copia de la partida: no se gana ni se pierde nada.
- * Cada navegador apunta y calcula los golpes que da (hit) y el que los recibe se los descuenta (take). Rival hace que las naves del otro
- * equipo se comporten como un enemigo más, así sirven todas las armas.
+ * Versus es el combate entre jugadores: el del Deathmatch y el del espacio abierto, que se enciende con el modo de prueba (QF TEST MODE).
+ * Cada navegador apunta y calcula los golpes que da (hit) y el que los recibe se los descuenta (take). Rival hace que la nave de otro
+ * jugador se comporte como un enemigo más (game.rivals), así sirven todas las armas.
  * Quota avisa cuando se terminó el cupo gratis del servidor.
  * Se carga después de missions.js y antes de quantumfrontier.js.
  */
@@ -30,6 +31,18 @@ const DUEL = {
   stun: 70,
   rooms: 8
 };
+// Ajuste de cada arma entre jugadores. Medido con dos pilotos de nivel 100 a tiro, para que ninguna sobre ni quede inútil: las que hay que
+// saber apuntar o usar de cerca rinden más que las que buscan solas
+const DUEL_TUNE = {
+  1: 0.9, 2: 1.6, 3: 0.95, 4: 0.9, 5: 0.68, 7: 0.85, 8: 0.75, 9: 0.86, 10: 0.75, 11: 0.77,
+  12: 1.55, 13: 1.1, 14: 0.8, 15: 0.74, 16: 1.2, 17: 0.87, 18: 0.8, 20: 0.9, 21: 0.64, 22: 0.85,
+  26: 0.7, 27: 0.72, 28: 0.93, 30: 0.8, 31: 0.69, 32: 0.77, 33: 1.7, 34: 0.55, 35: 0.44, 36: 0.8,
+  37: 0.77
+};
+const tuneOf = (() => {
+  const byName = new Map(Object.entries(WEAPONS).map(([id, { name }]) => [name, DUEL_TUNE[id] ?? 1]));
+  return ({ name }) => byName.get(name) ?? 1;
+})();
 const TEAMS = [
   { name: 'Azul', color: '#5cb8ff', hex: 0x3aa0ff },
   { name: 'Rojo', color: '#ff7a66', hex: 0xff4a36 }
@@ -69,7 +82,7 @@ const Quota = {
   }
 };
 
-// Una nave del otro equipo, con la forma de un enemigo
+// La nave de otro jugador al que se puede atacar, con la forma de un enemigo
 class Rival {
   constructor(id, player) {
     this.id = id;
@@ -91,9 +104,348 @@ class Rival {
   get attacking() {
     return true;
   }
+  // Camuflado: no se lo puede apuntar, pero un disparo que lo cruza le pega igual
+  get isHidden() {
+    return Boolean(this.player.isCloaked);
+  }
+  // vx y vz: para apuntar adonde va a estar
   update() {
     const { position, rotation } = this.mesh;
-    Object.assign(this.data, { x: position.x, z: position.z, r: rotation.y, hp: Math.max(0, this.health) });
+    const { data } = this;
+    const [dx, dz] = [position.x - data.x, position.z - data.z];
+    const isJump = Math.hypot(dx, dz) > 8;
+    data.vx = isJump ? 0 : (data.vx ?? 0) * 0.85 + dx * 0.15;
+    data.vz = isJump ? 0 : (data.vz ?? 0) * 0.85 + dz * 0.15;
+    Object.assign(data, { x: position.x, z: position.z, r: rotation.y, hp: Math.max(0, this.health) });
+  }
+}
+
+// ---------- Combate entre jugadores ----------
+const SKIRMISH = { credit: 480, pull: 0.06, pullMax: 0.9, foe: 0xff4a36 }; // credit: pasos que dura el mérito del último que pegó
+class Versus {
+  constructor(game) {
+    this.game = game;
+    this.ghosts = []; // minas y drones de los demás, solo para verlos
+    this.reset();
+  }
+  // Sin heridas ni efectos: al reaparecer
+  reset() {
+    this.wounds = []; // daño continuo que falta recibir
+    this.budgets = new Map(); // cuánto puede sacar todavía cada rival
+    this.stunUntil = this.stunRest = 0;
+    this.pulled = null;
+    this.lastBy = null;
+  }
+  // Al cambiar de mapa
+  clear() {
+    this.reset();
+    this.ghosts.forEach(({ mesh }) => this.game.removeMesh(mesh));
+    this.ghosts = [];
+    this.game.rivals = [];
+  }
+  // En el espacio abierto: con el modo de prueba y conectado a la sala
+  get isFree() {
+    const { test, duel, net } = this.game;
+    return test.isOn && !duel.isOn && net.connected;
+  }
+  get isOn() {
+    return this.isFree || this.game.duel.isVersus;
+  }
+  // Lo que se avisa a los demás: si a esta nave se la puede atacar ahora
+  get isOpen() {
+    const { test, duel, landingState, isGameOver } = this.game;
+    return test.isOn && !duel.isOn && landingState === 'none' && !isGameOver;
+  }
+  get canBeHurt() {
+    const { game } = this;
+    if (game.duel.isOn) return game.duel.isVersus && !game.duel.isShielded;
+    return this.isFree && this.isOpen && !this.isSafe(game.playerShip.position);
+  }
+  get isStunned() {
+    return this.game.tick < this.stunUntil;
+  }
+  isSafe({ x, z }) {
+    return this.game.world.isSafe(x, z);
+  }
+  nameOf(id) {
+    return this.game.net.players.get(id)?.name || 'Un piloto';
+  }
+
+  // ---------- Cada paso ----------
+  update() {
+    const { game } = this;
+    if (!game.duel.isOn) this.sync();
+    game.rivals.forEach((rival) => rival.update());
+    this.updateGhosts();
+    if (!this.canBeHurt) {
+      this.wounds = [];
+      this.pulled = null;
+      return;
+    }
+    this.bleed();
+    this.drag();
+  }
+  // Quiénes son rivales en el espacio abierto: los que están en la prueba, menos los del grupo
+  sync() {
+    const { game } = this;
+    const { isFree } = this;
+    game.net.players.forEach((player, id) => {
+      const isFoe = isFree && player.versus && !game.chat.isInGroup(player.user);
+      // Derribado no se ve hasta que reaparece. Quien aterrizó no está abierto al combate, y se ve igual
+      player.ship.visible = !isFree || (player.health > 0 && !(player.versus && player.isCloaked));
+      if (isFoe === Boolean(player.isFoe)) return;
+      player.isFoe = isFoe;
+      game.net.paintHalo(player.ship, id, isFoe ? SKIRMISH.foe : null);
+      if (isFoe) game.rivals.push(new Rival(id, player));
+    });
+    game.rivals = game.rivals.filter(({ id, player }) => player.isFoe && game.net.players.get(id) === player);
+    if (!isFree || game.landingState !== 'none') return;
+    const isSafe = this.isSafe(game.playerShip.position);
+    if (this.wasSafe && !isSafe && game.rivals.length && game.tick > (this.nextWarning ?? 0)) {
+      this.nextWarning = game.tick + 3600;
+      game.showNotification('Saliste de la zona segura: los demás pilotos pueden dañarte', true);
+    }
+    this.wasSafe = isSafe;
+  }
+
+  // ---------- Golpes ----------
+  // Le pegué a un rival. El daño es el del arma en su nivel; lo que suman taller y artefactos cuenta, pero achicado
+  hit(rival, amount, weapon, silent = false) {
+    const { game } = this;
+    if (rival.health <= 0 || (game.duel.isOn && game.duel.isFrozen)) return;
+    if (!game.duel.isOn && (this.isSafe(game.playerShip.position) || this.isSafe(rival.data))) {
+      if (game.tick < (this.nextNotice ?? 0)) return;
+      this.nextNotice = game.tick + 300;
+      game.showNotification('En la zona segura no se hacen daño: hay que salir para pelear');
+      return;
+    }
+    const { type = 'kinetic', dot = 0, count = 1, cooldown } = weapon;
+    const { power, first, close } = game.stats;
+    // Bonus de nave: contra quien casi no fue tocado, y de cerca
+    if (rival.health > 750) amount *= 1 + first;
+    if (game.playerShip.position.distanceTo(rival.mesh.position) < 26 + rival.hitRadius) amount *= 1 + close;
+    let base = amount;
+    let edge = 0.5; // drones y arcos
+    if (weapon.damage) {
+      base = weapon.damage * power;
+      const rate = ((base + dot * power) * count * 60) / Math.max(1, cooldown || 1);
+      edge = Math.max(0.2, Math.min(1.5, DUEL.scale * (DUEL.rate / rate) ** DUEL.even)) * Math.max(0.2, amount / base) ** DUEL.gear;
+      // La cadencia de más también cuenta achicada
+      edge *= Math.min(1, Math.max(1, Math.round(game.cooldownOf(weapon))) / Math.max(1, cooldown || 1)) ** (1 - DUEL.gear);
+    }
+    edge *= tuneOf(weapon);
+    const damage = base * edge;
+    game.lastCombat = game.tick;
+    game.net.hit(rival.id, damage, type, dot * power * edge);
+    rival.numbers ??= { amount: 0, type, factor: 1 };
+    rival.numbers.amount += damage;
+    game.afterHit(rival, damage, 1, weapon);
+    ShipFactory.flash(rival.mesh, 0.5);
+    if (!silent) game.audioManager.playEnemyHit(rival.mesh.position);
+  }
+  // Me pegaron
+  take({ from, d, o, y }) {
+    const { game } = this;
+    if (!this.canBeHurt || this.isMate(from)) return;
+    const type = QFWorld.TYPE_LIST[y] ?? 'kinetic';
+    const ease = Math.max(1, (game.stats.health + game.stats.shield) / DUEL.pool) ** (1 - DUEL.tough);
+    this.wound(from, d * ease, type);
+    if (o > 0) this.wounds.push({ from, type, left: 9, each: (o * ease) / 9 });
+  }
+  // El servidor no conoce los grupos: también se revisa de este lado
+  isMate(id) {
+    const { duel, chat, net } = this.game;
+    return !duel.isOn && chat.isInGroup(net.players.get(id)?.user);
+  }
+  wound(from, amount, type) {
+    const { game } = this;
+    const total = game.stats.health + game.stats.shield;
+    const budget = this.budgets.get(from) ?? { left: DUEL.burst, tick: game.tick };
+    budget.left = Math.min(DUEL.burst, budget.left + ((game.tick - budget.tick) / 60) * DUEL.flow);
+    budget.tick = game.tick;
+    const real = Math.min(amount, budget.left * total);
+    budget.left -= real / total;
+    this.budgets.set(from, budget);
+    if (real < 1) return;
+    this.lastBy = { id: from, tick: game.tick };
+    game.damagePlayer(real, this.nameOf(from), type, game.stats.armor * DUEL.armor);
+  }
+  // El daño continuo, tres veces por segundo. Lo de un mismo rival y tipo va en un solo golpe
+  bleed() {
+    if (this.game.tick % 20 || !this.wounds.length) return;
+    const sums = new Map();
+    this.wounds = this.wounds.filter((item) => {
+      const key = `${item.from}/${item.type}`;
+      const sum = sums.get(key) ?? { ...item, each: 0 };
+      sum.each += item.each;
+      sums.set(key, sum);
+      return --item.left > 0;
+    });
+    sums.forEach(({ from, type, each }) => this.canBeHurt && this.wound(from, each, type));
+  }
+  stun(from) {
+    const { game } = this;
+    if (!this.canBeHurt || this.isMate(from) || game.tick < this.stunRest) return;
+    this.stunUntil = game.tick + DUEL.stun;
+    this.stunRest = game.tick + DUEL.stun + 300;
+    game.stopBeams();
+    game.flashArea(game.playerShip.position, 12, 0x4a7aff);
+    game.showNotification('Pulso EMP: te quedaste sin armas', true);
+  }
+  // El rayo tractor de otro: tira hacia su nave
+  pull({ from, x, z, a }) {
+    if (!this.canBeHurt || this.isMate(from)) return;
+    this.pulled = { x, z, left: 7, each: Math.min(SKIRMISH.pullMax, a * SKIRMISH.pull) };
+  }
+  drag() {
+    const { pulled, game } = this;
+    if (!pulled) return;
+    const { position } = game.playerShip;
+    const [dx, dz] = [game.world.wrap(pulled.x - position.x), game.world.wrap(pulled.z - position.z)];
+    const away = Math.hypot(dx, dz);
+    if (away > 12) {
+      position.x += (dx / away) * pulled.each;
+      position.z += (dz / away) * pulled.each;
+    }
+    if (--pulled.left <= 0) this.pulled = null;
+  }
+
+  // ---------- Derribos en el espacio abierto ----------
+  // La llama gameOver: avisa quién fue
+  fell() {
+    const { net, tick } = this.game;
+    if (!this.isFree || !this.lastBy || tick - this.lastBy.tick > SKIRMISH.credit) return;
+    net.ws.send(JSON.stringify({ t: 'fell', by: this.lastBy.id }));
+  }
+  tell({ id, by }) {
+    const { game } = this;
+    const player = game.net.players.get(id);
+    if (!player || !this.isFree) return;
+    this.burst(player.ship.position);
+    player.health = 0;
+    if (by === game.net.id) {
+      game.showNotification(`Derribaste a ${this.nameOf(id)}`, true);
+      game.audioManager.playPowerUp();
+    } else game.showNotification(`${this.nameOf(by)} derribó a ${this.nameOf(id)}`);
+  }
+  burst(position) {
+    const { game } = this;
+    game.createExplosion(position, 16, 0xffa92e);
+    game.audioManager.playExplosion(1.6, position);
+  }
+
+  // ---------- Lo que disparan los demás ----------
+  // A qué le puede pegar el disparo de otro jugador: solo para dibujarlo bien. El daño lo calcula él
+  preysOf(owner) {
+    const { game } = this;
+    const { duel } = game;
+    const me = { mesh: game.playerShip, health: game.player.health };
+    const players = [...game.net.players.values()].filter((player) => player !== owner);
+    const asPrey = ({ ship, health }) => ({ mesh: ship, health });
+    let list;
+    if (duel.isVersus) {
+      list = players.filter(({ team }) => team !== owner?.team).map(asPrey);
+      if (owner?.team !== duel.team && !duel.isDown) list.push(me);
+    } else {
+      list = [...game.enemies];
+      if (this.isFree) {
+        const isOwnerMate = game.chat.isInGroup(owner?.user);
+        // De los demás no se sabe quién es grupo de quién, salvo del propio
+        list.push(...players.filter(({ versus, user }) => versus && !(isOwnerMate && game.chat.isInGroup(user))).map(asPrey));
+        if (owner?.versus && !isOwnerMate && this.isOpen) list.push(me);
+      }
+    }
+    return list.filter(({ health }) => health > 0);
+  }
+  preyOf({ owner, mesh }, range = 80) {
+    const far = (item) => item.mesh.position.distanceTo(mesh.position);
+    return this.preysOf(owner).filter((item) => far(item) < range).sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+  // Un disparo ajeno se apaga al llegar a la nave de alguien. Contra los enemigos ya lo resuelve updateBullets
+  // Los explosivos grandes que salen derecho no necesitan dar justo: estallan al pasar cerca de una nave, cuando empiezan a alejarse
+  stops(bullet) {
+    if (!this.isOn) return false;
+    const { mesh, visualOnly, owner, weapon } = bullet;
+    const preys = visualOnly ? this.preysOf(owner) : this.game.rivals.filter(({ health }) => health > 0);
+    if (!preys.length) return false;
+    const gap = Math.min(...preys.map((prey) => prey.mesh.position.distanceTo(mesh.position)));
+    if (visualOnly && gap < 3.5) return true;
+    if (!(weapon.aoe >= 12) || weapon.homing || weapon.sticky || weapon.kind === 'cloud') return false;
+    const last = bullet.gap ?? gap;
+    bullet.gap = gap;
+    return gap > last && gap < weapon.aoe * 0.6;
+  }
+  ghost(weapon, { x, z }, owner) {
+    const { game } = this;
+    const isMine = weapon.kind === 'mine';
+    const mesh = isMine ? createLoot('mine') : ShipFactory.create('scout');
+    if (!isMine) {
+      mesh.scale.setScalar(0.6);
+      const drones = this.ghosts.filter((item) => !item.isMine && item.owner === owner);
+      if (drones.length >= weapon.most) drones[0].life = 1;
+    }
+    mesh.position.set(x, 5, z);
+    game.scene.add(mesh);
+    this.ghosts.push({ mesh, owner, isMine, weapon, life: isMine ? 600 : weapon.life, turn: Math.random() * 6 });
+  }
+  // Rayos, relámpagos, minas y drones
+  showShot(weapon, { x, z }, angle, owner) {
+    const { game } = this;
+    const from = new THREE.Vector3(x, 5, z);
+    const way = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+    const isBeam = weapon.kind === 'beam';
+    if (isBeam || weapon.kind === 'rail') {
+      const end = from.clone().addScaledVector(way, game.duel.reach(from, way, isBeam ? CONFIG.weapons.laser.maxDist : weapon.range));
+      game.flashBeam(from, end, isBeam ? 0.35 : 0.6 + (weapon.width || 0) * 0.5, weaponColor(weapon), isBeam ? 9 : 22);
+    } else if (weapon.kind === 'chain') {
+      const prey = this.preyOf({ owner, mesh: { position: from } });
+      if (prey) game.flashBolt(from, prey.mesh.position, 0.32, weaponColor(weapon), 14);
+    } else if (weapon.kind === 'tractor') {
+      const cone = createSprite(coneTexture(), [30, 40], { color: 0xff69d0, additive: true, order: 30 });
+      cone.position.copy(from).addScaledVector(way, 20);
+      cone.rotation.y = angle;
+      cone.material.opacity = 0.6;
+      game.scene.add(cone);
+      game.flashes.push({ mesh: cone, life: 12, total: 12 });
+    } else if (weapon.kind === 'mine' || weapon.kind === 'drone') this.ghost(weapon, from, owner);
+    else if (weapon.kind === 'blink') game.flashArea(from, 7, 0xb9a7ff);
+    else if (weapon.kind === 'repair') game.flashArea(from, 14, 0x5dffa8);
+  }
+  // Hacen lo mismo que en la pantalla de su dueño: las minas buscan a quien se acerca y los drones pelean
+  updateGhosts() {
+    if (!this.ghosts.length) return;
+    const { game } = this;
+    const players = new Set(game.net.players.values());
+    this.ghosts = this.ghosts.filter((item) => {
+      const { mesh, owner, isMine, weapon } = item;
+      const { position } = mesh;
+      const prey = this.preyOf(item, isMine ? weapon.magnet : 50);
+      const gap = prey ? position.distanceTo(prey.mesh.position) : Infinity;
+      const hasBlown = isMine && gap < 8;
+      if (hasBlown) {
+        game.flashArea(position, weapon.aoe, weaponColor(weapon));
+        game.audioManager.playExplosion(1, position);
+      }
+      if (--item.life <= 0 || hasBlown || owner.health <= 0 || !players.has(owner)) {
+        game.removeMesh(mesh);
+        return false;
+      }
+      if (prey) {
+        const way = new THREE.Vector3().subVectors(prey.mesh.position, position).setY(0).normalize();
+        if (isMine) position.addScaledVector(way, Math.min(gap, 0.75));
+        else {
+          position.addScaledVector(way, gap > 26 ? 0.4 : gap < 14 ? -0.6 : 0);
+          mesh.rotation.y = Math.atan2(way.x, way.z);
+          if (gap < 35 && item.life % 40 === 0) game.spawnShots({ type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a }, position, mesh.rotation.y, true, owner);
+        }
+      } else if (!isMine) {
+        const angle = item.turn + game.tick / 40;
+        const { x, z } = owner.ship.position;
+        position.lerp(new THREE.Vector3(x + Math.cos(angle) * 14, 5, z + Math.sin(angle) * 14), 0.08);
+        mesh.rotation.y = -angle;
+      }
+      return true;
+    });
   }
 }
 
@@ -128,9 +480,6 @@ class ArenaMode {
   get isShielded() {
     return this.isOn && (this.isDown || Boolean(this.result) || this.game.tick < this.safeUntil);
   }
-  get isStunned() {
-    return false;
-  }
   drawWallsOn() {}
   blocks() {
     return false;
@@ -140,9 +489,6 @@ class ArenaMode {
   }
   reach(start, direction, range) {
     return range;
-  }
-  preyOf({ mesh }) {
-    return this.game.findNearestEnemy(mesh.position, 80);
   }
   handleEvent() {
     return false;
@@ -286,10 +632,8 @@ class ArenaMode {
     progress.level = DUEL.level;
     progress.xp = 0;
     progress.equipped = progress.equipped.filter((id) => game.cargo.find(id) && game.cargo.canEquip(game.cargo.find(id))).slice(0, Cargo.slots(progress));
-    this.ghosts?.forEach(({ mesh }) => game.removeMesh(mesh));
     this.isOn = true;
     this.isDown = false;
-    this.ghosts = [];
     this.names = new Map(players.map((player) => [player.id, player]));
     game.warp = null;
     game.loadSystem(map);
@@ -321,62 +665,17 @@ class ArenaMode {
     this.isOn = false;
     this.isDown = false;
     game.net.reset();
-    this.ghosts.forEach(({ mesh }) => game.removeMesh(mesh));
     document.getElementById('duelHud').hidden = true;
     document.body.classList.remove('in-duel');
     this.set('duelBig', '');
     game.playerShip.visible = true;
-    Progress.isTest = false;
+    Progress.isTest = game.test.isOn; // la de prueba sigue sin guardarse
     game.enterWorld(Progress.load(this.saved));
     game.chat.start();
     game.net.start();
   }
   burst(position) {
-    const { game } = this;
-    game.createExplosion(position, 16, 0xffa92e);
-    game.audioManager.playExplosion(1.6, position);
-  }
-
-  // ---------- Lo que dejan los demás: minas y drones, que fuera de la arena ve solo quien los usa ----------
-  ghost(weapon, { x, z }, owner) {
-    const { game } = this;
-    const isMine = weapon.kind === 'mine';
-    const mesh = isMine ? createLoot('mine') : ShipFactory.create('scout');
-    if (!isMine) mesh.scale.setScalar(0.6);
-    mesh.position.set(x, 5, z);
-    game.scene.add(mesh);
-    this.ghosts.push({ mesh, owner, isMine, life: isMine ? 600 : weapon.life, turn: Math.random() * 6 });
-  }
-  // Rayos, relámpagos, minas y drones de los demás
-  showShot(weapon, { x, z }, angle, owner) {
-    const { game } = this;
-    const from = new THREE.Vector3(x, 5, z);
-    const way = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
-    const isBeam = weapon.kind === 'beam';
-    if (isBeam || weapon.kind === 'rail') {
-      const end = from.clone().addScaledVector(way, this.reach(from, way, isBeam ? CONFIG.weapons.laser.maxDist : weapon.range));
-      game.flashBeam(from, end, isBeam ? 0.35 : 0.6 + (weapon.width || 0) * 0.5, weaponColor(weapon), isBeam ? 9 : 22);
-    } else if (weapon.kind === 'chain') {
-      const prey = this.preyOf({ owner, mesh: { position: from } });
-      if (prey) game.flashBolt(from, prey.mesh.position, 0.32, weaponColor(weapon), 14);
-    } else if (weapon.kind === 'mine' || weapon.kind === 'drone') this.ghost(weapon, from, owner);
-  }
-  updateGhosts() {
-    const { game } = this;
-    this.ghosts = this.ghosts.filter((item) => {
-      const { mesh, owner, isMine } = item;
-      const hasBlown = isMine && item.life < 560 && !this.isDown && mesh.position.distanceTo(game.playerShip.position) < 8;
-      if (--item.life <= 0 || hasBlown || owner.health <= 0) {
-        game.removeMesh(mesh);
-        return false;
-      }
-      if (!isMine) {
-        const angle = item.turn + game.tick / 40;
-        mesh.position.set(owner.ship.position.x + Math.cos(angle) * 14, 5, owner.ship.position.z + Math.sin(angle) * 14);
-        mesh.rotation.y = -angle;
-      }
-      return true;
-    });
+    this.game.versus.burst(position);
   }
 }
 
@@ -406,8 +705,7 @@ class DuelMode extends ArenaMode {
     else if (msg.t === 's' || msg.t === 'bye') {
       if (msg.t === 'bye') this.forget(msg.id);
       net.handle(msg);
-    } else if (msg.t === 'hit') this.take(msg);
-    else if (msg.t === 'stun') this.stun();
+    } else if (['hit', 'stun', 'pull'].includes(msg.t)) net.handle(msg);
     else if (msg.t === 'kill') this.tell(msg);
     else if (msg.t === 'over') this.finish(msg);
   }
@@ -420,9 +718,6 @@ class DuelMode extends ArenaMode {
     this.startAt = performance.now() + wait;
     this.endAt = this.startAt + secs * 1000;
     this.score = [0, 0];
-    this.stunUntil = this.stunRest = 0;
-    this.wounds = [];
-    this.budgets = new Map();
     this.drawWalls();
     this.spawn();
     this.adopt(me);
@@ -438,11 +733,11 @@ class DuelMode extends ArenaMode {
     const player = game.net.players.get(id);
     player.team = team;
     player.ship.userData.halo.material.color.setHex(TEAMS[team].hex);
-    if (team !== this.team) game.enemies.push(new Rival(id, player));
+    if (team !== this.team) game.rivals.push(new Rival(id, player));
   }
   forget(id) {
     const { game } = this;
-    game.enemies = game.enemies.filter((enemy) => enemy.id !== id);
+    game.rivals = game.rivals.filter((rival) => rival.id !== id);
     if (this.names.has(id)) game.showNotification(`${this.names.get(id).n} dejó la partida`);
   }
   spotOf(team, slot) {
@@ -457,7 +752,7 @@ class DuelMode extends ArenaMode {
     game.playerShip.rotation.y = r;
     game.playerShip.userData.halo?.material.color.setHex(TEAMS[this.team].hex);
     this.last = game.playerShip.position.clone();
-    this.wounds = [];
+    game.versus.reset();
     game.followPlayer();
   }
   finish({ score, table, winner, early }) {
@@ -487,7 +782,6 @@ class DuelMode extends ArenaMode {
     const { game } = this;
     const now = performance.now();
     this.showPlayers();
-    this.updateGhosts();
     const wait = Math.ceil((this.startAt - now) / 1000);
     if (wait > 0 && !this.result) {
       if (wait !== this.count) game.audioManager.play('tick', { volume: 0.6, rate: 1 });
@@ -513,14 +807,10 @@ class DuelMode extends ArenaMode {
     }
     this.set('duelBig', '');
     game.cruise = 0;
-    this.bleed();
-    if (!this.isDown) this.touchWalls();
+    this.touchWalls();
   }
   get isFrozen() {
     return this.isOn && (this.isDown || Boolean(this.result) || performance.now() < this.startAt);
-  }
-  get isStunned() {
-    return this.isOn && this.game.tick < this.stunUntil;
   }
   paintHud(left) {
     const secs = Math.ceil(left / 1000);
@@ -607,23 +897,11 @@ class DuelMode extends ArenaMode {
     this.last.copy(position);
     if (isTouching || isOut) this.die(true);
   }
-  // Las paredes también frenan los disparos, y uno ajeno se apaga al llegar a la nave
-  blocks({ mesh: { position }, velocity, visualOnly, owner }) {
+  // Las paredes también frenan los disparos
+  blocks({ mesh: { position }, velocity }) {
     if (!this.isOn) return false;
-    if (visualOnly && this.preysOf(owner).some(({ mesh }) => mesh.position.distanceTo(position) < 3.5)) return true;
     const from = { x: position.x - velocity.x, z: position.z - velocity.z };
     return this.walls.some((wall) => DuelMode.cross(wall, from, position) !== null);
-  }
-  // A quiénes les puede pegar el disparo de otro jugador: solo para dibujarlo bien
-  preysOf(owner) {
-    const { game } = this;
-    const list = owner?.team === this.team ? game.enemies : [...game.net.players.values()].filter(({ team }) => team === this.team).map(({ ship, health }) => ({ mesh: ship, health }));
-    if (owner?.team !== this.team && !this.isDown) list.push({ mesh: game.playerShip, health: game.player.health });
-    return list.filter(({ health }) => health > 0);
-  }
-  preyOf({ owner, mesh }) {
-    const far = (item) => item.mesh.position.distanceTo(mesh.position);
-    return this.preysOf(owner).filter((item) => far(item) < 80).sort((a, b) => far(a) - far(b))[0] ?? null;
   }
   // Hay una pared en el medio: un relámpago no pasa
   hides(from, to) {
@@ -636,71 +914,6 @@ class DuelMode extends ArenaMode {
     return this.walls.reduce((least, wall) => Math.min(least, (DuelMode.cross(wall, start, end) ?? 1) * range), range);
   }
 
-  // ---------- Golpes ----------
-  // Le pegué a un rival. El daño es el del arma en nivel 100; lo que suman taller y artefactos cuenta, pero achicado
-  hit(rival, amount, weapon) {
-    const { game } = this;
-    if (this.isFrozen || rival.health <= 0) return;
-    const { type = 'kinetic', dot = 0 } = weapon;
-    const { power } = game.stats;
-    const { count = 1, cooldown } = weapon;
-    let base = amount;
-    let edge = 0.5; // drones y arcos
-    if (weapon.damage) {
-      base = weapon.damage * power;
-      const rate = ((base + dot * power) * count * 60) / Math.max(1, cooldown || 1);
-      edge = Math.max(0.2, Math.min(1.5, DUEL.scale * (DUEL.rate / rate) ** DUEL.even)) * Math.max(0.2, amount / base) ** DUEL.gear;
-    }
-    const damage = base * edge;
-    game.lastCombat = game.tick;
-    game.net.hit(rival.id, damage, type, dot * power * edge);
-    rival.numbers ??= { amount: 0, type, factor: 1 };
-    rival.numbers.amount += damage;
-    if (game.has('leech') && game.leechLeft > 0) {
-      const heal = Math.min(game.leechLeft, damage * 0.08);
-      game.leechLeft -= heal;
-      game.player.health = Math.min(game.stats.health, game.player.health + heal);
-    }
-    ShipFactory.flash(rival.mesh, 0.5);
-  }
-  // Me pegaron
-  take({ from, d, o, y }) {
-    const { game } = this;
-    if (this.isDown || this.result || game.tick < this.safeUntil) return;
-    const type = QFWorld.TYPE_LIST[y] ?? 'kinetic';
-    const source = this.names.get(from)?.n ?? 'Un rival';
-    const ease = Math.max(1, (game.stats.health + game.stats.shield) / DUEL.pool) ** (1 - DUEL.tough);
-    this.wound(from, d * ease, source, type);
-    if (o > 0) this.wounds.push({ from, source, type, left: 9, each: (o * ease) / 9 });
-  }
-  wound(from, amount, source, type) {
-    const { game } = this;
-    const total = game.stats.health + game.stats.shield;
-    const budget = this.budgets.get(from) ?? { left: DUEL.burst, tick: game.tick };
-    budget.left = Math.min(DUEL.burst, budget.left + ((game.tick - budget.tick) / 60) * DUEL.flow);
-    budget.tick = game.tick;
-    const real = Math.min(amount, budget.left * total);
-    budget.left -= real / total;
-    this.budgets.set(from, budget);
-    if (real >= 1) game.damagePlayer(real, source, type, game.stats.armor * DUEL.armor);
-  }
-  bleed() {
-    if (this.game.tick % 20) return;
-    this.wounds = this.wounds.filter((item) => {
-      if (this.isDown) return false;
-      this.wound(item.from, item.each, item.source, item.type);
-      return --item.left > 0;
-    });
-  }
-  stun() {
-    const { game } = this;
-    if (this.isDown || game.tick < this.safeUntil || game.tick < this.stunRest) return;
-    this.stunUntil = game.tick + DUEL.stun;
-    this.stunRest = game.tick + DUEL.stun + 300;
-    game.stopBeams();
-    game.flashArea(game.playerShip.position, 12, 0x4a7aff);
-    game.showNotification('Pulso EMP: te quedaste sin armas', true);
-  }
   // La llama gameOver cuando el casco llega a cero, y touchWalls
   die(isWall = false) {
     const { game } = this;

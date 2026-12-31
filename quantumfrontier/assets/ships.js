@@ -2187,12 +2187,12 @@ class ShipPreview {
     this.camera.position.set(0, 60, 60);
     this.camera.lookAt(0, 0, 0);
   }
-  // La nave que queda girando. Se dibuja con spin
-  show(template) {
-    this.hide();
-    this.ship = ShipFactory.assemble(template);
-    this.frame(this.ship.userData.size * 0.66);
-    this.scene.add(this.ship);
+  // La nave que queda girando, ya armada. Se dibuja con spin
+  put(ship) {
+    if (this.ship) this.scene.remove(this.ship);
+    this.ship = ship;
+    this.frame(ship.userData.size * 0.72); // entra también la llama
+    this.scene.add(ship);
   }
   spin(angle, thrust = 0.35) {
     this.ship.rotation.y = angle;

@@ -233,9 +233,8 @@
         visibility: hidden;
         pointer-events: none;
       }
-      /* En el menú y al elegir nave se ve el espacio, sin los controles */
-      #gameContainer:has(#intro:not(.hidden)) > :not(canvas, #intro, #soundPanel),
-      body:has(#shipSelector) #gameContainer > :not(canvas) {
+      /* En el menú se ve el espacio, sin los controles */
+      #gameContainer:has(#intro:not(.hidden)) > :not(canvas, #intro, #soundPanel) {
         visibility: hidden;
       }
       .panel {
@@ -304,20 +303,6 @@
         color: #fff;
         border-color: #6fe07a;
         background: linear-gradient(#36b04a, #14702a);
-      }
-      #intro nav {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0 10px;
-      }
-      #intro a {
-        padding: 8px 14px;
-        color: #a9d4ff;
-        font-weight: 600;
-      }
-      #intro .big-btn:first-of-type {
-        margin-top: 12px;
       }
       #finalScore {
         font-size: 1.6rem;
@@ -774,6 +759,44 @@
       }
       #adminPanel button.off {
         color: #ffb3a8;
+      }
+      /* QF TEST MODE */
+      #adminPanel .admin-switch {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 46px;
+        font-size: 1rem;
+      }
+      .admin-light {
+        position: relative;
+        width: 46px;
+        height: 24px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #0a1016;
+      }
+      .admin-light::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #7f8d9b;
+        transition: translate 0.15s;
+      }
+      #adminPanel .admin-switch[aria-checked="true"] {
+        border-color: var(--gold);
+      }
+      .admin-switch[aria-checked="true"] .admin-light {
+        border-color: transparent;
+        background: #1f8a3a;
+      }
+      .admin-switch[aria-checked="true"] .admin-light::after {
+        background: #fff;
+        translate: 22px 0;
       }
       .admin-row {
         display: flex;
@@ -1891,6 +1914,12 @@
       }
       #nameTags .group {
         color: #8dffc4;
+      }
+      /* Otro jugador al que se puede atacar, con su vida */
+      #nameTags .foe {
+        padding-bottom: 4px;
+        color: #ff9a8c;
+        background: linear-gradient(90deg, #ff5a48 calc(var(--life, 1) * 100%), rgb(0 0 0 / 0.6) 0) bottom / 100% 3px no-repeat;
       }
 
       /* ---------- Deathmatch y Oleada ---------- */
@@ -3305,74 +3334,105 @@
         font-size: 1.05rem;
       }
 
-      /* ---------- Elección de nave ---------- */
-      /* La nave, las demás y lo suyo se desplazan si hace falta. El botón queda siempre a la vista */
-      #shipSelector {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        display: flex;
-        flex-direction: column;
-        height: var(--vh, 100dvh);
-        text-align: center;
-        background: rgb(2 8 14 / 0.86);
-      }
-      #shipSelector h2 {
-        margin: 0 0 6px;
-        font-size: clamp(1.4rem, 4vw, 2.3rem);
-      }
-      .ship-stage {
+      /* ---------- Pantalla inicial, con las naves ---------- */
+      /* Celular parado: todo en una columna. Con lugar a los costados, la nave de un lado y lo demás del otro */
+      #intro {
         display: grid;
-        grid-template: "view about" auto "list about" auto / minmax(0, 1fr) minmax(0, 1fr);
+        grid-template: "title" auto "view" minmax(0, auto) "list" auto "about" auto "actions" auto / minmax(0, 440px);
         align-content: safe center;
-        align-items: center;
-        gap: 10px 40px;
-        flex: 1;
-        min-height: 0;
+        justify-content: center;
+        justify-items: center;
+        gap: 10px;
         overflow-y: auto;
-        width: min(900px, 100%);
-        margin: 0 auto;
-        padding: max(16px, env(safe-area-inset-top)) 14px 10px;
+        padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+        background: radial-gradient(circle at 50% 36%, rgb(2 8 14 / 0.62), rgb(0 0 0 / 0.84) 80%);
       }
-      .ship-view {
+      #intro h1 {
+        grid-area: title;
+        font-size: clamp(2.1rem, 9vw, 4rem);
+        line-height: 1.05;
+      }
+      #hangarView {
         grid-area: view;
-        justify-self: center;
-        width: min(360px, 100%, 52vh);
-        cursor: grab;
+        width: min(330px, 78vw, 35vh);
+        aspect-ratio: 1;
+        cursor: pointer;
         touch-action: pan-y;
       }
-      .ship-about {
-        grid-area: about;
-        min-height: 300px;
-        text-align: left;
+      #hangarList {
+        grid-area: list;
+        width: 100%;
       }
-      .ship-about h2 span {
-        margin-left: 12px;
-        font-size: 1rem;
+      #hangarAbout {
+        grid-area: about;
+        width: 100%;
+        min-height: 236px; /* la misma para todas, elegidas o no: nada salta */
+      }
+      #hangarAbout h2 {
+        margin: 0 0 3px;
+        font-size: 1.5rem;
+      }
+      #hangarAbout h2 span {
+        margin-left: 10px;
+        font-size: 0.95rem;
         font-weight: 600;
         color: var(--cyan);
       }
-      .ship-about p {
-        margin: 0 0 10px;
-        line-height: 1.4;
-        color: #dce7ee;
+      #hangarAbout p {
+        margin: 0 auto 8px;
+        font-size: 0.95rem;
+        line-height: 1.35;
+      }
+      /* Los bonus aparecen al elegirla */
+      #hangarAbout .perk-list {
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      #intro.picked #hangarAbout .perk-list {
+        opacity: 1;
+      }
+      #hangarAbout .perk-list {
+        margin: 7px 0 0;
+        font-size: 0.86rem;
+        line-height: 1.35;
+        text-align: left;
+      }
+      #introActions {
+        grid-area: actions;
+        display: grid;
+        justify-items: center;
+        gap: 9px;
+        width: 100%;
+      }
+      #introActions .big-btn {
+        width: min(330px, 100%);
+      }
+      #introActions nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 4px 8px;
+      }
+      #introActions a {
+        padding: 8px 10px;
+        color: #a9d4ff;
+        font-weight: 600;
+      }
+      #introActions #testNote {
+        padding: 6px 12px;
+        font-size: 0.92rem;
+        line-height: 1.35;
+        font-weight: 600;
+        color: #ffe9b0;
+        border: 1px solid #a57c1e;
+        border-radius: 4px;
+        background: rgb(60 42 4 / 0.8);
       }
       .ship-bars {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 2px 18px;
-      }
-      .ship-about .perk-list {
-        margin: 10px 0 0;
-        font-size: 0.9rem;
-      }
-      .ship-fly {
-        width: min(900px, 100%);
-        margin: 0 auto;
-        padding: 10px 14px max(14px, env(safe-area-inset-bottom));
-      }
-      .ship-fly .hud-btn {
-        width: 100%;
       }
       .ship-stat {
         display: flex;
@@ -3388,25 +3448,85 @@
         height: 10px;
       }
       .ship-list {
-        grid-area: list;
         display: flex;
         justify-content: center;
         gap: 7px;
       }
       .ship-list button {
-        flex: 0 1 74px;
+        flex: 0 1 60px;
         min-width: 0;
-        padding: 4px;
+        padding: 3px;
         border: 1px solid var(--line);
         border-radius: 6px;
         background: var(--metal);
       }
       .ship-list button.active {
+        border-color: #cfeaf2;
+      }
+      .ship-list button[aria-pressed="true"] {
         border-color: var(--cyan);
-        box-shadow: 0 0 14px rgb(95 242 255 / 0.45);
+        box-shadow:
+          inset 0 0 0 1px var(--cyan),
+          0 0 14px rgb(95 242 255 / 0.5);
       }
       .ship-list canvas {
+        display: block;
         width: 100%;
+      }
+      @media (min-width: 760px), (orientation: landscape) and (max-height: 500px) {
+        #intro {
+          grid-template: "view title" auto "view about" auto "view actions" auto "list actions" auto / minmax(0, 460px) minmax(0, 400px);
+          align-items: center;
+          gap: 12px 48px;
+        }
+        #hangarView {
+          width: min(460px, 100%, 62vh);
+        }
+        #intro h1 {
+          font-size: clamp(2rem, 5vw, 3.5rem);
+        }
+      }
+      @media (max-height: 740px) and (orientation: portrait) {
+        #intro {
+          gap: 7px;
+        }
+        #hangarView {
+          width: min(330px, 78vw, 27vh);
+        }
+        #introActions {
+          gap: 6px;
+        }
+        #introActions .big-btn {
+          padding-block: 12px;
+        }
+      }
+      @media (orientation: landscape) and (max-height: 500px) {
+        #intro {
+          gap: 5px 28px;
+          padding-block: 8px;
+        }
+        #intro h1 {
+          font-size: 1.75rem;
+        }
+        #hangarView {
+          width: 66vh;
+        }
+        #hangarAbout {
+          min-height: 0;
+        }
+        #hangarAbout p {
+          margin-bottom: 4px;
+          font-size: 0.86rem;
+        }
+        #hangarAbout .perk-list {
+          display: none;
+        }
+        #introActions {
+          gap: 4px;
+        }
+        #introActions .big-btn {
+          padding-block: 9px;
+        }
       }
 
       /* ---------- Controles táctiles ---------- */
@@ -3513,14 +3633,6 @@
         }
         .ship-list {
           gap: 5px;
-        }
-        .ship-about .perk-list {
-          font-size: 0.84rem;
-          line-height: 1.35;
-        }
-        .ship-list button {
-          flex-basis: 44px;
-          padding: 2px;
         }
         /* Mapa estelar */
         #starTabs button {
@@ -3745,16 +3857,6 @@
         }
       }
       @media (max-width: 600px) {
-        .ship-stage {
-          grid-template: "view" auto "list" auto "about" auto / minmax(0, 1fr);
-          gap: 8px;
-        }
-        .ship-view {
-          width: min(270px, 34vh);
-        }
-        .ship-about {
-          min-height: 250px; /* la misma para todas: los botones no saltan */
-        }
         #bossHud {
           left: calc(var(--edge) + 114px);
           right: 104px;
@@ -3775,12 +3877,6 @@
         }
       }
       @media (max-height: 500px) {
-        .ship-about {
-          min-height: 0;
-        }
-        .ship-view {
-          width: 46vh;
-        }
         #narration {
           bottom: 104px;
         }
@@ -3878,17 +3974,24 @@
     <div id="gameContainer">
       <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
-        <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
-        <button id="startBtn" class="big-btn">PLAY</button>
-        <nav>
-          <a href="./quantumfrontier-wiki.html">Wiki</a>
-          <a href="./shipeditor.html">Editor de naves</a>
-        </nav>
-        <button id="introSound">Sonido</button>
-        <button id="installBtn" hidden>Instalar como app</button>
-        <p id="installHelp" hidden>
-          En iPhone o iPad: toca <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
-        </p>
+        <!-- Las naves (hangar.js) -->
+        <canvas id="hangarView" width="480" height="480" aria-hidden="true"></canvas>
+        <div id="hangarList" class="ship-list" role="group" aria-label="Elige tu nave"></div>
+        <div id="hangarAbout"></div>
+        <div id="introActions">
+          <p id="testNote" hidden></p>
+          <button id="continueBtn" class="big-btn primary" hidden>CONTINUAR</button>
+          <button id="startBtn" class="big-btn">PLAY</button>
+          <nav>
+            <a href="./quantumfrontier-wiki.html">Wiki</a>
+            <a href="./shipeditor.html">Editor de naves</a>
+            <button id="introSound">Sonido</button>
+          </nav>
+          <button id="installBtn" hidden>Instalar como app</button>
+          <p id="installHelp" hidden>
+            En iPhone o iPad: toca <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
+          </p>
+        </div>
       </div>
 
       <canvas id="cockpitHud"></canvas>
@@ -4153,26 +4256,27 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=37"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=37"></script>
-    <script src="./quantumfrontier/assets/art.js?v=37"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=37"></script>
-    <script src="./quantumfrontier/assets/story.js?v=37"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=37"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=37"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=37"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=37"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=37"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=37"></script>
-    <script src="./quantumfrontier/assets/arena.js?v=37"></script>
-    <script src="./quantumfrontier/assets/waves.js?v=37"></script>
-    <script src="./quantumfrontier/assets/admin.js?v=37"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=37"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=37"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=37"></script>
-    <script src="./quantumfrontier/assets/music.js?v=37"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=37"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=37"></script>
-    <script src="./quantumfrontier/assets/install.js?v=37"></script>
+    <script src="./quantumfrontier/assets/world.js?v=39"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=39"></script>
+    <script src="./quantumfrontier/assets/art.js?v=39"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=39"></script>
+    <script src="./quantumfrontier/assets/story.js?v=39"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=39"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=39"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=39"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=39"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=39"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=39"></script>
+    <script src="./quantumfrontier/assets/arena.js?v=39"></script>
+    <script src="./quantumfrontier/assets/waves.js?v=39"></script>
+    <script src="./quantumfrontier/assets/admin.js?v=39"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=39"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=39"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=39"></script>
+    <script src="./quantumfrontier/assets/music.js?v=39"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=39"></script>
+    <script src="./quantumfrontier/assets/hangar.js?v=39"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=39"></script>
+    <script src="./quantumfrontier/assets/install.js?v=39"></script>
   </body>
 </html>

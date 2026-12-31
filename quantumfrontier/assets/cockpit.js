@@ -148,12 +148,12 @@ class Radar {
     const { waypoint } = game.minimapManager;
     if (waypoint) put(waypoint, 'goal', 0xffd35c, 1 + 0.25 * Math.sin(tick / 9), { reach: Infinity, lift: 0.02 });
     game.docks.forEach(({ center }) => put(center, 'dock', 0x7dffc0, 1.1, { reach: Infinity }));
-    game.enemies.forEach((enemy) => {
+    game.prey.forEach((enemy) => {
       const { health, data, attacking } = enemy;
-      if (health > 0 && !data.stealth) put(data, 'ship', game.saga.isFriendly(enemy) ? 0xb4ff2e : attacking ? 0xff4a5a : 0xff9a6a, data.boss ? 1.9 : 1.1, { turn: data.r });
+      if (health > 0 && !data.stealth && !enemy.isHidden) put(data, 'ship', game.saga.isFriendly(enemy) ? 0xb4ff2e : attacking ? 0xff4a5a : 0xff9a6a, data.boss ? 1.9 : 1.1, { turn: data.r });
     });
     game.saga.actors.forEach((actor) => actor.mark && put(actor, 'ship', new THREE.Color(actor.mark).getHex(), 1.4, { turn: actor.r, reach: 900 }));
-    game.net.getPlayerPositions().forEach((player) => put(player.position, 'ship', 0x6fffb0, 1.2));
+    game.net.getPlayerPositions().forEach((player) => !player.isFoe && put(player.position, 'ship', 0x6fffb0, 1.2));
     game.holes.forEach(({ center }) => put(center, 'ball', 0xa060ff, 0.07, { reach: 1200, lift: 0 }));
     game.planets.forEach(({ center, config, sun }) => put(center, 'ball', sun ? 0xffd890 : config.color, Math.max(0.035, config.radius / 620), { reach: 1200, lift: 0 }));
     for (let i = next; i < this.dots.length; i++) this.dots[i].visible = false;
@@ -789,7 +789,7 @@ class CockpitView {
     const heading = game.playerShip.rotation.y;
     let best = heading;
     let least = Infinity;
-    game.enemies.forEach((enemy) => {
+    game.prey.forEach((enemy) => {
       if (enemy.health <= 0 || !enemy.mesh.visible) return;
       const { position } = enemy.mesh;
       const away = Math.hypot(position.x - x, position.z - z);
@@ -925,7 +925,7 @@ class CockpitView {
   findThreats() {
     const { game } = this;
     const { x, z } = game.playerShip.position;
-    this.threats = game.enemies
+    this.threats = game.prey
       .filter((enemy) => enemy.health > 0 && enemy.mesh.visible && !game.saga.isFriendly(enemy))
       .map((enemy) => ({ enemy, away: Math.hypot(enemy.mesh.position.x - x, enemy.mesh.position.z - z) }))
       .filter(({ enemy, away }) => away < (enemy.data.boss ? 260 : 170))

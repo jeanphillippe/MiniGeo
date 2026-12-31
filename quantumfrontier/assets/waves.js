@@ -237,7 +237,6 @@ class WaveMode extends ArenaMode {
   update() {
     const { game } = this;
     this.showPlayers();
-    this.updateGhosts();
     this.paintHud();
     if (this.result) return;
     const wait = Math.ceil((this.nextAt - performance.now()) / 1000);
@@ -294,8 +293,9 @@ class WaveMode extends ArenaMode {
     player.health = 0;
     game.showNotification(o ? `Cayó ${player.name}. Vuelve si terminan la ola` : `Cayó ${player.name}`, true);
   }
-  // La mejor ola queda en este navegador
+  // La mejor ola queda en este navegador. En el modo de prueba no cuenta
   record(n) {
+    if (this.game.test.isOn) return '';
     let best = 0;
     try {
       best = Number(localStorage.getItem(WAVE_RULES.record)) || 0;

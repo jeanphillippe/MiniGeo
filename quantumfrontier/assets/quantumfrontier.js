@@ -6,7 +6,7 @@
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
  * Las armas y las naves del jugador están en arsenal.js. Los mandos del celular y el cambio de armas en vuelo, en controls.js.
- * El modo admin, para probar el juego, está en admin.js.
+ * El modo admin y el modo de prueba (QF TEST MODE) están en admin.js. Las naves de la pantalla inicial, en hangar.js.
  * Los textos, misiones y tiendas de cada planeta están en story.js. Los bonus de las naves, los artefactos, las cápsulas y el
  * Diario, en gear.js. El chat y los grupos, en chat.js. La música, en music.js, y los efectos, en sound.js. El mapa estelar y el salto entre sistemas, en travel.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
@@ -210,14 +210,14 @@ class NetClient {
 
   // ---------- Cuándo conectarse ----------
   start() {
-    if (Progress.isTest) return; // en el modo admin se juega solo
+    if (this.game.admin.isOn || this.game.duel.isOn) return; // en el modo admin se juega solo, y las otras partidas tienen su conexión
     this.active = true;
     this.startedAt = performance.now();
     this.game.chat.schedule(0); // avisa en qué sistema está y pregunta quién más hay
   }
   // Una sala abierta gasta lo mismo con 1 jugador que con 12: solo se abre si hay alguien más en el sistema
   needsServer() {
-    if (this.room !== CONFIG.net.room) return true;
+    if (this.room !== CONFIG.net.room || this.game.test.isOn) return true;
     const { near } = this.game.chat;
     if (near === null) return performance.now() - this.startedAt > 8000; // sin el chat no se puede saber
     return near > 0;
@@ -369,7 +369,11 @@ class NetClient {
       if (player) Object.assign(player, { user: msg.u, name: msg.n });
     } else if (msg.t === 's') {
       this.addSnapshot(msg);
-    } else if (msg.t === 'c') {
+    } else if (msg.t === 'hit') this.game.versus.take(msg);
+    else if (msg.t === 'stun') this.game.versus.stun(msg.from);
+    else if (msg.t === 'pull') this.game.versus.pull(msg);
+    else if (msg.t === 'fell') this.game.versus.tell(msg);
+    else if (msg.t === 'c') {
       this.game.chat.nudge();
     } else if (msg.t === 'bye') {
       this.removePlayer(msg.id);
@@ -385,6 +389,8 @@ class NetClient {
     this.players.set(p.id, {
       ship,
       health: p.h,
+      versus: p.v === 1, // se lo puede atacar (Versus, en arena.js)
+      isCloaked: p.l === 1,
       user: p.u,
       name: p.n,
       snaps: [{ time: null, x: p.x, z: p.z, r: p.r }],
@@ -401,10 +407,14 @@ class NetClient {
   }
   createShip(shipType, id) {
     const ship = ShipFactory.create(shipType);
-    const { halo } = ship.userData;
-    halo.material.color.setHSL(hashStringToHue(id), 0.9, 0.6);
-    halo.material.opacity = 0.6;
+    ship.userData.halo.material.opacity = 0.6;
+    this.paintHalo(ship, id);
     return ship;
+  }
+  // Cada uno tiene su color, salvo que se le ponga otro
+  paintHalo({ userData: { halo } }, id, color = null) {
+    if (color === null) halo.material.color.setHSL(hashStringToHue(id), 0.9, 0.6);
+    else halo.material.color.setHex(color);
   }
   // Cada mensaje trae la hora de quien lo envió: con ella se ve cuánto varía la señal y qué retraso necesita cada nave
   addSnapshot(msg) {
@@ -412,6 +422,7 @@ class NetClient {
     if (!player) return;
     player.health = msg.h;
     player.isCloaked = msg.l === 1;
+    player.versus = msg.v === 1;
     const { snaps, transits } = player;
     const now = performance.now();
     const sent = msg.c || now;
@@ -442,6 +453,7 @@ class NetClient {
       r: +rotation.y.toFixed(2),
       h: Math.ceil((this.game.player.health / this.game.stats.health) * 1000), // milésimas de la vida máxima
       l: this.game.isTargetable() ? 0 : 1,
+      ...(this.game.versus.isOpen && { v: 1 }), // otros jugadores lo pueden atacar
       ...(this.game.saga.friend && { b: this.game.saga.friend }) // bando que no lo ataca
     };
   }
@@ -502,8 +514,10 @@ class NetClient {
     return (Date.now() + this.clockOffset - Date.UTC(2026, 11, 1)) / STEP;
   }
   getPlayerPositions() {
-    return [...this.players].map(([id, { ship, health, user, name, team, isCloaked }]) => ({
+    const { isFree } = this.game.versus; // en combate, los derribados no están
+    return [...this.players].filter(([, { health }]) => !isFree || health > 0).map(([id, { ship, health, user, name, team, isCloaked, isFoe }]) => ({
       id,
+      isFoe,
       team,
       isCloaked,
       position: ship.position,
@@ -691,9 +705,9 @@ class MinimapManager {
       ctx.stroke();
     };
     game.duel.drawWallsOn(ctx, toMap);
-    otherPlayers.forEach(({ id, position, isGroup, team, health, isCloaked }) => {
-      if (team !== undefined && (health <= 0 || isCloaked)) return;
-      const color = team !== undefined ? TEAMS[team].color : isGroup ? '#4dffa6' : `hsl(${hashStringToHue(id) * 360}, 70%, 60%)`;
+    otherPlayers.forEach(({ id, position, isGroup, isFoe, team, health, isCloaked }) => {
+      if ((team !== undefined || isFoe) && (health <= 0 || isCloaked)) return;
+      const color = team !== undefined ? TEAMS[team].color : isFoe ? '#ff5a48' : isGroup ? '#4dffa6' : `hsl(${hashStringToHue(id) * 360}, 70%, 60%)`;
       dot(toMap(position.x, position.z), isGroup ? 4 : 3, color, '#ffffff');
     });
 
@@ -860,7 +874,6 @@ class MinimapManager {
     // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
     enemies.forEach((enemy) => {
       const { health, data, attacking } = enemy;
-      if (enemy.isRival) return; // ya está entre los jugadores
       if (health <= 0 || (!data.boss && data.rogue !== 'blob' && data.state === 0)) return;
       if (data.stealth) return; // no figura en el radar
       if (data.rogue === 'blob') {
@@ -1006,7 +1019,7 @@ const LEVEL_GAP = { free: 3, taken: 0.1, dealt: 0.07 };
 // Progreso del jugador, guardado en este navegador
 class Progress {
   static KEY = 'quantumfrontier-v1';
-  static isTest = false; // en el modo admin no se guarda nada (admin.js)
+  static isTest = false; // en el modo admin y en el de prueba no se guarda nada (admin.js)
   constructor(ship = 'player') {
     this.ship = ship;
     this.system = 'helios';
@@ -1561,6 +1574,10 @@ class SpaceShooter {
   get duel() {
     return this.arenas.find(({ isOn }) => isOn) ?? this.arenas[0];
   }
+  // Todo lo que alcanzan las armas propias: enemigos y rivales
+  get prey() {
+    return this.rivals.length ? [...this.enemies, ...this.rivals] : this.enemies;
+  }
   // Donde se puede entrar sin que sea un planeta
   get docks() {
     if (this.world.system.open) return [];
@@ -1807,6 +1824,7 @@ class SpaceShooter {
     this.threatAreas = []; // área de cada planeta en el piso y en el mapa
     this.scenery = []; // todo lo que se cambia al viajar a otro sistema
     this.enemies = [];
+    this.rivals = []; // naves de otros jugadores que se pueden atacar (Versus, en arena.js)
     this.patrol = [];
     this.allies = [];
     this.bullets = [];
@@ -1846,6 +1864,7 @@ class SpaceShooter {
     this.planetMenu = new PlanetMenu(this);
     this.starMap = new StarMap(this);
     this.saga = new Saga(this);
+    this.versus = new Versus(this);
     this.arenas = [new DuelMode(this), new WaveMode(this)];
     ArenaMode.wire();
     this.net = new NetClient(this);
@@ -1853,6 +1872,8 @@ class SpaceShooter {
     this.cockpit = new CockpitView(this);
     this.swap = new WeaponSwap(this);
     this.admin = new AdminMode(this);
+    this.test = new TestMode(this);
+    this.hangar = new Hangar(this);
   }
   initializeScene() {
     addShipLights(this.scene);
@@ -1909,7 +1930,10 @@ class SpaceShooter {
   // Nombre sobre las naves de otros jugadores, en verde los del grupo
   renderNameTags() {
     const layer = document.getElementById('nameTags');
-    const players = this.net.getPlayerPositions().filter(({ name, team, health, isCloaked }) => name && (team === undefined || (health > 0 && !isCloaked)));
+    const players = this.net
+      .getPlayerPositions()
+      .map((player) => (player.isFoe ? { ...player, name: player.name || 'Piloto' } : player))
+      .filter(({ name, team, isFoe, health, isCloaked }) => name && ((team === undefined && !isFoe) || (health > 0 && !isCloaked)));
     while (layer.childElementCount < players.length) layer.append(document.createElement('span'));
     [...layer.children].forEach((tag, index) => {
       const player = players[index];
@@ -1918,10 +1942,9 @@ class SpaceShooter {
       if (tag.hidden) return;
       if (tag.textContent !== player.name) tag.textContent = player.name;
       tag.classList.toggle('group', player.isGroup);
-      if (player.team !== undefined) {
-        tag.style.setProperty('--team', TEAMS[player.team].color);
-        tag.style.setProperty('--life', player.health / 1000);
-      }
+      tag.classList.toggle('foe', Boolean(player.isFoe));
+      if (player.team !== undefined) tag.style.setProperty('--team', TEAMS[player.team].color);
+      tag.style.setProperty('--life', player.health / 1000);
       tag.style.transform = `translate(${point.x.toFixed(1)}px, ${(point.y + 26).toFixed(1)}px) translateX(-50%)`;
     });
     if (this.tick % 15) return;
@@ -2302,6 +2325,7 @@ class SpaceShooter {
     return false;
   }
   fireEMPBurst() {
+    this.net.pendingShot = 6; // también el que sale solo, del Diamante o de Fénix
     this.spawnPulse(this.playerShip.position);
     return true;
   }
@@ -2323,7 +2347,7 @@ class SpaceShooter {
       emp.life--;
       emp.radius = Math.min(emp.radius + 0.9, emp.maxRadius);
       spinPulse(emp.mesh, emp.radius, emp.life / emp.maxLife);
-      this.enemies.forEach((enemy) => {
+      this.prey.forEach((enemy) => {
         if (emp.visualOnly || enemy.health <= 0 || emp.reached.has(enemy.id)) return;
         if (enemy.mesh.position.distanceTo(emp.mesh.position) >= emp.radius) return;
         emp.reached.add(enemy.id);
@@ -2359,7 +2383,7 @@ class SpaceShooter {
         color: 0xff8ae0
       }
     );
-    this.enemies.forEach((enemy) => {
+    this.prey.forEach((enemy) => {
       if (enemy.health <= 0) return;
       const toEnemy = new THREE.Vector3().subVectors(enemy.mesh.position, position);
       const distance = toEnemy.length();
@@ -2417,6 +2441,7 @@ class SpaceShooter {
     this.updatePlanets();
     const near = (spot) => this.near(spot);
     this.enemies.forEach((enemy) => enemy.update(this.net.connected, near));
+    this.versus.update();
     this.patrol.forEach((ship) => ship.update(this.net.connected, near));
     if (this.warp && !this.warp.update()) this.arrive();
     this.updateLanding();
@@ -2473,8 +2498,8 @@ class SpaceShooter {
       const playerStationary = this.playerVelocity.length() < 0.05;
 
       // Find nearby enemies
-      const nearbyEnemies = this.enemies.filter(
-        (enemy) => enemy.health > 0 && !this.saga.isFriendly(enemy) && enemy.mesh.position.distanceTo(ally.mesh.position) < combatRadius
+      const nearbyEnemies = this.prey.filter(
+        (enemy) => enemy.health > 0 && !enemy.isHidden && !this.saga.isFriendly(enemy) && enemy.mesh.position.distanceTo(ally.mesh.position) < combatRadius
       );
 
       // Find closest threatening enemy to this ally
@@ -2617,7 +2642,7 @@ class SpaceShooter {
   createAllyBullet(ally, target) {
     const { x, z } = ally.mesh.position;
     const angle = Math.atan2(target.mesh.position.x - x, target.mesh.position.z - z);
-    const weapon = { type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a };
+    const weapon = { name: WEAPONS[21].name, type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a };
     this.spawnShots(weapon, { x, z }, angle);
     this.bullets[this.bullets.length - 1].damage = this.playerDamage(WEAPONS[21].bullet, weapon);
     this.audioManager.playFoe('energy', ally.mesh.position);
@@ -2656,7 +2681,7 @@ class SpaceShooter {
     this.updateCruise(moveX || moveZ);
     if (this.saga.holdsSpeed || this.saga.drag < 1) this.cruise = 0;
     const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
-    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag * (this.duel.isStunned ? 0.4 : 1);
+    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag * (this.versus.isStunned ? 0.4 : 1);
     if (steer) cockpit.thrust(this.playerVelocity, steer, CONFIG.player.maxSpeed * boost);
     else if (moveX || moveZ) {
       const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
@@ -2725,7 +2750,7 @@ class SpaceShooter {
       const { weapon } = bullet;
       bullet.life--;
       if (weapon.homing && bullet.maxLife - bullet.life > weapon.homing.delay) {
-        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.duel.isVersus && bullet.visualOnly ? this.duel.preyOf(bullet) : this.findNearestEnemy(position, 80);
+        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.versus.isOn && bullet.visualOnly ? this.versus.preyOf(bullet) : this.findNearestEnemy(position, 80);
         if (bullet.target) {
           const heading = new THREE.Vector3().subVectors(bullet.target.mesh.position, position).normalize();
           bullet.velocity.lerp(heading.multiplyScalar(bullet.speed), weapon.homing.turn);
@@ -2741,7 +2766,7 @@ class SpaceShooter {
       position.add(bullet.velocity);
       this.animateBullet(bullet);
       const reach = weapon.reach || 0;
-      const enemy = this.enemies.find(
+      const enemy = this.prey.find(
         (e) => e.health > 0 && !(e.isRival && bullet.visualOnly) && !bullet.hit?.has(e.id) && position.distanceTo(e.mesh.position) < e.hitRadius + reach
       );
       if (enemy) bullet.hit?.add(enemy.id);
@@ -2750,9 +2775,9 @@ class SpaceShooter {
         else if (!weapon.aoe) this.damageEnemy(enemy, bullet.damage, weapon);
       }
       if (!enemy && !bullet.visualOnly && this.saga.deflect(position)) bullet.life = 0;
-      const crashed = (!weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0)) || this.duel.blocks(bullet);
+      const crashed = (!weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0)) || this.duel.blocks(bullet) || this.versus.stops(bullet);
       if (!crashed && bullet.life > 0 && (!enemy || weapon.pierce)) return true;
-      if (weapon.kind === 'cloud') this.createCloud(position, weapon, bullet.velocity, bullet.visualOnly);
+      if (weapon.kind === 'cloud') this.createCloud(position, weapon, bullet.velocity, bullet.visualOnly, bullet.owner);
       else if (weapon.aoe && !(enemy && weapon.sticky)) {
         if (bullet.visualOnly) this.flashArea(position, weapon.aoe, weaponColor(weapon));
         else this.explodeAt(position, weapon.aoe, bullet.damage, weapon);
@@ -2847,7 +2872,7 @@ class SpaceShooter {
         mine.mesh.position.add(way.setLength(Math.min(way.length(), 0.75)));
       }
       mine.mesh.children[0].material.opacity = 0.5 + 0.3 * Math.sin(mine.life * 0.15);
-      const triggered = this.enemies.some(
+      const triggered = this.prey.some(
         (enemy) => enemy.health > 0 && !this.saga.isFriendly(enemy) && mine.mesh.position.distanceTo(enemy.mesh.position) < 5 + enemy.hitRadius
       );
       if (triggered) this.explodeMine(mine);
@@ -2863,7 +2888,7 @@ class SpaceShooter {
     }
     if (this.landingState !== 'none') return;
     const { position } = this.playerShip;
-    const enemy = this.enemies.find((e) => e.health > 0 && !e.isRival && !this.saga.isFriendly(e) && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
+    const enemy = this.enemies.find((e) => e.health > 0 && !this.saga.isFriendly(e) && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
     if (!enemy) return;
     this.collisionCooldown = 60;
     this.audioManager.playCollision(position);
@@ -3211,8 +3236,9 @@ class SpaceShooter {
     this.gameStarted = false;
     this.stopBeams();
     this.updateHUD();
+    this.versus.fell();
     this.net.flush(); // avisa que la vida llegó a cero, para que los enemigos dejen de atacar
-    const lost = this.saga.isPrologue ? 0 : Math.floor(this.progress.scrap * 0.2);
+    const lost = this.saga.isPrologue || this.test.isOn ? 0 : Math.floor(this.progress.scrap * 0.2);
     this.progress.scrap -= lost;
     this.progress.save();
     setTimeout(() => this.showGameOverScreen(lost), 500);
@@ -3269,6 +3295,7 @@ class SpaceShooter {
       this.saga.clear();
       this.saga.radio.clear();
       this.admin.reset();
+      this.test.reset();
       this.updateMenu();
     });
     document.addEventListener('keydown', (e) => {
@@ -3335,6 +3362,8 @@ class SpaceShooter {
     document.addEventListener('pointerdown', () => this.skipTakeoff());
     this.setupMobileControls();
     this.updateMenu();
+    // Si la página quedó abierta en el menú, puede haber cambiado el modo de prueba
+    document.addEventListener('visibilitychange', () => !document.hidden && !this.gameStarted && this.test.check());
   }
   setupMobileControls() {
     this.pads = new ThumbPads(this); // la cruceta y el disparo: controls.js
@@ -3351,110 +3380,36 @@ class SpaceShooter {
     // Safari puede acercar la página con dos toques rápidos o con dos dedos
     ['gesturestart', 'dblclick'].forEach((type) => document.addEventListener(type, (e) => e.preventDefault()));
   }
-  startGame() {
-    if (document.getElementById('shipSelector')) return;
+  // Con la nave que esté a la vista en la pantalla inicial (hangar.js)
+  async startGame() {
+    if (!(await this.isMenuReady())) return;
+    const { type } = this.hangar;
+    if (this.test.isActive) {
+      this.leaveMenu();
+      this.test.begin(type);
+      return;
+    }
     if (this.confirmNewGame) {
       // Primer clic avisa, el segundo empieza
       this.confirmNewGame = false;
       document.getElementById('startBtn').textContent = '¿BORRAR LA PARTIDA GUARDADA?';
       return;
     }
+    this.leaveMenu();
+    this.beginPlay(new Progress(type));
+  }
+  // Antes de empezar se pregunta si está encendido el modo de prueba, salvo que se acabe de preguntar
+  async isMenuReady() {
+    if (this.gameStarted || this.isEntering) return false;
+    this.isEntering = true;
+    this.audioManager.start(); // tiene que ser en el mismo toque
+    await this.test.refresh();
+    this.isEntering = false;
+    return true;
+  }
+  leaveMenu() {
     document.getElementById('intro').classList.add('hidden');
-    this.showShipSelector();
-  }
-  // Una nave grande con lo suyo, y las demás abajo para comparar
-  showShipSelector() {
-    const selector = node('div');
-    selector.id = 'shipSelector';
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 480;
-    canvas.className = 'ship-view';
-    const about = node('div', 'ship-about');
-    const list = node('div', 'ship-list');
-    const best = { health: 1600, shield: 500, energy: 140, speed: 1.4 };
-    const labels = { health: 'Casco', shield: 'Escudo', energy: 'Energía', speed: 'Motor' };
-    const pick = (type) => {
-      const ship = SHIPS[type];
-      const { role, tip } = perksOf(type);
-      this.previews.show(SHIP_TEMPLATES[type]);
-      const bars = Object.entries(labels).map(([key, label]) => {
-        const meter = document.createElement('meter');
-        meter.max = best[key];
-        meter.value = ship[key];
-        return node('div', 'ship-stat', node('span', '', label), meter);
-      });
-      const go = node('button', 'hud-btn main', `Volar con ${ship.name}`);
-      go.addEventListener('click', () => this.selectShip(type));
-      about.replaceChildren(
-        node('h2', '', ship.name, node('span', '', role)),
-        node('p', '', tip),
-        node('div', 'ship-bars', ...bars),
-        perkList(type)
-      );
-      fly.replaceChildren(go);
-      [...list.children].forEach((button) => button.classList.toggle('active', button.dataset.ship === type));
-    };
-    Object.keys(SHIPS).forEach((type) => {
-      const thumb = document.createElement('canvas');
-      thumb.width = thumb.height = 120;
-      this.renderShipPreview(thumb, type);
-      const button = node('button', '', thumb);
-      button.dataset.ship = type;
-      button.setAttribute('aria-label', `${SHIPS[type].name}, ${perksOf(type).role}`);
-      button.addEventListener('click', () => pick(type));
-      list.append(button);
-    });
-    const fly = node('div', 'ship-fly');
-    // Las demás naves van pegadas a la grande: se ven sin bajar
-    selector.append(node('div', 'ship-stage', canvas, list, about), fly);
-    document.body.append(selector);
-    pick(SHIPS.custom ? 'custom' : 'player');
-    this.spinPreview(canvas);
-  }
-  // La nave gira sola, y también se la puede girar arrastrando
-  spinPreview(canvas) {
-    const { previews } = this;
-    const ctx = canvas.getContext('2d');
-    let angle = 0.6;
-    let speed = 0.012;
-    let grip = null; // dónde está el dedo
-    canvas.addEventListener('pointerdown', (e) => {
-      grip = e.clientX;
-      canvas.setPointerCapture(e.pointerId);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (grip === null) return;
-      speed = (e.clientX - grip) * 0.016;
-      angle += speed;
-      grip = e.clientX;
-    });
-    ['pointerup', 'pointercancel'].forEach((type) => canvas.addEventListener(type, () => (grip = null)));
-    let last = performance.now();
-    const draw = (now) => {
-      if (this.previews !== previews) return; // ya eligió
-      const steps = Math.min(4, (now - last) / STEP);
-      last = now;
-      if (grip === null) {
-        angle += speed * steps;
-        speed += (0.012 * (Math.sign(speed) || 1) - speed) * 0.04 * steps;
-      }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(previews.spin(angle), 0, 0, canvas.width, canvas.height);
-      requestAnimationFrame(draw);
-    };
-    draw(last);
-  }
-  renderShipPreview(canvas, type) {
-    this.previews ??= new ShipPreview(480);
-    canvas.getContext('2d').drawImage(this.previews.render(SHIP_TEMPLATES[type]), 0, 0, canvas.width, canvas.height);
-  }
-  selectShip(shipType) {
-    const selector = document.getElementById('shipSelector');
-    if (!selector) return;
-    selector.remove();
-    this.previews.dispose();
-    this.previews = null;
-    this.beginPlay(new Progress(shipType));
+    this.hangar.close();
   }
   animate(now) {
     requestAnimationFrame((t) => this.animate(t));
@@ -3533,7 +3488,7 @@ class SpaceShooter {
   }
 
   updateWeapons() {
-    if (this.duel.isStunned) return;
+    if (this.versus.isStunned) return;
     const firing = this.keys.Space || this.touchControls.firing || this.fireQueued;
     this.fireQueued = false;
     const id = this.player.currentWeapon;
@@ -3547,6 +3502,7 @@ class SpaceShooter {
     if (weapon.kind === 'beam') this.updateLaserBeam();
     if (weapon.kind === 'tractor') {
       if (!this.tractorBeam) this.activateTractorBeam();
+      if (this.versus.isOn) this.net.pendingShot = id; // para que el otro lo vea
       this.player.energy -= cost;
       return;
     }
@@ -3616,7 +3572,7 @@ class SpaceShooter {
   }
   damageEnemy(enemy, amount, weapon = {}, silent = false) {
     if (enemy.isRival) {
-      this.duel.hit(enemy, amount, weapon);
+      this.versus.hit(enemy, amount, weapon, silent);
       return;
     }
     if (enemy.health <= 0) return;
@@ -3736,7 +3692,7 @@ class SpaceShooter {
     else if (weapon?.kind === 'nova') this.flashArea({ x, z }, weapon.aoe, weaponColor(weapon));
     else if (weapon?.kind === 'cloud') this.spawnShots(weapon, { x, z }, angle, true, owner);
     else if (weapon?.kind === 'emp') this.spawnPulse({ x, z }, true);
-    else if (weapon && this.duel.isOn) this.duel.showShot(weapon, { x, z }, angle, owner);
+    else if (weapon && (this.duel.isOn || this.versus.isOn)) this.versus.showShot(weapon, { x, z }, angle, owner);
   }
 
   updateLaserBeam() {
@@ -3906,7 +3862,7 @@ class SpaceShooter {
       this.docks.some((dock) => this.gapTo(dock) < 20) ||
       this.holes.some((hole) => this.gapTo(hole) < 170) ||
       // Con alguien detrás no hay crucero: primero hay que sacárselo de encima
-      this.enemies.some(
+      this.prey.some(
         (enemy) => enemy.health > 0 && !this.saga.isFriendly(enemy) && enemy.mesh.position.distanceTo(position) < (enemy.attacking ? 150 : 95)
       );
     this.cruise = Math.max(0, Math.min(1, this.cruise + (isBusy ? -0.035 : 0.014)));
@@ -4366,7 +4322,7 @@ class SpaceShooter {
   // Nube tóxica: mientras el veneno trabaja, cada nave envenenada devuelve casco. Con el casco lleno, va al escudo
   updateDrain() {
     if (this.tick % 15) return;
-    const sick = this.enemies.filter((enemy) => enemy.health > 0 && enemy.drainUntil > this.tick);
+    const sick = this.prey.filter((enemy) => enemy.health > 0 && enemy.drainUntil > this.tick);
     if (!sick.length || this.landingState !== 'none') return;
     const { player, stats } = this;
     const heal = stats.health * Math.min(DRAIN.max, WEAPONS[19].drain + (sick.length - 1) * DRAIN.more) * 0.25;
@@ -4437,15 +4393,21 @@ class SpaceShooter {
 
   updateMenu() {
     const saved = Progress.load();
-    document.getElementById('continueBtn').hidden = !saved;
-    document.getElementById('startBtn').textContent = saved ? 'NUEVA PARTIDA' : 'PLAY';
+    const { isActive } = this.test;
+    document.getElementById('continueBtn').hidden = !saved || isActive;
+    document.getElementById('startBtn').textContent = saved && !isActive ? 'NUEVA PARTIDA' : 'PLAY';
+    const note = document.getElementById('testNote');
+    note.hidden = !isActive;
+    note.textContent = `Modo de prueba: nivel 100 y todas las armas.${saved ? ' Tu partida guardada no cambia.' : ''}`;
     this.confirmNewGame = Boolean(saved);
+    this.hangar.open(saved?.ship ?? (SHIPS.custom ? 'custom' : 'player'));
   }
 
-  continueGame() {
+  async continueGame() {
+    if (!(await this.isMenuReady())) return;
     const saved = Progress.load();
-    if (!saved || this.gameStarted) return;
-    document.getElementById('intro').classList.add('hidden');
+    if (!saved || this.test.isActive) return; // recién se encendió: el menú ya cambió
+    this.leaveMenu();
     this.beginPlay(saved);
   }
 
@@ -4534,6 +4496,7 @@ class SpaceShooter {
 
   loadSystem(id) {
     this.saga?.clear();
+    this.versus.clear();
     this.scenery.forEach((mesh) => this.removeMesh(mesh));
     this.landingPrompts.forEach((prompt) => prompt.remove());
     this.landingPrompts.clear();
@@ -4836,8 +4799,8 @@ class SpaceShooter {
 
   findNearestEnemy(position, range, skip = () => false) {
     let nearest = null;
-    this.enemies.forEach((enemy) => {
-      if (enemy.health <= 0 || this.saga.isFriendly(enemy) || skip(enemy)) return;
+    this.prey.forEach((enemy) => {
+      if (enemy.health <= 0 || enemy.isHidden || this.saga.isFriendly(enemy) || skip(enemy)) return;
       const distance = enemy.mesh.position.distanceTo(position) - enemy.hitRadius;
       if (distance >= range) return;
       range = distance;
@@ -4849,7 +4812,7 @@ class SpaceShooter {
   explodeAt(position, radius, damage, weapon) {
     this.flashArea(position, radius, weaponColor(weapon));
     this.createExplosion(position, radius * 0.3, weaponColor(weapon));
-    this.enemies.forEach((enemy) => {
+    this.prey.forEach((enemy) => {
       if (position.distanceTo(enemy.mesh.position) < radius + enemy.hitRadius * 0.6) {
         this.damageEnemy(enemy, damage, weapon, true);
       }
@@ -4869,7 +4832,7 @@ class SpaceShooter {
   }
 
   // Sigue un poco con el impulso del disparo y después va despacio hacia el enemigo más cercano
-  createCloud(position, weapon, velocity, visualOnly = false) {
+  createCloud(position, weapon, velocity, visualOnly = false, owner = null) {
     const mesh = new THREE.Group();
     for (let i = 0; i < 9; i++) {
       const puff = createSprite(puffTexture(), weapon.aoe * 1.5, {
@@ -4887,7 +4850,7 @@ class SpaceShooter {
     mesh.position.set(position.x, 3, position.z);
     this.scene.add(mesh);
     const drift = velocity.clone().setY(0).multiplyScalar(0.35);
-    this.clouds.push({ mesh, weapon, drift, visualOnly, life: weapon.last, damage: this.playerDamage(weapon.damage, weapon) });
+    this.clouds.push({ mesh, weapon, drift, visualOnly, owner, life: weapon.last, damage: this.playerDamage(weapon.damage, weapon) });
     this.audioManager.play('cloud', { at: position, volume: 0.5, rate: 0.8, gap: 90 });
   }
 
@@ -4895,7 +4858,8 @@ class SpaceShooter {
     this.clouds = this.clouds.filter((cloud) => {
       cloud.life--;
       const { mesh, weapon, drift } = cloud;
-      const prey = this.findNearestEnemy(mesh.position, weapon.aoe * 2.5);
+      const reach = weapon.aoe * 2.5;
+      const prey = this.versus.isOn && cloud.visualOnly ? this.versus.preyOf(cloud, reach) : this.findNearestEnemy(mesh.position, reach);
       const goal = prey ? new THREE.Vector3().subVectors(prey.mesh.position, mesh.position).setY(0).clampLength(0, 0.22) : new THREE.Vector3();
       mesh.position.add(drift.lerp(goal, 0.05));
       mesh.rotation.y += 0.004;
@@ -4906,7 +4870,7 @@ class SpaceShooter {
         puff.material.opacity = Math.min(this.cockpit.isOn ? 0.13 : 0.3, cloud.life / 160); // desde la cabina se ve de frente: más clara, para no tapar la mira
       });
       if (cloud.life % CLOUD_EVERY === 0 && !cloud.visualOnly) {
-        this.enemies.forEach((enemy) => {
+        this.prey.forEach((enemy) => {
           const { x, z } = enemy.mesh.position;
           const distance = Math.hypot(x - mesh.position.x, z - mesh.position.z);
           if (enemy.health <= 0 || distance >= weapon.aoe + enemy.hitRadius * 0.6) return;
@@ -4939,7 +4903,7 @@ class SpaceShooter {
     const start = this.playerShip.position;
     const end = start.clone().addScaledVector(this.getPlayerDirection(), this.duel.reach(start, this.getPlayerDirection(), range));
     const damage = this.playerDamage(weapon.damage, weapon);
-    this.enemies.forEach((enemy) => {
+    this.prey.forEach((enemy) => {
       if (enemy.health <= 0) return;
       if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius + (weapon.width || 0)) {
         this.damageEnemy(enemy, damage * this.rampOf(enemy, weapon), weapon);
@@ -4995,7 +4959,7 @@ class SpaceShooter {
   }
 
   showDamageNumbers() {
-    this.enemies.forEach((enemy) => {
+    this.prey.forEach((enemy) => {
       if (!enemy.numbers) return;
       const { amount, type, factor } = enemy.numbers;
       enemy.numbers = null;

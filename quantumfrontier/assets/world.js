@@ -837,8 +837,8 @@
         const { distance, start } = planet.config;
         const angle = start + (ORBIT_SPEED / distance) * this.ticks;
         const { x, z } = this.pivot(planet);
-        planet.x = x + Math.cos(angle) * distance;
-        planet.z = z + Math.sin(angle) * distance;
+        planet.x = x + Math.cos(angle) * distance + (planet.shift?.x ?? 0);
+        planet.z = z + Math.sin(angle) * distance + (planet.shift?.z ?? 0); // shift: solo en el tutorial (saga.js)
       });
       this.enemies.forEach((enemy) => {
         if (enemy.state !== ORBIT) return;
@@ -1542,8 +1542,26 @@
     }
   }
 
+  // ---------- Clave del modo admin ----------
+  // La usan el juego (admin.js) y el servidor, para encender el modo de prueba. No es la clave sino un resumen de ella.
+  // Para cambiarla: escribir QFWorld.secretOf('la clave nueva') en la consola del navegador y poner aquí el resultado
+  const ADMIN_KEY = '110wnaqkbe4';
+  function secretOf(text) {
+    let [a, b] = [0xdeadbeef, 0x41c6ce57];
+    for (const letter of text.trim().toLowerCase()) {
+      const code = letter.codePointAt(0);
+      a = Math.imul(a ^ code, 2654435761);
+      b = Math.imul(b ^ code, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+
   globalThis.QFWorld = {
     World,
+    ADMIN_KEY,
+    secretOf,
     SYSTEMS,
     ARENAS,
     WAVE,

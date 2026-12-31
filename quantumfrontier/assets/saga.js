@@ -57,6 +57,9 @@ const CHARGER = {
   accentColor: 0x7ae8ff
 };
 const BLACK_SCALE = 2.1;
+// Escolta del tutorial. pace: a qué velocidad va la nave VIP (la Pionera va a 0,8). slow: durante la pelea. extra: cuánto más lejos queda
+// Asteria mientras dura, para que a esa velocidad alcance el tiempo de los diálogos
+const CONVOY = { pace: 0.42, slow: 0.13, extra: 350 };
 const SPEAKER_COLORS = { Rhea: '#5ff2ff', Bruno: '#ffd35c', IA: '#ff5a68', Estación: '#7dffc0', Mora: '#ffb84a' };
 
 // ---------- Diálogos por radio ----------
@@ -923,7 +926,7 @@ class Saga {
   }
   retry() {
     const { game } = this;
-    const isHere = this.chapter.system === game.world.id;
+    const isHere = this.chapter?.system === game.world.id; // con la historia terminada no hay capítulo
     const spot = isHere && this.step ? this.spotOf(this.step) : null;
     const isBlackShip = this.step?.do === 'tutorial' && this.phase >= 5;
     this.radio.clear();
@@ -986,6 +989,7 @@ class Saga {
     if (this.step?.do !== 'land' || name !== this.chapter.planet || this.chapter.system !== this.game.world.id) return null;
     const { scene, lines, after, action } = this.step;
     if (!action) this.phase = 1;
+    this.returnAsteria();
     this.actors.forEach((actor) => !actor.leaving && this.leave(actor, null, 1));
     return { title: this.chapter.title, text: [scene, ...lines.map(Saga.quote), after].filter(Boolean), action: this.phase ? null : action };
   }
@@ -1397,17 +1401,20 @@ class Saga {
     const far = Math.atan2(world.station.z, world.station.x) + 2;
     world.ticks = Math.round(((((far - asteria.config.start) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (0.2 / asteria.config.distance));
     this.quietAsteria();
+    asteria.shift = null; // al empezar de nuevo
     world.updateOrbits();
-    game.updatePlanets();
     const { station } = world;
     const way = Math.atan2(world.wrap(asteria.z - station.z), world.wrap(asteria.x - station.x));
+    asteria.shift = { x: Math.cos(way) * CONVOY.extra, z: Math.sin(way) * CONVOY.extra };
+    world.updateOrbits();
+    game.updatePlanets();
     const at = (away, side) => ({
       x: station.x + Math.cos(way) * away - Math.sin(way) * side,
       z: station.z + Math.sin(way) * away + Math.cos(way) * side
     });
     const isLate = this.fromBlackShip;
     this.fromBlackShip = false;
-    const skip = isLate ? 260 : 0;
+    const skip = isLate ? 260 + CONVOY.extra : 0;
     const start = at(54 + skip, 8);
     playerShip.position.set(start.x, 5, start.z);
     playerShip.rotation.y = Math.PI / 2 - way;
@@ -1447,6 +1454,17 @@ class Saga {
     asteria.respawnIn = 1e9;
     this.game.world.guards(asteria).forEach((guard) => (guard.hp = 0));
     asteria.boss.hp = 0;
+  }
+  // Ya en tierra, con el cartel delante, Asteria vuelve a su órbita
+  returnAsteria() {
+    const { game } = this;
+    const planet = this.planet('Asteria Prime');
+    if (!planet?.shift) return;
+    const from = { x: planet.x, z: planet.z };
+    planet.shift = null;
+    game.world.updateOrbits();
+    game.updatePlanets();
+    game.jumpSky(from, planet);
   }
   // Al salir de Asteria, la guardia del Capataz vuelve desde afuera
   wakeGuards() {
@@ -1536,9 +1554,9 @@ class Saga {
     if (game.playerVelocity.length() > 0.12 && (Object.values(keys).some(Boolean) || touchControls.moveX || touchControls.moveY)) this.hasMoved = true;
     const isWaiting = !this.hasMoved || !isNearVip;
     if (phase < 3) this.goal.count = this.hasMoved && !isNearVip ? 'Te están esperando' : '';
-    // La nave VIP sale despacio, se detiene si aparece la darkship y después sigue al jugador
+    // La nave VIP va a paso de escolta, se detiene si aparece la darkship y después sigue al jugador
     if (phase < 5 && isWaiting) vip.drift();
-    else if (phase < 5) vip.go(ahead(vip, 200, 0), phase === 3 || phase === 4 ? 0.08 : 0.19);
+    else if (phase < 5) vip.go(ahead(vip, 200, 0), phase === 3 || phase === 4 ? CONVOY.slow : CONVOY.pace);
     else if (phase < 7) vip.drift();
     else {
       const player = game.playerVelocity.length();

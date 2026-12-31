@@ -1,28 +1,18 @@
 /*
- * Quantum Frontier: modo admin, para probar el juego
- * Se entra tocando cuatro veces el nivel del piloto (debajo de la energía) y escribiendo la clave. Trae todas las armas, un selector de
- * nivel que funciona mientras se juega, un salto a cualquier paso de la historia y todas las naves, también las de los enemigos.
+ * Quantum Frontier: modo admin y modo de prueba
+ * AdminMode: se entra tocando cuatro veces el nivel del piloto (debajo de la energía) y escribiendo la clave. Trae todas las armas, un selector
+ * de nivel que funciona mientras se juega, un salto a cualquier paso de la historia y todas las naves, también las de los enemigos.
  * Juega sobre una copia: no guarda nada, y al salir vuelve la partida de siempre. Tampoco se conecta a las salas, así no afecta a nadie.
- * En ADMIN.key no está la clave sino un resumen de ella. Igual es código que corre en el navegador: frena a un curioso, no a quien sepa programar.
+ * TestMode (QF TEST MODE): se enciende desde ese panel y vale para todos. Mientras dura, quien entra al juego empieza en nivel 100 con todas las
+ * armas, buenos artefactos puestos y la historia terminada, y los jugadores se pueden dañar fuera de las zonas seguras (Versus, en arena.js).
+ * Tampoco guarda nada.
+ * La clave está resumida en world.js. Igual es código que corre en el navegador: frena a un curioso, no a quien sepa programar.
  * Se carga después de saga.js y missions.js y antes de quantumfrontier.js.
  */
 const ADMIN = {
-  key: '110wnaqkbe4',
   taps: 4,
   gap: 1500 // milisegundos, como mucho, entre un toque y el siguiente
 };
-// Para cambiar la clave: escribir secretOf('la clave nueva') en la consola del navegador y poner el resultado en ADMIN.key
-function secretOf(text) {
-  let [a, b] = [0xdeadbeef, 0x41c6ce57];
-  for (const letter of text.trim().toLowerCase()) {
-    const code = letter.codePointAt(0);
-    a = Math.imul(a ^ code, 2654435761);
-    b = Math.imul(b ^ code, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
-}
 const STEP_NAMES = {
   tutorial: 'Escolta con Rhea',
   boss: 'Vencer al jefe',
@@ -84,11 +74,12 @@ class AdminMode {
     document.getElementById('adminCancel').addEventListener('click', () => this.ask(false));
     this.gate.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (secretOf(input.value) !== ADMIN.key) {
+      if (QFWorld.secretOf(input.value) !== QFWorld.ADMIN_KEY) {
         document.getElementById('adminError').textContent = 'Esa no es la clave.';
         input.select();
         return;
       }
+      this.key = input.value; // para encender el modo de prueba en el servidor
       this.ask(false);
       this.enter();
     });
@@ -159,7 +150,8 @@ class AdminMode {
   // También al volver al menú
   reset() {
     if (!this.isOn) return;
-    this.isOn = Progress.isTest = false;
+    this.isOn = false;
+    Progress.isTest = this.game.test.isOn;
     this.bar.hidden = this.panel.hidden = true;
     this.panel.replaceChildren();
     Object.keys(SHIPS).forEach((key) => {
@@ -175,6 +167,54 @@ class AdminMode {
     const isBusy = Boolean(game.warp) || ['landing', 'taking_off', 'warp'].includes(game.landingState);
     if (isBusy) game.showNotification('Espera a que termine la maniobra', false);
     return isBusy;
+  }
+
+  // ---------- QF TEST MODE ----------
+  testRows() {
+    const { test } = this.game;
+    const light = node('span', 'admin-light');
+    const button = this.button('', () => this.switchTest());
+    button.className = 'admin-switch';
+    button.setAttribute('role', 'switch');
+    button.append(node('strong', '', 'QF TEST MODE'), light);
+    const note = node('p');
+    note.setAttribute('role', 'status');
+    const play = this.button('Entrar a probar', () => this.joinTest(), 'main');
+    this.testBox = { button, note, play };
+    this.showTest();
+    test.check().then(() => this.showTest());
+    return node('section', '', button, note, play);
+  }
+  // problem: qué salió mal al cambiarlo
+  showTest(problem = '') {
+    const { button, note, play } = this.testBox;
+    const { isActive, left } = this.game.test;
+    button.setAttribute('aria-checked', isActive);
+    play.hidden = !isActive;
+    const hours = Math.floor(left / 36e5);
+    const time = `${hours ? `${hours} h ` : ''}${Math.floor((left % 36e5) / 6e4)} min`;
+    note.textContent =
+      problem ||
+      (isActive
+        ? `Encendido para todos. Quien entre ahora empieza en nivel 100, con todas las armas y buenos artefactos, sin pasar por la historia. Se apaga solo en ${time}.`
+        : 'Al encenderlo, cualquiera que entre al juego empieza en nivel 100, con todas las armas y buenos artefactos, sin pasar por la historia. Las partidas guardadas no cambian.');
+  }
+  async switchTest() {
+    const { test } = this.game;
+    const { button, note } = this.testBox;
+    button.disabled = true;
+    note.textContent = 'Un momento…';
+    const problem = await test.set(!test.isActive, this.key);
+    button.disabled = false;
+    this.showTest(problem);
+  }
+  // Del modo admin a la partida de prueba, con la misma nave
+  joinTest() {
+    if (this.isBusy()) return;
+    const { ship } = this.progress;
+    const type = SHIPS[ship].base || ship;
+    this.reset();
+    this.game.test.begin(type);
   }
 
   // ---------- Nivel ----------
@@ -333,7 +373,7 @@ class AdminMode {
     const close = this.button('Cerrar', () => this.toggle(false));
     this.panel.replaceChildren(
       node('div', 'admin-head', node('strong', '', 'Modo admin'), close),
-      node('div', 'admin-body', this.levelRows(), this.storyRows(), this.shipRows(), node('section', '', this.button('Salir del modo admin', () => this.leave(), 'off'), node('p', '', 'Vuelve tu partida, tal como estaba.')))
+      node('div', 'admin-body', this.testRows(), this.levelRows(), this.storyRows(), this.shipRows(), node('section', '', this.button('Salir del modo admin', () => this.leave(), 'off'), node('p', '', 'Vuelve tu partida, tal como estaba.')))
     );
     this.review();
   }
@@ -417,5 +457,110 @@ class AdminMode {
       return box;
     });
     return node('section', '', node('h3', '', 'Nave'), node('p', '', 'Las ajenas vuelan con los números y bonus de una de las tuyas. Se cambia en vuelo.'), ...rows);
+  }
+}
+
+// ---------- QF TEST MODE ----------
+// El servidor guarda hasta cuándo está encendido (testMode, en worker.js). El juego lo pregunta al abrirse y antes de empezar
+const TEST_KIT = {
+  level: 100,
+  scrap: 5000,
+  loadout: [34, 26, 37, 6, 24], // las que lleva en la barra: una de cada tipo de daño, el EMP y Nanobots. Las demás, manteniendo apretada una
+  // Artefactos púrpura de nivel 100, con el valor completo. Se dan tantos como espacios tenga la nave
+  artifacts: [
+    ['damage', 'rate', 'powerRegen', 'hull'],
+    ['shield', 'shieldFlat', 'resist', 'damage'],
+    ['hullFlat', 'hull', 'armor', 'resist'],
+    ['rate', 'recharge', 'power', 'damage'],
+    ['speed', 'shieldRegen', 'shield', 'powerRegen'],
+    ['damage', 'hullFlat', 'rate', 'resist']
+  ],
+  fresh: 20000 // milisegundos que vale la última respuesta del servidor
+};
+class TestMode {
+  constructor(game) {
+    this.game = game;
+    this.isOn = false; // jugando una partida de prueba
+    this.until = 0; // hasta cuándo está encendido, en la hora de este navegador
+    this.askedAt = -Infinity;
+    setTimeout(() => this.check());
+  }
+  get left() {
+    return Math.max(0, this.until - Date.now());
+  }
+  get isActive() {
+    return this.left > 0;
+  }
+
+  // ---------- Servidor ----------
+  async request(options = {}) {
+    const { url } = this.game.net;
+    const response = await fetch(url.replace(/^ws/, 'http'), { cache: 'no-store', signal: AbortSignal.timeout(4000), ...options });
+    if (response.status === 403) return { error: 'La clave no coincide con la del servidor.' };
+    const { test } = await response.json();
+    if (!Number.isFinite(test)) return { error: 'El servidor todavía no conoce este modo: falta publicar la versión nueva.' };
+    this.until = test > 0 ? Date.now() + test : 0;
+    return {};
+  }
+  // Si no contesta queda como estaba
+  check() {
+    if (!this.game.net.url) return Promise.resolve();
+    this.askedAt = performance.now();
+    this.pending = this.request()
+      .catch(() => {})
+      .then(() => {
+        this.pending = null;
+        if (!this.game.gameStarted) this.game.updateMenu();
+      });
+    return this.pending;
+  }
+  refresh() {
+    if (this.pending) return this.pending;
+    return performance.now() - this.askedAt > TEST_KIT.fresh ? this.check() : Promise.resolve();
+  }
+  // Lo cambia para todos. Devuelve qué salió mal, o nada
+  async set(on, key) {
+    if (!this.game.net.url) return 'El multijugador no está configurado.';
+    try {
+      const { error } = await this.request({ method: 'POST', body: JSON.stringify({ key, on }) });
+      return error;
+    } catch {
+      return 'El servidor no responde. Prueba de nuevo en un rato.';
+    }
+  }
+
+  // ---------- La partida ----------
+  static progress(ship) {
+    const progress = new Progress(ship);
+    const { level, scrap, loadout, artifacts } = TEST_KIT;
+    Object.assign(progress, { level, scrap, loadout: [...loadout], weapons: Object.keys(WEAPONS).map(Number) });
+    Object.keys(UPGRADES).forEach((key) => (progress.upgrades[key] = UPGRADE_COSTS.length));
+    progress.artifacts = artifacts.slice(0, Cargo.slots(progress)).map((keys, i) => ({
+      id: i + 1,
+      level,
+      grade: 0,
+      lines: keys.map((key) => [key, Math.round(lineValue(key, level) * LINE_SHARE[keys.length - 1])]),
+      quirk: null,
+      kept: true,
+      seen: true
+    }));
+    progress.equipped = progress.artifacts.map(({ id }) => id);
+    progress.nextArtifact = progress.artifacts.length + 1;
+    // La historia terminada: rutas abiertas, planetas liberados y sin presentaciones
+    const systems = Object.entries(QFWorld.SYSTEMS);
+    const names = systems.flatMap(([, { planets }]) => planets.map(({ name }) => name));
+    progress.conquered = names;
+    progress.visited = [...names.map((name) => Book.flagOf(name)), ...systems.map(([id]) => `map_${id}`)];
+    progress.saga.chapter = SAGA.length;
+    return progress;
+  }
+  begin(ship) {
+    this.isOn = Progress.isTest = true;
+    this.game.beginPlay(TestMode.progress(ship));
+    this.game.showNotification('Modo de prueba: nada de esto se guarda', true);
+  }
+  // Al volver al menú
+  reset() {
+    this.isOn = Progress.isTest = false;
   }
 }

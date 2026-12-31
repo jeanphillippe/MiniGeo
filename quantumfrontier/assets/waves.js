@@ -12,21 +12,32 @@ const WAVE_RULES = {
   record: 'quantumfrontier-oleada'
 };
 // Mejoras entre olas. Se suman como un artefacto más, así que valen las mismas líneas y cualidades (MODS y QUIRKS, en gear.js).
-// most: cuántas veces puede salir
+// most: cuántas veces puede salir. brief: el texto corto de la ficha, si text es largo
 const WAVE_PERKS = [
   { name: 'Cañones', text: '+30% de daño', lines: [['damage', 30]] },
   { name: 'Gatillo', text: '+25% de cadencia', lines: [['rate', 25], ['recharge', 15]] },
   { name: 'Casco', text: '+40% de casco', lines: [['hull', 40]] },
   { name: 'Escudo', text: '+45% de escudo', lines: [['shield', 45]] },
-  { name: 'Recarga', text: 'El escudo se recarga el doble de rápido', lines: [['shieldRegen', 100]], most: 3 },
-  { name: 'Reactor', text: '+40% de energía, y se recarga más rápido', lines: [['power', 40], ['powerRegen', 60]], most: 3 },
-  { name: 'Motores', text: '+15% de velocidad y +8% de esquivar', lines: [['speed', 15], ['dodge', 8]], most: 3 },
-  { name: 'Amortiguador', text: '+15% de resistencia a todo', lines: [['resist', 15]], most: 3 },
-  { name: 'Vida extra', text: 'Una vida de repuesto más', life: 1, most: 3 },
-  { name: 'Escolta', text: 'Una nave pelea a tu lado y vuelve en cada ola', escort: 1, most: 3 },
-  ...['leech', 'phoenix', 'eternal', 'arc', 'echo', 'frenzy', 'reactor', 'mirror', 'lastStand'].map((quirk) => ({
+  { name: 'Recarga', text: 'El escudo se recarga el doble de rápido', brief: 'Escudo se recarga ×2', lines: [['shieldRegen', 100]], most: 3 },
+  { name: 'Reactor', text: '+40% de energía, y se recarga más rápido', brief: '+40% de energía', lines: [['power', 40], ['powerRegen', 60]], most: 3 },
+  { name: 'Motores', text: '+15% de velocidad y +8% de esquivar', brief: 'Más veloz y esquiva más', lines: [['speed', 15], ['dodge', 8]], most: 3 },
+  { name: 'Amortiguador', text: '+15% de resistencia a todo', brief: '+15% de resistencia', lines: [['resist', 15]], most: 3 },
+  { name: 'Vida extra', text: 'Una vida de repuesto más', brief: 'Una de repuesto', life: 1, most: 3 },
+  { name: 'Escolta', text: 'Una nave pelea a tu lado y vuelve en cada ola', brief: 'Una nave te ayuda', escort: 1, most: 3 },
+  ...Object.entries({
+    leech: 'Tu daño te repara',
+    phoenix: 'Revives cada 2 min',
+    eternal: 'Se recarga siempre',
+    arc: '25% de saltar a otra nave',
+    echo: '30% de doble disparo',
+    frenzy: 'Derribar da cadencia',
+    reactor: 'Las armas gastan la mitad',
+    mirror: '25% de devolver disparos',
+    lastStand: 'Con poca vida, +80% de daño'
+  }).map(([quirk, brief]) => ({
     name: QUIRKS[quirk].name,
     text: QUIRKS[quirk].text.charAt(0).toUpperCase() + QUIRKS[quirk].text.slice(1),
+    brief,
     lines: [],
     quirk,
     most: 1
@@ -196,7 +207,9 @@ class WaveMode extends ArenaMode {
       .map(({ perk }) => perk);
     this.box.replaceChildren(
       ...this.cards.map((perk, i) => {
-        const button = node('button', '', node('kbd', '', `${i + 1}`), node('strong', '', perk.name), perk.text);
+        const button = node('button', '', node('kbd', '', `${i + 1}`), node('strong', '', perk.name), perk.brief ?? perk.text);
+        button.title = perk.text;
+        button.setAttribute('aria-label', `${perk.name}: ${perk.text}`);
         button.addEventListener('click', () => this.pick(perk));
         return button;
       })
@@ -242,7 +255,9 @@ class WaveMode extends ArenaMode {
     const wait = Math.ceil((this.nextAt - performance.now()) / 1000);
     const isResting = game.enemies.every((enemy) => enemy.wasUp && enemy.health <= 0);
     game.enemies.forEach((enemy) => (enemy.wasUp ||= enemy.health > 0));
-    let big = isResting && wait > 0 ? `Ola ${this.wave + 1} en ${wait}` : '';
+    // Descanso: la cuenta va en el marcador. En grande, solo al final y si ya eligió
+    this.rest = isResting && wait > 0 ? wait : 0;
+    let big = this.rest && wait <= 3 && !this.cards ? `Ola ${this.wave + 1} en ${wait}` : '';
     if (this.isDown) {
       const back = Math.ceil((this.backAt - game.tick) / 60);
       big = this.isOut ? 'Vuelves cuando termine la ola' : `Vuelves en ${Math.max(1, back)}`;
@@ -261,8 +276,8 @@ class WaveMode extends ArenaMode {
   paintHud() {
     const left = this.game.enemies.filter((enemy) => enemy.health > 0 || !enemy.wasUp).length;
     document.getElementById('duelHud').className = 'waves';
-    this.set('duelMine', `Ola ${Math.max(1, this.wave)}`);
-    this.set('duelClock', left ? `Quedan ${left}` : 'Descanso');
+    this.set('duelMine', `Ola ${Math.max(1, this.wave) + (this.rest && !left ? 1 : 0)}`); // en el descanso, la que viene
+    this.set('duelClock', left ? `Quedan ${left}` : this.rest ? `en ${this.rest}` : 'Descanso');
     this.set('duelTheirs', `Vidas ${this.lives}`);
   }
 

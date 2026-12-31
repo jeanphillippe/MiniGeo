@@ -1,7 +1,7 @@
 /*
  * Quantum Frontier: las naves en la pantalla inicial
- * Pasan solas, de a una. Tocar la nave que se ve la elige y frena el paso; las miniaturas de abajo eligen cualquier otra. Al elegir
- * aparecen sus bonus. Se empieza con la que esté a la vista, elegida o no.
+ * Pasan solas, de a una. Tocar la nave que se ve la elige y frena el paso; las miniaturas de abajo eligen cualquier otra. Se
+ * empieza con la que esté a la vista, elegida o no.
  * Se carga después de gear.js y antes de quantumfrontier.js.
  */
 const SHOWROOM = {
@@ -14,7 +14,6 @@ const SHOWROOM = {
 class Hangar {
   constructor(game) {
     this.game = game;
-    this.intro = document.getElementById('intro');
     this.canvas = document.getElementById('hangarView');
     this.list = document.getElementById('hangarList');
     this.about = document.getElementById('hangarAbout');
@@ -74,15 +73,14 @@ class Hangar {
     if (!this.ships.has(type)) this.ships.set(type, ShipFactory.assemble(SHIP_TEMPLATES[type]));
     this.previews.put(this.ships.get(type));
     const { name } = SHIPS[type];
-    const { role, tip } = perksOf(type);
+    const { role } = perksOf(type);
     const bars = Object.entries(SHOWROOM.labels).map(([key, label]) => {
       const meter = document.createElement('meter');
       meter.max = SHOWROOM.best[key];
       meter.value = SHIPS[type][key];
       return node('div', 'ship-stat', node('span', '', label), meter);
     });
-    this.about.replaceChildren(node('h2', '', name, node('span', '', role)), node('p', '', tip), node('div', 'ship-bars', ...bars), perkList(type));
-    this.intro.classList.toggle('picked', this.isPicked);
+    this.about.replaceChildren(node('h2', '', name, node('span', '', role)), node('div', 'ship-bars', ...bars), perkList(type));
     [...this.list.children].forEach((button) => {
       button.classList.toggle('active', button.dataset.ship === type);
       button.setAttribute('aria-pressed', this.isPicked && button.dataset.ship === type);

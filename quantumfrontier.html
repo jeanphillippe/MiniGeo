@@ -2021,6 +2021,7 @@
         font-size: 1rem;
         color: #fff;
       }
+      /* Tres fichas chicas: se eligen sin tapar el juego */
       #waveCards {
         position: absolute;
         right: 0;
@@ -2029,7 +2030,7 @@
         z-index: 115;
         display: flex;
         justify-content: center;
-        gap: 10px;
+        gap: 8px;
         padding: 0 10px;
         pointer-events: none;
       }
@@ -2037,16 +2038,18 @@
         display: none;
       }
       #waveCards button {
-        display: flex;
-        flex: 0 1 220px;
-        flex-direction: column;
-        justify-content: flex-start;
-        padding: 10px 14px;
+        position: relative;
+        flex: 0 1 190px;
+        min-width: 0;
+        min-height: 44px;
+        padding: 6px 11px;
+        font-size: 0.8rem;
+        line-height: 1.25;
         text-align: left;
-        color: #dbe8f5;
-        border: 0;
-        border-top: 3px solid #86e04a;
-        background: rgb(8 20 34 / 0.92);
+        color: #cfe0ee;
+        border: 1px solid rgb(134 224 74 / 0.55);
+        border-radius: 5px;
+        background: rgb(8 20 34 / 0.72);
         pointer-events: auto;
       }
       #waveCards button:hover {
@@ -2054,28 +2057,29 @@
       }
       #waveCards strong {
         display: block;
-        margin-bottom: 3px;
+        font-size: 0.88rem;
         color: #fff;
-      }
-      #waveCards button {
-        position: relative;
       }
       #waveCards kbd {
         position: absolute;
-        top: 10px;
-        right: 14px;
+        top: 6px;
+        right: 10px;
         font: inherit;
         color: #86e04a;
       }
-      /* En el teléfono van arriba, lejos de la cruceta y del botón de disparo */
-      @media (max-width: 700px) {
+      /* En el teléfono van arriba, lejos de la nave, la cruceta y el botón de disparo */
+      @media (max-width: 700px), (max-height: 500px) {
         #waveCards {
-          top: calc(env(safe-area-inset-top) + 150px);
+          top: calc(env(safe-area-inset-top) + 146px);
           bottom: auto;
-          gap: 6px;
+          gap: 5px;
         }
         #waveCards button {
-          padding: 8px 9px;
+          padding: 5px 7px;
+          font-size: 0.72rem;
+          text-align: center;
+        }
+        #waveCards strong {
           font-size: 0.8rem;
         }
         #waveCards kbd {
@@ -2083,6 +2087,20 @@
         }
         .in-duel #duelBig {
           top: 45%;
+        }
+      }
+      /* Los avisos, debajo de las fichas */
+      @media (max-width: 600px) and (orientation: portrait) {
+        .in-duel #notifications {
+          top: calc(212px + var(--notch));
+        }
+      }
+      /* Acostado, entre los botones de la izquierda y los de la derecha */
+      @media (orientation: landscape) and (max-height: 500px) {
+        #waveCards {
+          top: 8px;
+          right: calc(max(10px, env(safe-area-inset-right)) + 88px);
+          left: calc(var(--edge) + 142px);
         }
       }
       #duelExit {
@@ -2105,8 +2123,8 @@
         text-shadow: 0 0 12px #000;
         pointer-events: none;
       }
-      /* En pantallas angostas va debajo de las barras de vida */
-      @media (max-width: 700px) {
+      /* En el teléfono va debajo de las barras de vida */
+      @media (max-width: 700px), (max-height: 500px) {
         #duelHud {
           top: calc(env(safe-area-inset-top) + 108px);
           left: 10px;
@@ -3345,8 +3363,7 @@
       /* Celular parado: todo en una columna. Con lugar a los costados, la nave de un lado y lo demás del otro */
       #intro {
         display: grid;
-        grid-template: "title" auto "view" minmax(0, auto) "list" auto "about" auto "actions" auto / minmax(0, 440px);
-        align-content: safe center;
+        grid-template: "title" auto "view" minmax(110px, 1fr) "list" auto "about" auto "actions" auto / minmax(0, 440px);
         justify-content: center;
         justify-items: center;
         gap: 10px;
@@ -3359,10 +3376,19 @@
         font-size: clamp(2.1rem, 9vw, 4rem);
         line-height: 1.05;
       }
-      #hangarView {
+      /* La nave ocupa lo que dejan los demás. Va suelta dentro de su lugar: así Safari no lo achica a cero */
+      #hangarStage {
         grid-area: view;
-        width: min(330px, 78vw, 35vh);
-        aspect-ratio: 1;
+        position: relative;
+        justify-self: stretch;
+        align-self: stretch;
+      }
+      #hangarView {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         cursor: pointer;
         touch-action: pan-y;
       }
@@ -3373,7 +3399,6 @@
       #hangarAbout {
         grid-area: about;
         width: 100%;
-        min-height: 236px; /* la misma para todas, elegidas o no: nada salta */
       }
       #hangarAbout h2 {
         margin: 0 0 3px;
@@ -3385,20 +3410,9 @@
         font-weight: 600;
         color: var(--cyan);
       }
-      #hangarAbout p {
-        margin: 0 auto 8px;
-        font-size: 0.95rem;
-        line-height: 1.35;
-      }
-      /* Los bonus aparecen al elegirla */
+      /* Los bonus, solo donde hay lugar. En el celular están en la wiki y en Equipo */
       #hangarAbout .perk-list {
-        opacity: 0;
-        transition: opacity 0.3s;
-      }
-      #intro.picked #hangarAbout .perk-list {
-        opacity: 1;
-      }
-      #hangarAbout .perk-list {
+        display: none;
         margin: 7px 0 0;
         font-size: 0.86rem;
         line-height: 1.35;
@@ -3421,8 +3435,11 @@
         align-items: center;
         gap: 4px 8px;
       }
+      #introActions :is(a, button:not(.big-btn)) {
+        padding: 8px 9px;
+        font-size: 0.9rem;
+      }
       #introActions a {
-        padding: 8px 10px;
         color: #a9d4ff;
         font-weight: 600;
       }
@@ -3483,22 +3500,27 @@
       @media (min-width: 760px), (orientation: landscape) and (max-height: 500px) {
         #intro {
           grid-template: "view title" auto "view about" auto "view actions" auto "list actions" auto / minmax(0, 460px) minmax(0, 400px);
+          align-content: safe center;
           align-items: center;
           gap: 12px 48px;
         }
-        #hangarView {
-          width: min(460px, 100%, 62vh);
+        #hangarStage {
+          align-self: center;
+          height: min(460px, 62vh);
         }
         #intro h1 {
           font-size: clamp(2rem, 5vw, 3.5rem);
+        }
+        #hangarAbout {
+          min-height: 200px; /* la misma para todas: nada salta */
+        }
+        #hangarAbout .perk-list {
+          display: block;
         }
       }
       @media (max-height: 740px) and (orientation: portrait) {
         #intro {
           gap: 7px;
-        }
-        #hangarView {
-          width: min(330px, 78vw, 27vh);
         }
         #introActions {
           gap: 6px;
@@ -3515,21 +3537,26 @@
         #intro h1 {
           font-size: 1.75rem;
         }
-        #hangarView {
-          width: 66vh;
+        #hangarStage {
+          height: 66vh;
         }
         #hangarAbout {
           min-height: 0;
-        }
-        #hangarAbout p {
-          margin-bottom: 4px;
-          font-size: 0.86rem;
         }
         #hangarAbout .perk-list {
           display: none;
         }
         #introActions {
           gap: 4px;
+        }
+        #introActions nav {
+          flex-wrap: nowrap;
+          gap: 4px;
+        }
+        #introActions :is(a, button:not(.big-btn)) {
+          padding-inline: 6px;
+          font-size: 0.82rem;
+          white-space: nowrap;
         }
         #introActions .big-btn {
           padding-block: 9px;
@@ -3982,7 +4009,7 @@
       <div id="intro" class="screen">
         <h1>Quantum Frontier</h1>
         <!-- Las naves (hangar.js) -->
-        <canvas id="hangarView" width="480" height="480" aria-hidden="true"></canvas>
+        <div id="hangarStage"><canvas id="hangarView" width="480" height="480" aria-hidden="true"></canvas></div>
         <div id="hangarList" class="ship-list" role="group" aria-label="Elige tu nave"></div>
         <div id="hangarAbout"></div>
         <div id="introActions">
@@ -3993,8 +4020,8 @@
             <a href="./quantumfrontier-wiki.html">Wiki</a>
             <a href="./shipeditor.html">Editor de naves</a>
             <button id="introSound">Sonido</button>
+            <button id="installBtn" title="Instalar como app" hidden>Instalar</button>
           </nav>
-          <button id="installBtn" hidden>Instalar como app</button>
           <p id="installHelp" hidden>
             En iPhone o iPad: toca <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
           </p>
@@ -4271,27 +4298,27 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=40"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=40"></script>
-    <script src="./quantumfrontier/assets/art.js?v=40"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=40"></script>
-    <script src="./quantumfrontier/assets/story.js?v=40"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=40"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=40"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=40"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=40"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=40"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=40"></script>
-    <script src="./quantumfrontier/assets/arena.js?v=40"></script>
-    <script src="./quantumfrontier/assets/waves.js?v=40"></script>
-    <script src="./quantumfrontier/assets/admin.js?v=40"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=40"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=40"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=40"></script>
-    <script src="./quantumfrontier/assets/music.js?v=40"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=40"></script>
-    <script src="./quantumfrontier/assets/hangar.js?v=40"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=40"></script>
-    <script src="./quantumfrontier/assets/install.js?v=40"></script>
+    <script src="./quantumfrontier/assets/world.js?v=41"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=41"></script>
+    <script src="./quantumfrontier/assets/art.js?v=41"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=41"></script>
+    <script src="./quantumfrontier/assets/story.js?v=41"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=41"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=41"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=41"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=41"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=41"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=41"></script>
+    <script src="./quantumfrontier/assets/arena.js?v=41"></script>
+    <script src="./quantumfrontier/assets/waves.js?v=41"></script>
+    <script src="./quantumfrontier/assets/admin.js?v=41"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=41"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=41"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=41"></script>
+    <script src="./quantumfrontier/assets/music.js?v=41"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=41"></script>
+    <script src="./quantumfrontier/assets/hangar.js?v=41"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=41"></script>
+    <script src="./quantumfrontier/assets/install.js?v=41"></script>
   </body>
 </html>

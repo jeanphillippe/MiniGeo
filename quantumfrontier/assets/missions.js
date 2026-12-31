@@ -505,7 +505,7 @@ Object.defineProperties(
       if (left > 46) return;
       this.next();
     },
-    // Naves Sarn que pelean del lado del jugador
+    // Sarn que pelean del lado del jugador
     callSwarm(count, away) {
       const { x, z } = this.here;
       const looks = [ENEMY_TEMPLATES.sarn.light, ENEMY_TEMPLATES.sarn.armored];

@@ -1764,14 +1764,14 @@ class Saga {
     const { progress, stats } = game;
     const tips = [];
     const level = game.dangerOf(chapter.planet);
-    const { boss } = QFWorld.SYSTEMS[chapter.system].planets.find(({ name }) => name === chapter.planet);
+    const { boss, side } = QFWorld.SYSTEMS[chapter.system].planets.find(({ name }) => name === chapter.planet);
     const isFight = Boolean(this.step?.fresh) || !progress.conquered.includes(chapter.planet);
     if (level > progress.level + 2) tips.push(`${chapter.planet} es de nivel ${level} y tú vas por el ${progress.level}. Un planeta opcional o un trabajo te acercan.`);
     if (isFight) {
       const { name, weak } = QFWorld.CLASSES[boss.cls];
       const type = weak === 'energy' ? 'de energía' : QFWorld.DAMAGE_TYPES[weak].name.toLowerCase();
       const has = progress.weapons.find((id) => WEAPONS[id].type === weak && WEAPONS[id].damage);
-      tips.push(`${capital(withArticle(boss.name))} tiene una nave ${name.toLowerCase()}: le hace más efecto el daño ${type}.${has ? ` Lleva ${WEAPONS[has].name}.` : ''}`);
+      tips.push(`${capital(withArticle(boss.name))} tiene ${side === 'sarn' ? 'un caparazón duro' : `una nave ${name.toLowerCase()}`}: le hace más efecto el daño ${type}.${has ? ` Lleva ${WEAPONS[has].name}.` : ''}`);
     }
     const { damage, rate, shield } = progress.upgrades;
     const [key] = Object.entries({ damage, rate, shield }).sort((a, b) => a[1] - b[1])[0];

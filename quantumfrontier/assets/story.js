@@ -481,12 +481,12 @@ const SAGA = [
     system: 'vharok',
     planet: 'Matriz Sarn',
     title: 'La Reina',
-    log: 'Un pedido de auxilio te llevó hasta Matriz Sarn. La Reina Sarn te atacó, y tuviste que destruir su nave. La Reina murió. El pedido era falso: lo había mandado la IA.',
+    log: 'Un pedido de auxilio te llevó hasta Matriz Sarn. La Reina Sarn te atacó, y tuviste que matarla. El pedido era falso: lo había mandado la IA.',
     steps: [
-      { do: 'boss', fresh: true, start: [['Rhea', 'Llegó un pedido de auxilio desde Matriz Sarn. Los Sarn atacan a todos los que pasan. Ve ahí primero.']] },
+      { do: 'boss', fresh: true, start: [['Rhea', 'Llegó un pedido de auxilio desde Matriz Sarn. Cuidado con los Sarn: son como avispas gigantes, y atacan a todos.']] },
       {
         do: 'land',
-        scene: 'Destruiste la nave de la Reina Sarn, y ella murió adentro. Aterrizas a buscar a quien pidió auxilio, y no hay nadie.',
+        scene: 'La Reina Sarn flota muerta, con el caparazón partido. Aterrizas a buscar a quien pidió auxilio, y no hay nadie.',
         lines: [['Rhea', 'El pedido de auxilio salió de Voltaria, la base del Dominio. La IA nos usó para matar a la Reina Sarn.']]
       }
     ]
@@ -530,14 +530,14 @@ const SAGA = [
     system: 'vharok',
     planet: 'Marjal',
     title: 'La cría',
-    log: 'Llevaste la cría hasta su nido con el Dominio detrás, y las naves Sarn te cubrieron. En Marjal viste los cráteres: los Sarn no empezaron la guerra, defienden su casa. Desde ese día eres su reina, y pelean de tu lado.',
+    log: 'Llevaste la cría hasta su nido con el Dominio detrás, y los Sarn te cubrieron. En Marjal viste los cráteres: los Sarn no empezaron la guerra, defienden su casa. Desde ese día eres su reina, y pelean de tu lado.',
     steps: [
       {
         do: 'cub',
         aboard: 'una cría Sarn',
         friend: 'sarn',
         start: [['Rhea', 'Lleva la cría a Marjal. El Dominio va a querer quitártela. No les dispares a los Sarn.']],
-        midway: [['Rhea', 'Esas naves Sarn no te atacan. Vienen a cuidar a la cría.']]
+        midway: [['Rhea', 'Esos Sarn no te atacan. Vienen a cuidar a la cría.']]
       },
       {
         do: 'land',

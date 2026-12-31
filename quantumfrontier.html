@@ -662,6 +662,206 @@
         margin: 4px 0 0;
         accent-color: var(--cyan);
       }
+      /* ---------- Modo admin ---------- */
+      #adminBar {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        width: max-content; /* más ancha que el tablero del celular */
+        margin-top: 4px;
+        padding: 2px;
+        pointer-events: auto;
+      }
+      #adminBar output {
+        min-width: 54px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        text-align: center;
+        color: var(--gold);
+      }
+      #adminBar button {
+        min-width: 36px;
+        height: 36px;
+        padding: 0 8px;
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #e4f4fa;
+        border: 0;
+        background: rgb(255 255 255 / 0.08);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #adminBar #adminOpen {
+        font-size: 0.82rem;
+        color: var(--cyan);
+      }
+      #adminPanel {
+        position: absolute;
+        top: max(8px, env(safe-area-inset-top));
+        left: 50%;
+        z-index: 1150;
+        display: flex;
+        flex-direction: column;
+        width: min(400px, calc(100vw - 16px));
+        max-height: min(640px, calc(100% - 16px));
+        overflow: hidden;
+        background: rgb(11 18 25 / 0.96);
+        transform: translateX(-50%);
+        text-align: left;
+      }
+      .admin-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 6px 6px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .admin-body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+      }
+      .admin-body section {
+        display: grid;
+        gap: 9px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .admin-body section:last-child {
+        border-bottom: 0;
+      }
+      .admin-body h3 {
+        margin: 0;
+        font-size: 1.02rem;
+      }
+      .admin-body h3 output {
+        color: var(--gold);
+      }
+      .admin-body p {
+        margin: 0;
+        font-size: 0.84rem;
+        line-height: 1.35;
+        color: var(--muted);
+      }
+      .admin-body input[type="range"] {
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        accent-color: var(--gold);
+        touch-action: none;
+      }
+      #adminPanel button,
+      #adminPanel select {
+        min-height: 38px;
+        padding: 6px 11px;
+        font: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #e4f4fa;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: #1a2632;
+      }
+      #adminPanel select {
+        width: 100%;
+        font-size: 1rem; /* con menos, Safari acerca la página */
+      }
+      #adminPanel button.main {
+        color: #04141a;
+        border-color: transparent;
+        background: var(--cyan);
+      }
+      #adminPanel button.off {
+        color: #ffb3a8;
+      }
+      .admin-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .admin-row button {
+        flex: 1 1 auto;
+      }
+      #adminPanel .admin-row.levels button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 6px 0;
+      }
+      .admin-body summary {
+        padding: 8px 0;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .admin-ships {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 6px;
+      }
+      #adminPanel .admin-ships button {
+        display: grid;
+        align-content: start;
+        justify-items: center;
+        gap: 2px;
+        padding: 6px 4px;
+        font-size: 0.78rem;
+        line-height: 1.2;
+        text-align: center;
+      }
+      .admin-ships small {
+        font-size: 0.72rem;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      #adminPanel .admin-ships button.active {
+        border-color: var(--gold);
+        box-shadow: inset 0 0 0 1px var(--gold);
+      }
+      #adminGate {
+        position: absolute;
+        top: 22%;
+        left: 50%;
+        z-index: 1200;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        width: min(300px, calc(100vw - 24px));
+        padding: 16px;
+        transform: translateX(-50%);
+        text-align: left;
+      }
+      #adminGate label {
+        font-weight: 600;
+      }
+      #adminGate label,
+      #adminGate input,
+      #adminGate p {
+        grid-column: 1 / -1;
+      }
+      #adminGate input {
+        width: 100%;
+        padding: 10px;
+        font: inherit;
+        font-size: 1.05rem;
+        color: #fff;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: #0a1016;
+      }
+      #adminGate p {
+        min-height: 1.2em;
+        margin: 0;
+        font-size: 0.88rem;
+        color: #ffb3a8;
+      }
+      #adminGate .hud-btn {
+        min-width: 0;
+      }
+      @media (orientation: landscape) and (max-height: 500px) {
+        #adminGate {
+          top: 8px;
+        }
+      }
       /* Diálogos por radio mientras se vuela, debajo de la nave */
       #narration {
         position: absolute;
@@ -938,6 +1138,18 @@
       }
       #resources > span:nth-child(1) {
         color: var(--gold);
+      }
+      /* Cuatro toques abren el modo admin: el área es más grande que el texto */
+      #level {
+        position: relative;
+        pointer-events: auto;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #level::after {
+        content: "";
+        position: absolute;
+        inset: -7px -10px -11px -8px;
       }
       #resources > span:nth-child(2) {
         color: var(--scrap);
@@ -3532,6 +3744,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c0-7 4-12 9-12s9 5 9 12zM8.5 17 10 5.5M15.5 17 14 5.5M3 20.5h18" /></svg>
           </button>
         </div>
+        <div id="adminBar" class="panel" hidden>
+          <button id="adminLess" type="button" aria-label="Bajar el nivel">−</button>
+          <output id="adminLevel"></output>
+          <button id="adminMore" type="button" aria-label="Subir el nivel">+</button>
+          <button id="adminOpen" type="button">Admin</button>
+        </div>
         <div id="effects"></div>
         <div id="chatFeed" aria-live="polite"></div>
       </div>
@@ -3702,6 +3920,16 @@
         </div>
       </div>
 
+      <!-- Modo admin (admin.js) -->
+      <div id="adminPanel" class="panel" hidden></div>
+      <form id="adminGate" class="panel" hidden>
+        <label for="adminKey">Clave</label>
+        <input id="adminKey" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        <p id="adminError" role="alert"></p>
+        <button type="submit" class="hud-btn main">Entrar</button>
+        <button id="adminCancel" type="button" class="hud-btn">Cancelar</button>
+      </form>
+
       <div id="warp" class="screen hidden">
         <p>Viajando a</p>
         <h1 id="warpName"></h1>
@@ -3710,23 +3938,24 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=28"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=28"></script>
-    <script src="./quantumfrontier/assets/art.js?v=28"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=28"></script>
-    <script src="./quantumfrontier/assets/story.js?v=28"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=28"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=28"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=28"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=28"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=28"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=28"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=28"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=28"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=28"></script>
-    <script src="./quantumfrontier/assets/music.js?v=28"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=28"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=28"></script>
-    <script src="./quantumfrontier/assets/install.js?v=28"></script>
+    <script src="./quantumfrontier/assets/world.js?v=29"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=29"></script>
+    <script src="./quantumfrontier/assets/art.js?v=29"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=29"></script>
+    <script src="./quantumfrontier/assets/story.js?v=29"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=29"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=29"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=29"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=29"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=29"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=29"></script>
+    <script src="./quantumfrontier/assets/admin.js?v=29"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=29"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=29"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=29"></script>
+    <script src="./quantumfrontier/assets/music.js?v=29"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=29"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=29"></script>
+    <script src="./quantumfrontier/assets/install.js?v=29"></script>
   </body>
 </html>

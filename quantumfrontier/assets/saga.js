@@ -902,32 +902,31 @@ class Saga {
     this.game.loseMission(reason);
   }
   // Después de perder: al lado de donde se perdió, no desde la estación
+  // Dónde se juega un paso y a qué distancia aparece la nave. Nulo: en la estación
+  spotOf({ do: kind, at }) {
+    if (['carry', 'escort', 'defend', 'chargers', 'rescue', 'tow'].includes(kind)) {
+      const { x, z, config } = this.planet();
+      return { x, z, away: config.radius + 90 };
+    }
+    if (kind === 'final') return { x: this.game.world.holes[0].x, z: this.game.world.holes[0].z, away: 590 };
+    return ['hack', 'sneak', 'cloak'].includes(kind) ? { x: at[0], z: at[1], away: 400 } : null;
+  }
+  // Pone la nave a esa distancia, del lado de la estación y mirando al lugar
+  standAt({ x, z, away }) {
+    const { world, playerShip } = this.game;
+    const angle = Math.atan2(world.wrap(world.station.z - z), world.wrap(world.station.x - x));
+    playerShip.position.set(world.wrap(x + Math.cos(angle) * away), 5, world.wrap(z + Math.sin(angle) * away));
+    playerShip.rotation.y = Math.atan2(-Math.cos(angle), -Math.sin(angle));
+    this.game.followPlayer();
+  }
   retry() {
     const { game } = this;
-    const { do: kind } = this.step ?? {};
     const isHere = this.chapter.system === game.world.id;
-    const isNearby = ['carry', 'escort', 'defend', 'chargers', 'rescue', 'tow'].includes(kind) && isHere;
-    // Las misiones con lugar propio siguen al lado de ese lugar
-    const [hole] = game.world.holes;
-    const site = isHere && (kind === 'final' ? [hole.x, hole.z, 590] : ['hack', 'sneak', 'cloak'].includes(kind) ? [...this.step.at, 400] : null);
-    const isBlackShip = kind === 'tutorial' && this.phase >= 5;
+    const spot = isHere && this.step ? this.spotOf(this.step) : null;
+    const isBlackShip = this.step?.do === 'tutorial' && this.phase >= 5;
     this.radio.clear();
     game.resetPlayer();
-    if (isNearby) {
-      const { station } = game.world;
-      const planet = this.planet();
-      const angle = Math.atan2(game.world.wrap(station.z - planet.z), game.world.wrap(station.x - planet.x));
-      const away = planet.config.radius + 90;
-      game.playerShip.position.set(planet.x + Math.cos(angle) * away, 5, planet.z + Math.sin(angle) * away);
-      game.playerShip.rotation.y = Math.atan2(-Math.cos(angle), -Math.sin(angle)); // mirando al planeta
-      game.followPlayer();
-    }
-    if (site) {
-      const { wrap, station } = { wrap: (value) => game.world.wrap(value), station: game.world.station };
-      const angle = Math.atan2(wrap(station.z - site[1]), wrap(station.x - site[0]));
-      game.playerShip.position.set(wrap(site[0] + Math.cos(angle) * site[2]), 5, wrap(site[1] + Math.sin(angle) * site[2]));
-      game.followPlayer();
-    }
+    if (spot) this.standAt(spot);
     this.fromBlackShip = isBlackShip;
     this.begin();
   }

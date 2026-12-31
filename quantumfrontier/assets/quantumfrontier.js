@@ -6,6 +6,7 @@
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
  * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
  * Las armas y las naves del jugador están en arsenal.js. Los mandos del celular y el cambio de armas en vuelo, en controls.js.
+ * El modo admin, para probar el juego, está en admin.js.
  * Los textos, misiones y tiendas de cada planeta están en story.js. Los bonus de las naves, los artefactos, las cápsulas y el
  * Diario, en gear.js. El chat y los grupos, en chat.js. La música, en music.js, y los efectos, en sound.js. El mapa estelar y el salto entre sistemas, en travel.js.
  * La lógica corre a 60 pasos por segundo fijos: todas las duraciones "en pasos" son 1/60 s.
@@ -208,6 +209,7 @@ class NetClient {
 
   // ---------- Cuándo conectarse ----------
   start() {
+    if (Progress.isTest) return; // en el modo admin se juega solo
     this.active = true;
     this.startedAt = performance.now();
     this.game.chat.schedule(0); // avisa en qué sistema está y pregunta quién más hay
@@ -983,6 +985,7 @@ const LEVEL_GAP = { free: 3, taken: 0.1, dealt: 0.07 };
 // Progreso del jugador, guardado en este navegador
 class Progress {
   static KEY = 'quantumfrontier-v1';
+  static isTest = false; // en el modo admin no se guarda nada (admin.js)
   constructor(ship = 'player') {
     this.ship = ship;
     this.system = 'helios';
@@ -1006,10 +1009,10 @@ class Progress {
     this.mission = null; // trabajo en curso: { id, planet, done }
     this.saga = { chapter: 0, step: 0, version: SAGA_VERSION, back: null, again: [] }; // por dónde va la historia (SAGA, en story.js). back: adónde volver si está repitiendo un capítulo
   }
-  static load() {
+  static load(text) {
     let data;
     try {
-      data = JSON.parse(localStorage.getItem(this.KEY));
+      data = JSON.parse(text ?? localStorage.getItem(this.KEY));
     } catch {
       return null;
     }
@@ -1067,6 +1070,7 @@ class Progress {
     return progress;
   }
   save() {
+    if (Progress.isTest) return;
     try {
       localStorage.setItem(Progress.KEY, JSON.stringify(this));
     } catch {
@@ -1803,6 +1807,7 @@ class SpaceShooter {
     this.chat = new GameChat(this);
     this.cockpit = new CockpitView(this);
     this.swap = new WeaponSwap(this);
+    this.admin = new AdminMode(this);
   }
   initializeScene() {
     addShipLights(this.scene);
@@ -3040,7 +3045,7 @@ class SpaceShooter {
   }
   // Jugando solo, el juego espera mientras se lee o se cambia el equipo
   get isPaused() {
-    return (this.isReading || this.swap.isOpen) && !this.net.connected;
+    return (this.isReading || this.swap.isOpen || this.admin.isOpen) && !this.net.connected;
   }
   get isReading() {
     return this.book.isOpen || this.isGearOpen;
@@ -3207,10 +3212,11 @@ class SpaceShooter {
       this.chat.stop();
       this.saga.clear();
       this.saga.radio.clear();
+      this.admin.reset();
       this.updateMenu();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return; // escribiendo en el chat
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return; // escribiendo en el chat
       if (this.swap.isOpen && this.swap.key(e.code)) {
         e.preventDefault();
         return;
@@ -3218,6 +3224,10 @@ class SpaceShooter {
       if (e.code === 'Enter' && this.chat.running && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         this.chat.panel.toggle(true, true);
+        return;
+      }
+      if (this.admin.isOpen) {
+        if (e.code === 'Escape') this.admin.toggle(false);
         return;
       }
       if (this.isReading) {
@@ -4367,22 +4377,35 @@ class SpaceShooter {
     this.beginPlay(saved);
   }
 
-  async beginPlay(progress) {
+  beginPlay(progress) {
+    this.audioManager.start();
+    this.audioManager.playPowerUp();
+    this.enterWorld(progress);
+    this.chat.start();
+    this.net.start();
+    // La ayuda de teclas se muestra al empezar y después se pliega sola
+    this.toggleControls(true);
+    clearTimeout(this.controlsTimer);
+    this.controlsTimer = setTimeout(() => this.toggleControls(false), 9000);
+  }
+  // Pone al jugador en el sistema y en el paso de la historia de esa partida. spotFor: devuelve dónde aparece, si no es saliendo de la estación
+  enterWorld(progress, spotFor = () => null) {
+    this.closeScreens();
     this.progress = progress;
     this.selectedShipType = progress.ship;
     if (this.saga.isPrologue) progress.system = SAGA[0].system;
     this.createPlayer();
     this.loadSystem(progress.system);
     this.resetPlayer();
+    const spot = spotFor();
+    if (spot) this.saga.standAt(spot);
     this.progress.save();
-    this.audioManager.start();
-    this.audioManager.playPowerUp();
     this.gameStarted = true;
     this.renderItems();
     this.updateGearBadge();
     this.saga.begin();
     // Toda partida empieza saliendo de la estación. En el tutorial la salida la pide saga.js, hacia donde esperan los demás
-    if (!this.launch) {
+    if (!this.launch && !spot) {
       const { x, z } = this.playerShip.position;
       const { center } = this.station;
       const way = new THREE.Vector3(this.world.wrap(x - center.x), 0, this.world.wrap(z - center.z));
@@ -4391,12 +4414,17 @@ class SpaceShooter {
     }
     this.introduce();
     this.setInitialWaypoint();
-    this.chat.start();
-    this.net.start();
-    // La ayuda de teclas se muestra al empezar y después se pliega sola
-    this.toggleControls(true);
-    clearTimeout(this.controlsTimer);
-    this.controlsTimer = setTimeout(() => this.toggleControls(false), 9000);
+  }
+  // Lo que puede haber quedado abierto si se entra en medio del juego
+  closeScreens() {
+    this.saga.radio.clear();
+    this.toggleGear(false);
+    if (this.book.isOpen) this.book.close();
+    this.starMap.close();
+    if (this.landingState !== 'landed') return;
+    clearInterval(this.typewriterTimer);
+    this.planetMenu.gear.leave();
+    this.setAction(null);
   }
 
   resetPlayer() {

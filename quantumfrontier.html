@@ -2169,9 +2169,60 @@
         gap: 6px;
         margin-bottom: 10px;
       }
+      .gear-top {
+        grid-area: slots;
+        display: grid;
+        gap: 7px;
+      }
+      .gear-best {
+        display: grid;
+        grid-template-columns: auto repeat(3, minmax(0, 1fr));
+        align-items: center;
+        gap: 5px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      .gear-best > span {
+        margin-right: 4px;
+        color: var(--cyan);
+      }
+      .gear-best button {
+        height: 32px;
+        padding: 0 4px;
+        color: #fff;
+        border: 1px solid #8fe0f4;
+        border-radius: 4px;
+        background: linear-gradient(#2d6d80, #1a4354);
+      }
+      .gear-best button.active {
+        border-color: #b9ffcb;
+        background: linear-gradient(#2f8f55, #17502f);
+      }
+      .gear-best button:disabled {
+        color: #7f929c;
+        border-color: #28414c;
+        background: #0e1f28;
+        cursor: default;
+      }
+      .artifact-card.done {
+        display: flex;
+        gap: 6px 16px;
+        align-items: center;
+        justify-content: center;
+        text-align: left;
+      }
+      .artifact-card.done button {
+        flex: none;
+        min-height: 34px;
+        padding: 0 14px;
+        font-weight: 600;
+        color: #fff;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: rgb(255 255 255 / 0.08);
+      }
       .gear-slots {
         display: grid;
-        grid-area: slots;
         grid-template-columns: repeat(var(--count), minmax(0, 1fr));
         gap: 6px;
       }
@@ -2647,6 +2698,12 @@
         }
         .clean-kinds > span {
           display: none;
+        }
+        .gear-best {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .gear-best > span {
+          grid-column: 1 / -1;
         }
       }
       /* Celular acostado: título, pestañas y Volver en un solo renglón */
@@ -3653,23 +3710,23 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=27"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=27"></script>
-    <script src="./quantumfrontier/assets/art.js?v=27"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=27"></script>
-    <script src="./quantumfrontier/assets/story.js?v=27"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=27"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=27"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=27"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=27"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=27"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=27"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=27"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=27"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=27"></script>
-    <script src="./quantumfrontier/assets/music.js?v=27"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=27"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=27"></script>
-    <script src="./quantumfrontier/assets/install.js?v=27"></script>
+    <script src="./quantumfrontier/assets/world.js?v=28"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=28"></script>
+    <script src="./quantumfrontier/assets/art.js?v=28"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=28"></script>
+    <script src="./quantumfrontier/assets/story.js?v=28"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=28"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=28"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=28"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=28"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=28"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=28"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=28"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=28"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=28"></script>
+    <script src="./quantumfrontier/assets/music.js?v=28"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=28"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=28"></script>
+    <script src="./quantumfrontier/assets/install.js?v=28"></script>
   </body>
 </html>

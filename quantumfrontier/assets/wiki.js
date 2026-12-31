@@ -245,9 +245,9 @@ function bonusList(type) {
 
 // ---------- Armas ----------
 // Con la nave sin mejoras, si todo pega en un solo blanco y sin contar su clase
-function measure({ kind, type, damage = 0, dot = 0, count = 1, cooldown, boomerang }) {
+function measure({ kind, type, damage = 0, dot = 0, count = 1, cooldown, boomerang, last }) {
   const rate = cooldown ? 60 / cooldown : 60;
-  const hits = count * (boomerang ? 2 : 1) * (kind === 'cloud' ? 10 : 1); // el búmeran vuelve, y una nube pega diez veces
+  const hits = count * (boomerang ? 2 : 1) * (kind === 'cloud' ? last / CLOUD_EVERY : 1); // el búmeran vuelve, y una nube pega varias veces mientras dura
   // El daño continuo se acumula hasta un tope, distinto para cada tipo
   const stacks = dot ? Math.min(DOT_LIMIT[type], hits * rate * 3) : 0;
   return { rate, hits, shot: hits * (damage + dot), second: hits * rate * damage + (stacks * dot) / 3 };
@@ -289,7 +289,7 @@ function showWeapons() {
     ],
     ids.map((id) => {
       const weapon = WEAPONS[id];
-      const { name, detail, type, damage, dot, aoe, cooldown, energy, price } = weapon;
+      const { name, detail, type, damage, dot, aoe, cooldown, energy, price, ramp } = weapon;
       const { rate, hits, shot, second } = measure(weapon);
       const from = sourcesOf(id);
       const isSold = SHOP_WEAPONS.includes(id) || Object.values(STATION_WEAPONS).some((list) => list.includes(id));
@@ -300,7 +300,7 @@ function showWeapons() {
         group: type ?? 'tool',
         cells: [
           [named(tint(node('span', 'icon', weaponIcon(id)), typeColor(type)), name, detail, `arma-${id}`), name],
-          damage ? [thousands(second), second] : ['', null],
+          damage ? [[thousands(second), ...(ramp ? [node('small', '', `hasta ${thousands(second * (1 + ramp * RAMP_MAX))}`)] : [])], second] : ['', null],
           damage ? [[thousands(shot), ...(isPlain ? [] : [node('small', '', hits > 1 ? `${hits} × ${dot ? `(${parts})` : parts}` : parts)])], shot] : ['', null],
           [typeTag(type), typeName(type)],
           [rateText(cooldown), rate],

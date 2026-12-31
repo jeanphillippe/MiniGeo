@@ -1718,6 +1718,7 @@ class SpaceShooter {
     this.frenzy = { count: 0, until: 0 };
     this.nextPhoenix = 0; // paso desde el que Fénix puede volver a actuar
     this.nextArc = 0;
+    this.ambushUntil = 0; // hasta cuándo pega el doble por salir de invisible
     this.leechLeft = 0; // casco que Vampiro todavía puede devolver en este segundo
     this.fullNotice = 0;
     this.player = {
@@ -2215,13 +2216,15 @@ class SpaceShooter {
     }
     if (weapon.kind === 'chain') return this.fireChain(weapon);
     if (weapon.kind === 'cloud') {
-      const direction = this.getPlayerDirection();
-      this.createCloud(position.clone().addScaledVector(direction, 24), weapon);
+      // Sale como un disparo y se abre donde choca o donde termina (updateBullets)
+      this.spawnShots(weapon, position, rotation.y);
       return true;
     }
     if (weapon.kind === 'drone') {
-      if (this.allies.length >= CONFIG.maxAllies + 2) return false;
-      this.spawnAlly('scout', 1500);
+      // Con todos afuera, el nuevo reemplaza al que le queda menos
+      const drones = this.allies.filter(({ life }) => life !== Infinity);
+      if (drones.length >= weapon.most) drones.sort((a, b) => a.life - b.life)[0].life = 1;
+      this.spawnAlly('scout', weapon.life);
       audioManager.playPowerUp();
       return true;
     }
@@ -2229,6 +2232,7 @@ class SpaceShooter {
     if (weapon.kind === 'repair') {
       if (this.player.health >= this.stats.health && !this.allies.length) return false;
       this.repairTicks = 90;
+      this.repairStep = weapon.heal / 90;
       this.allies.forEach((ally) => (ally.health = 100 * this.stats.power));
       this.flashArea(position, 14, 0x5dffa8);
       audioManager.playPowerUp();
@@ -2243,16 +2247,15 @@ class SpaceShooter {
     return false;
   }
   fireEMPBurst() {
-    const mesh = createSprite(ringTexture(), 1, { color: 0x6a9aff, additive: true, order: 65, y: 0, floor: true });
-    mesh.position.copy(this.playerShip.position);
-    this.empBursts.push({ mesh, life: 40, maxLife: 40, radius: 1, maxRadius: 25, reached: new Set() });
-    this.scene.add(mesh);
-    for (let i = 0; i < 7; i++) {
-      const angle = (i / 7) * Math.PI * 2 + Math.random() * 0.6;
-      const end = mesh.position.clone().add(new THREE.Vector3(Math.sin(angle) * 22, 0, Math.cos(angle) * 22));
-      this.flashBolt(mesh.position, end, 0.22, 0x5a7aff, 22);
-    }
+    this.spawnPulse(this.playerShip.position);
     return true;
+  }
+  // La esfera que crece y gira. visualOnly: la de otro jugador
+  spawnPulse(position, visualOnly = false) {
+    const mesh = createPulse();
+    mesh.position.set(position.x, 5, position.z);
+    this.empBursts.push({ mesh, life: 44, maxLife: 44, radius: 1, maxRadius: 25, reached: new Set(), visualOnly });
+    this.scene.add(mesh);
   }
 
   activateTractorBeam() {
@@ -2264,10 +2267,9 @@ class SpaceShooter {
     this.empBursts = this.empBursts.filter((emp) => {
       emp.life--;
       emp.radius = Math.min(emp.radius + 0.9, emp.maxRadius);
-      emp.mesh.scale.setScalar(emp.radius * 1.08);
-      emp.mesh.material.opacity = emp.life / emp.maxLife;
+      spinPulse(emp.mesh, emp.radius, emp.life / emp.maxLife);
       this.enemies.forEach((enemy) => {
-        if (enemy.health <= 0 || emp.reached.has(enemy.id)) return;
+        if (emp.visualOnly || enemy.health <= 0 || emp.reached.has(enemy.id)) return;
         if (enemy.mesh.position.distanceTo(emp.mesh.position) >= emp.radius) return;
         emp.reached.add(enemy.id);
         if (enemy.data.local) this.saga.pulse(enemy);
@@ -2282,10 +2284,12 @@ class SpaceShooter {
 
   updateTractorBeam() {
     if (!this.tractorBeam) return;
-    const { position, rotation } = this.playerShip;
-    const direction = this.getPlayerDirection();
+    const { position } = this.playerShip;
+    const heading = this.aimedAt ?? this.playerShip.rotation.y;
+    const direction = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+    let isHolding = false;
     this.tractorBeam.position.copy(position).addScaledVector(direction, 20);
-    this.tractorBeam.rotation.y = rotation.y;
+    this.tractorBeam.rotation.y = heading;
     this.tractorBeam.material.opacity = 0.55 + 0.2 * Math.sin(Date.now() * 0.01);
     // Chispas que viajan hacia la nave: se ve que atrae
     const [ahead, side] = [15 + Math.random() * 24, (Math.random() - 0.5) * 12];
@@ -2293,7 +2297,7 @@ class SpaceShooter {
       position.x + direction.x * ahead + direction.z * side,
       position.z + direction.z * ahead - direction.x * side,
       {
-        angle: rotation.y + Math.PI,
+        angle: heading + Math.PI,
         speed: 0.7,
         life: 22,
         drag: 1,
@@ -2310,7 +2314,9 @@ class SpaceShooter {
       if (this.net.connected && !enemy.data.local) this.net.pull(enemy.id, amount);
       else this.world.pull(enemy.id, position.x, position.z, amount);
       this.damageEnemy(enemy, this.playerDamage(WEAPONS[8].damage, WEAPONS[8]), WEAPONS[8], true);
+      isHolding = true;
     });
+    if (isHolding) this.player.shield = Math.min(this.stats.shield, this.player.shield + (this.stats.shield * WEAPONS[8].steal) / 60);
   }
 
   fireMine(weapon) {
@@ -2557,7 +2563,7 @@ class SpaceShooter {
     const angle = Math.atan2(target.mesh.position.x - x, target.mesh.position.z - z);
     const weapon = { type: 'kinetic', damage: 0, speed: CONFIG.bullet.speed * 1.8, tint: 0x3dff9a };
     this.spawnShots(weapon, { x, z }, angle);
-    this.bullets[this.bullets.length - 1].damage = this.playerDamage(20, weapon);
+    this.bullets[this.bullets.length - 1].damage = this.playerDamage(WEAPONS[21].bullet, weapon);
     this.audioManager.playFoe('energy', ally.mesh.position);
   }
 
@@ -2625,7 +2631,10 @@ class SpaceShooter {
     if (!this.isGameOver) {
       const { rotation } = this.playerShip;
       const heading = rotation.y;
-      if (cockpit.isOn) rotation.y = cockpit.aim();
+      const weapon = WEAPONS[this.player.currentWeapon];
+      if (cockpit.isOn) rotation.y = cockpit.aim(weapon);
+      else if (needsAim(weapon)) rotation.y = cockpit.aim(weapon, AIM_HELP);
+      this.aimedAt = rotation.y;
       this.updateWeapons();
       rotation.y = heading;
     }
@@ -2687,7 +2696,8 @@ class SpaceShooter {
       if (!enemy && !bullet.visualOnly && this.saga.deflect(position)) bullet.life = 0;
       const crashed = !weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0);
       if (!crashed && bullet.life > 0 && (!enemy || weapon.pierce)) return true;
-      if (weapon.aoe && !(enemy && weapon.sticky)) {
+      if (weapon.kind === 'cloud') this.createCloud(position, weapon, bullet.velocity, bullet.visualOnly);
+      else if (weapon.aoe && !(enemy && weapon.sticky)) {
         if (bullet.visualOnly) this.flashArea(position, weapon.aoe, weaponColor(weapon));
         else this.explodeAt(position, weapon.aoe, bullet.damage, weapon);
         this.audioManager.playExplosion(1, position);
@@ -2774,6 +2784,11 @@ class SpaceShooter {
     this.mines = this.mines.filter((mine) => {
       mine.life--;
       mine.mesh.children[1].rotation.y += 0.02;
+      const prey = this.findNearestEnemy(mine.mesh.position, mine.weapon.magnet);
+      if (prey) {
+        const way = new THREE.Vector3().subVectors(prey.mesh.position, mine.mesh.position).setY(0);
+        mine.mesh.position.add(way.setLength(Math.min(way.length(), 0.75)));
+      }
       mine.mesh.children[0].material.opacity = 0.5 + 0.3 * Math.sin(mine.life * 0.15);
       const triggered = this.enemies.some(
         (enemy) => enemy.health > 0 && mine.mesh.position.distanceTo(enemy.mesh.position) < 5 + enemy.hitRadius
@@ -3461,7 +3476,7 @@ class SpaceShooter {
       this.stopBeams();
       return;
     }
-    if (weapon.kind !== 'cloak') this.endCloak();
+    if (weapon.kind !== 'cloak') this.endCloak(true);
     if (weapon.kind === 'beam') this.updateLaserBeam();
     if (weapon.kind === 'tractor') {
       if (!this.tractorBeam) this.activateTractorBeam();
@@ -3514,7 +3529,8 @@ class SpaceShooter {
     const bonus = this.player.effects.damage.active ? CONFIG.artifacts.damage.mult : 1;
     const extra = (homing ? stats.homing : 0) + (aoe ? stats.area : 0) + (this.isDesperate() ? 0.8 : 0);
     const factor = (stats.damageOf[type] ?? stats.damage) + extra * stats.power;
-    return base * factor * bonus;
+    const ambush = this.tick < this.ambushUntil ? 1 + WEAPONS[25].ambush : 1;
+    return base * factor * bonus * ambush;
   }
 
   // desde: paso en el que se empezó a esperar. Un jefe se espera hasta el final, lo demás un minuto como máximo
@@ -3645,6 +3661,8 @@ class SpaceShooter {
     const weapon = WEAPONS[id];
     if (weapon?.kind === 'shots') this.spawnShots(weapon, { x, z }, angle, true);
     else if (weapon?.kind === 'nova') this.flashArea({ x, z }, weapon.aoe, weaponColor(weapon));
+    else if (weapon?.kind === 'cloud') this.spawnShots(weapon, { x, z }, angle, true);
+    else if (weapon?.kind === 'emp') this.spawnPulse({ x, z }, true);
   }
 
   updateLaserBeam() {
@@ -3654,7 +3672,8 @@ class SpaceShooter {
       this.laserBeam = this.createBeam(start, end, 0.35, weaponColor(WEAPONS[5]));
       this.scene.add(this.laserBeam);
     }
-    this.placeBeam(this.laserBeam, start, end, 0.3 + Math.random() * 0.12);
+    const heat = this.tick - (this.beamHeat?.tick ?? -Infinity) < 20 ? this.beamHeat.value : 0;
+    this.placeBeam(this.laserBeam, start, end, 0.3 + heat * 0.45 + Math.random() * 0.12);
     this.audioManager.playLaser();
   }
 
@@ -4262,7 +4281,26 @@ class SpaceShooter {
     });
   }
 
+  // Nube tóxica: mientras el veneno trabaja, cada nave envenenada devuelve casco. Con el casco lleno, va al escudo
+  updateDrain() {
+    if (this.tick % 15) return;
+    const sick = this.enemies.filter((enemy) => enemy.health > 0 && enemy.drainUntil > this.tick);
+    if (!sick.length || this.landingState !== 'none') return;
+    const { player, stats } = this;
+    const heal = stats.health * Math.min(DRAIN.max, WEAPONS[19].drain + (sick.length - 1) * DRAIN.more) * 0.25;
+    const toHull = Math.min(heal, stats.health - player.health);
+    player.health += toHull;
+    player.shield = Math.min(stats.shield, player.shield + heal - toHull);
+    const { x, z } = this.playerShip.position;
+    sick.slice(0, 5).forEach(({ mesh }) => {
+      const way = Math.atan2(x - mesh.position.x, z - mesh.position.z);
+      const away = Math.hypot(x - mesh.position.x, z - mesh.position.z);
+      for (let i = 0; i < 4; i++) this.fx.emit(mesh.position.x, mesh.position.z, { angle: way + (Math.random() - 0.5) * 0.25, speed: Math.max(0.6, away / 34), life: 34, drag: 1, size: 3, color: 0x7dff6a });
+    });
+  }
+
   updateRecovery() {
+    this.updateDrain();
     const { player, stats } = this;
     player.energy = Math.min(stats.energy, player.energy + 0.25 * stats.energyRegen);
     if (this.tick % 60 === 0) this.leechLeft = stats.health * 0.08;
@@ -4274,7 +4312,7 @@ class SpaceShooter {
     }
     if (this.repairTicks > 0) {
       this.repairTicks--;
-      player.health = Math.min(stats.health, player.health + stats.health * 0.002);
+      player.health = Math.min(stats.health, player.health + stats.health * this.repairStep);
       if (this.repairTicks === 0) player.health = Math.round(player.health);
     }
     if (this.cloakTicks === 1) this.endCloak();
@@ -4728,7 +4766,8 @@ class SpaceShooter {
     });
   }
 
-  createCloud(position, weapon) {
+  // Sigue un poco con el impulso del disparo y después va despacio hacia el enemigo más cercano
+  createCloud(position, weapon, velocity, visualOnly = false) {
     const mesh = new THREE.Group();
     for (let i = 0; i < 9; i++) {
       const puff = createSprite(puffTexture(), weapon.aoe * 1.5, {
@@ -4745,23 +4784,32 @@ class SpaceShooter {
     }
     mesh.position.set(position.x, 3, position.z);
     this.scene.add(mesh);
-    this.clouds.push({ mesh, weapon, life: 300, damage: this.playerDamage(weapon.damage, weapon) });
+    const drift = velocity.clone().setY(0).multiplyScalar(0.35);
+    this.clouds.push({ mesh, weapon, drift, visualOnly, life: weapon.last, damage: this.playerDamage(weapon.damage, weapon) });
+    this.audioManager.play('cloud', { at: position, volume: 0.5, rate: 0.8, gap: 90 });
   }
 
   updateClouds() {
     this.clouds = this.clouds.filter((cloud) => {
       cloud.life--;
-      const { mesh, weapon } = cloud;
+      const { mesh, weapon, drift } = cloud;
+      const prey = this.findNearestEnemy(mesh.position, weapon.aoe * 2.5);
+      const goal = prey ? new THREE.Vector3().subVectors(prey.mesh.position, mesh.position).setY(0).clampLength(0, 0.22) : new THREE.Vector3();
+      mesh.position.add(drift.lerp(goal, 0.05));
+      mesh.rotation.y += 0.004;
+      const opened = Math.min(1, (weapon.last - cloud.life) / 18); // se abre de golpe
       mesh.children.forEach((puff, i) => {
-        const swell = 1 + 0.12 * Math.sin(cloud.life * 0.05 + i);
+        const swell = (0.35 + 0.65 * opened) * (1 + 0.12 * Math.sin(cloud.life * 0.05 + i));
         puff.scale.setScalar(weapon.aoe * 0.75 * swell);
-        puff.material.opacity = Math.min(0.5, cloud.life / 90);
+        puff.material.opacity = Math.min(this.cockpit.isOn ? 0.13 : 0.3, cloud.life / 160); // desde la cabina se ve de frente: más clara, para no tapar la mira
       });
-      if (cloud.life % 30 === 0) {
+      if (cloud.life % CLOUD_EVERY === 0 && !cloud.visualOnly) {
         this.enemies.forEach((enemy) => {
           const { x, z } = enemy.mesh.position;
           const distance = Math.hypot(x - mesh.position.x, z - mesh.position.z);
-          if (distance < weapon.aoe + enemy.hitRadius * 0.6) this.damageEnemy(enemy, cloud.damage, weapon, true);
+          if (enemy.health <= 0 || distance >= weapon.aoe + enemy.hitRadius * 0.6) return;
+          this.damageEnemy(enemy, cloud.damage, weapon, true);
+          if (weapon.drain) enemy.drainUntil = this.tick + DRAIN.last;
         });
       }
       if (cloud.life > 0) return true;
@@ -4776,6 +4824,15 @@ class SpaceShooter {
     return true;
   }
 
+  // Cada golpe seguido a la misma nave pega más. Si se la suelta medio segundo, empieza de nuevo
+  rampOf(enemy, { ramp }) {
+    if (!ramp) return 1;
+    const isSame = this.tick - (enemy.heatAt ?? -Infinity) < 40;
+    enemy.heat = isSame ? Math.min(RAMP_MAX, enemy.heat + 1) : 0;
+    enemy.heatAt = this.tick;
+    this.beamHeat = { value: enemy.heat / RAMP_MAX, tick: this.tick };
+    return 1 + enemy.heat * ramp;
+  }
   hitAlongLine(weapon, range) {
     const start = this.playerShip.position;
     const end = start.clone().addScaledVector(this.getPlayerDirection(), range);
@@ -4783,7 +4840,7 @@ class SpaceShooter {
     this.enemies.forEach((enemy) => {
       if (enemy.health <= 0) return;
       if (this.distancePointToLine(enemy.mesh.position, start, end) < enemy.hitRadius + (weapon.width || 0)) {
-        this.damageEnemy(enemy, damage, weapon);
+        this.damageEnemy(enemy, damage * this.rampOf(enemy, weapon), weapon);
       }
     });
     return end;
@@ -4813,6 +4870,7 @@ class SpaceShooter {
     this.pushOutOfPlanets(position, 4);
     this.wrapAround(position);
     this.flashBeam(start, position, 0.4, 0xb9a7ff, 16);
+    this.player.shield = Math.min(this.stats.shield, this.player.shield + this.stats.shield * weapon.shield);
     this.flashArea(position, 7, 0xb9a7ff);
     return true;
   }
@@ -4826,9 +4884,11 @@ class SpaceShooter {
     });
   }
 
-  endCloak() {
+  // isAttack: salió de invisible por disparar. Un momento pega el doble
+  endCloak(isAttack = false) {
     if (this.cloakTicks === 0) return;
     this.cloakTicks = 0;
+    if (isAttack) this.ambushUntil = this.tick + 90;
     this.setShipOpacity(1);
   }
 

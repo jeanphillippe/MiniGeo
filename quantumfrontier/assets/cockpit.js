@@ -778,8 +778,12 @@ class CockpitView {
     velocity.set(way.x * ahead + sideX, 0, way.z * ahead + sideZ);
   }
   // Hacia dónde van los disparos: si hay un enemigo casi en la mira, se corrige un poco. Con el pulgar no se apunta tan fino
-  aim() {
+  // weapon: para saber hasta dónde llega y cuánto tarda. La vista de siempre usa esto mismo, con más ayuda (AIM_HELP)
+  aim(weapon = {}, help = COCKPIT.help) {
     const { game } = this;
+    const isInstant = weapon.kind === 'beam' || weapon.kind === 'rail' || weapon.kind === 'tractor';
+    const speed = weapon.speed || CONFIG.bullet.speed;
+    const reach = help === COCKPIT.help ? 100 : (isInstant ? weapon.range || 100 : speed * (weapon.life || CONFIG.bullet.life)) + (weapon.aoe || 0);
     const { x, z } = game.playerShip.position;
     const heading = game.playerShip.rotation.y;
     let best = heading;
@@ -788,12 +792,14 @@ class CockpitView {
       if (enemy.health <= 0 || !enemy.mesh.visible) return;
       const { position } = enemy.mesh;
       const away = Math.hypot(position.x - x, position.z - z);
-      if (away > 100) return;
-      const time = Math.min(45, away / CONFIG.bullet.speed);
+      if (away > Math.min(110, reach + enemy.hitRadius)) return;
+      const time = isInstant ? 0 : Math.min(45, away / speed);
       const angle = Math.atan2(position.x + (enemy.data.vx || 0) * time - x, position.z + (enemy.data.vz || 0) * time - z);
       const off = Math.abs(Math.atan2(Math.sin(angle - heading), Math.cos(angle - heading)));
-      if (off > COCKPIT.help + Math.min(0.3, enemy.hitRadius / away) || off > least) return;
-      least = off;
+      if (off > help + Math.min(0.3, enemy.hitRadius / away)) return;
+      const worth = off + away * 0.004; // entre dos parecidas, la que está más cerca
+      if (worth > least) return;
+      least = worth;
       best = angle;
     });
     this.locked = least < Infinity;

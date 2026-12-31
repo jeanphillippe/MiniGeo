@@ -1,7 +1,7 @@
 /*
  * Quantum Frontier: bonus de las naves, artefactos y cápsulas
  * Índice: MODS (modificadores) · QUIRKS (cualidades locas) · SHIP_PERKS (bonus de cada nave) · RARITY y Artifacts (cómo se sortean) ·
- * Cargo (bodega del jugador) · GearPanel (pestaña Equipo) · Book (Diario y páginas de la novela)
+ * Cargo (bodega del jugador) · BestSet (Equipar lo mejor) · GearPanel (pestaña Equipo) · Book (Diario y páginas de la novela)
  * Los números de balance están en MODS, QUIRKS, SHIP_PERKS, ARTIFACT_SLOTS y Artifacts.create.
  * Se carga después de story.js y antes de quantumfrontier.js.
  */
@@ -378,6 +378,12 @@ class Cargo {
     equipped[at] = into;
     this.game.refreshStats();
   }
+  equipAll(ids) {
+    const { progress } = this;
+    progress.equipped = ids.filter((id) => this.find(id) && this.canEquip(this.find(id))).slice(0, Cargo.slots(progress));
+    progress.equipped.forEach((id) => (this.find(id).seen = true));
+    this.game.refreshStats();
+  }
   recycle(items) {
     const { progress } = this;
     const gone = items.filter((item) => !item.kept && !this.isEquipped(item.id));
@@ -393,6 +399,89 @@ class Cargo {
   get news() {
     const { artifacts, capsules } = this.progress;
     return artifacts.filter(({ seen }) => !seen).length + capsules.length;
+  }
+}
+
+// ---------- Equipar lo mejor ----------
+// Busca en la bodega el conjunto que más rinde con la nave, el taller y las armas que se llevan ahora.
+// attack y defense: cuánto pesa cada cosa
+const BEST_GOALS = {
+  attack: { name: 'Ataque', attack: 1, defense: 0.25 },
+  defense: { name: 'Defensa', attack: 0.2, defense: 1 },
+  even: { name: 'Parejo', attack: 0.7, defense: 0.7 }
+};
+// Lo que suman las cualidades que no son un porcentaje de la nave (esas ya están en getStats)
+const QUIRK_WORTH = {
+  attack: { echo: 1.25, arc: 1.1, frenzy: 1.35, lastStand: 1.1, mirror: 1.05 },
+  defense: { eternal: 1.35, phoenix: 1.4, leech: 1.35, mirror: 1.15 }
+};
+class BestSet {
+  constructor(cargo) {
+    this.cargo = cargo;
+    this.progress = cargo.progress;
+    this.weapons = this.progress.loadout.map((id) => WEAPONS[id]).filter(({ damage }) => damage);
+  }
+  // Daño por segundo de las armas que se llevan, cada una con su tipo, su cadencia y lo que gasta
+  attackOf(stats) {
+    const { quirks } = stats;
+    const list = this.weapons.length ? this.weapons : [WEAPONS[1]];
+    const total = list.reduce((sum, { type, kind, cooldown, energy, homing, aoe }) => {
+      const pace = cooldown ? 1 / stats.cooldown / (cooldown >= HEAVY_COOLDOWN ? stats.recharge : 1) : 1;
+      const extra = ((homing ? stats.homing : 0) + (aoe ? stats.area : 0)) * stats.power;
+      const spent = energy * (quirks.has('reactor') ? 0.5 : 1) * (cooldown ? (60 / cooldown) * pace : 60);
+      const lasts = Math.min(1, (15 * stats.energyRegen + stats.energy / 12) / spent); // en una pelea de unos 12 segundos
+      return sum + ((stats.damageOf[type] + extra) / stats.power) * pace * (0.35 + 0.65 * lasts) * (quirks.has('split') && kind === 'shots' ? 1.7 : 1);
+    }, 0);
+    return (total / list.length) * this.worth('attack', quirks);
+  }
+  // Cuánto aguanta: casco y escudo, con lo que frenan la resistencia y el blindaje y lo que se recarga peleando
+  defenseOf(stats) {
+    const { quirks, resist, armor, power } = stats;
+    const passes = QFWorld.TYPE_LIST.reduce((sum, type) => sum + 1 - resist[type], 0) / QFWorld.TYPE_LIST.length;
+    const shield = stats.shield * (1 + Math.min(1.5, 0.12 * stats.shieldRegen) * (quirks.has('eternal') ? 2 : 1));
+    const hull = stats.health / (1 - Math.min(0.6, armor / (60 * power)));
+    // Un escudo enorme con el casco vacío es frágil: hay ataques que van directo al casco
+    const frail = Math.min(1, stats.health / (0.75 * SHIPS[this.progress.ship].health * power)) ** 0.7;
+    return ((hull + shield) / (1000 * power) / passes) * frail * (1 + stats.dodge) * this.worth('defense', quirks);
+  }
+  worth(side, quirks) {
+    return [...quirks].reduce((product, id) => product * (QUIRK_WORTH[side][id] ?? 1), 1);
+  }
+  score(set, { attack, defense }) {
+    const stats = this.progress.getStats(set);
+    return attack * Math.log(this.attackOf(stats)) + defense * Math.log(this.defenseOf(stats)) + 0.15 * Math.log(stats.speed);
+  }
+  // Llena de a uno con el que más suma y después prueba cambiar cada uno, hasta que ningún cambio mejora
+  find(id) {
+    const goal = BEST_GOALS[id];
+    const { cargo, progress } = this;
+    const all = progress.artifacts.filter((item) => cargo.canEquip(item)).map((item) => item.id);
+    const room = Cargo.slots(progress);
+    const climb = (from) => {
+      let set = from;
+      let score = this.score(set, goal);
+      const tryAll = (make) => {
+        let best = null;
+        all.forEach((other) => {
+          if (set.includes(other)) return;
+          const next = make(other);
+          const value = this.score(next, goal);
+          if (value > score + 1e-9) [best, score] = [next, value];
+        });
+        if (best) set = best;
+        return Boolean(best);
+      };
+      while (set.length < room && tryAll((other) => [...set, other]));
+      for (let turns = 0, isBetter = true; isBetter && turns < 6; turns++) {
+        isBetter = false;
+        for (let i = 0; i < set.length; i++) isBetter = tryAll((other) => set.map((old, at) => (at === i ? other : old))) || isBetter;
+      }
+      return { set, score };
+    };
+    // Lo que ya se lleva también compite: nunca se cambia por algo peor
+    const now = climb([...progress.equipped]);
+    const fresh = climb([]);
+    return fresh.score > now.score + 1e-9 ? fresh.set : now.set;
   }
 }
 
@@ -412,10 +501,11 @@ class GearPanel {
     this.target = null; // con todo lleno: cuál saldría
     this.opened = null; // lo que salió de la última cápsula
     this.places = {}; // hasta dónde estaba desplazada cada lista
+    this.done = null; // lo último que hizo Equipar lo mejor: { goal, before, count }
   }
   // Al salir, todo lo nuevo deja de estar marcado
   leave() {
-    this.opened = this.selected = this.target = this.limit = null;
+    this.opened = this.selected = this.target = this.limit = this.done = null;
     this.kind = 0;
     this.isSure = false;
     this.places = {};
@@ -423,6 +513,7 @@ class GearPanel {
   }
   pick(id) {
     this.selected = id;
+    this.done = null;
     this.opened = null;
   }
   render() {
@@ -490,7 +581,7 @@ class GearPanel {
     const item = cargo.find(this.selected);
     if (item) item.seen = true;
     const plan = this.plan(item);
-    return node('div', 'gear-board', this.slots(plan), this.bag(), this.result(plan), this.cleaner(), this.detail(item, plan));
+    return node('div', 'gear-board', node('div', 'gear-top', this.slots(plan), this.best()), this.bag(), this.result(plan), this.cleaner(), this.detail(item, plan));
   }
   // Espacios de la nave, con los que faltan abrir
   slots(plan) {
@@ -515,19 +606,46 @@ class GearPanel {
     }
     return row;
   }
+  // Equipar lo mejor de la bodega, según para qué
+  best() {
+    const { game } = this;
+    const { cargo, progress } = game;
+    const isBusy = game.isGearLocked();
+    const row = node('div', 'gear-best', node('span', '', isBusy ? 'En combate no' : 'Equipar lo mejor'));
+    Object.entries(BEST_GOALS).forEach(([goal, { name }]) => {
+      const button = this.button(name, () => {
+        const before = [...progress.equipped];
+        const set = new BestSet(cargo).find(goal);
+        const count = set.filter((id) => !before.includes(id)).length;
+        this.pick(null);
+        this.target = null;
+        this.done = { goal, before, count };
+        if (!count) return;
+        cargo.equipAll(set);
+        game.audioManager.play('equip', { volume: 0.7 });
+      }, !isBusy && progress.artifacts.length > 0);
+      button.classList.toggle('active', this.done?.goal === goal);
+      button.title = `Equipar lo mejor para ${goal === 'even' ? 'las dos cosas' : name.toLowerCase()}, con las armas que llevas`;
+      row.append(button);
+    });
+    return row;
+  }
   // Valores finales de la nave. Sin nada elegido: cuánto ponen los artefactos. Con uno elegido: qué cambiaría
   result(plan) {
     const { progress } = this.game;
     const now = progress.getStats();
-    const before = plan ? now : progress.getStats([]);
+    // Recién usado Equipar lo mejor, compara con lo que se llevaba
+    const isDone = !plan && this.done?.count > 0;
+    const old = isDone ? this.done.before.filter((id) => progress.artifacts.some((item) => item.id === id)) : [];
+    const before = plan ? now : progress.getStats(old);
     const after = plan ? progress.getStats(plan.set) : now;
     const list = node('dl', 'gear-result');
     const title = plan ? (plan.out ? 'Si lo cambias' : 'Si lo equipas') : 'Resultado';
-    list.append(node('div', 'head', node('dt', '', title), node('dd', '', plan ? 'cambio' : 'artefactos')));
+    list.append(node('div', 'head', node('dt', '', title), node('dd', '', plan || isDone ? 'cambio' : 'artefactos')));
     // Valor final y cuánto cambia. Lo que se mide en puntos (casco, escudo, energía) dice qué proporción ponen los artefactos
     const read = (valueOf, isShare) => {
       const [from, to] = [valueOf(before), valueOf(after)].map((value) => Math.round(isShare ? value * 100 : value));
-      const isRatio = !plan && !isShare && from > 0;
+      const isRatio = !plan && !isDone && !isShare && from > 0;
       const change = isRatio ? Math.round((to / from - 1) * 100) : to - from;
       return [
         change > 0 ? 'up' : change < 0 ? 'down' : '',
@@ -564,6 +682,21 @@ class GearPanel {
     const { audioManager } = game;
     const card = node('div', 'artifact-card');
     if (this.selected === 'capsule') return this.capsuleDetail(card);
+    if (!item && this.done) {
+      const { goal, before, count } = this.done;
+      const { name } = BEST_GOALS[goal];
+      card.classList.add('blank', 'done');
+      const what = count === 1 ? 'cambió 1 artefacto' : `cambiaron ${count} artefactos`;
+      card.append(node('p', '', `${name}: ${count ? what : 'ya llevas lo mejor que tienes'}.`));
+      if (!count) return card;
+      const undo = this.button('Deshacer', () => {
+        cargo.equipAll(before);
+        this.done = null;
+        audioManager.play('remove', { volume: 0.7 });
+      }, !game.isGearLocked());
+      card.append(undo);
+      return card;
+    }
     if (!item) {
       const text = progress.artifacts.length
         ? 'Toca un artefacto de la bodega para ver cómo quedaría tu nave antes de equiparlo.'

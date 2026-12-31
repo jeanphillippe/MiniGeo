@@ -906,6 +906,35 @@ const coneTexture = () =>
     }))
   );
 // Bocanada irregular, para fuego y ácido
+// Pulso EMP: la esfera de malla de la primera versión, que gira en dos ejes mientras crece. Adentro, otra que gira al revés
+const pulseSphere = () =>
+  cached('pulse', () => {
+    const geometry = new THREE.SphereGeometry(1, 16, 16);
+    geometry.userData.shared = true;
+    return geometry;
+  });
+function createPulse() {
+  const shell = (color, opacity) => {
+    const mesh = new THREE.Mesh(pulseSphere(), new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+    mesh.material.userData.full = opacity;
+    mesh.renderOrder = 65;
+    return mesh;
+  };
+  const group = new THREE.Group();
+  group.add(shell(0x4f86ff, 0.95), shell(0x9fd0ff, 0.4));
+  group.children[1].scale.setScalar(0.72);
+  return group;
+}
+function spinPulse(group, radius, left) {
+  const [outer, inner] = group.children;
+  group.scale.setScalar(radius);
+  outer.rotation.y += 0.1;
+  outer.rotation.x += 0.05;
+  inner.rotation.y -= 0.14;
+  inner.rotation.z += 0.06;
+  group.children.forEach(({ material }) => (material.opacity = material.userData.full * left));
+}
+
 const puffTexture = () =>
   cached('puff', () =>
     paintLight(128, 128, (ctx, w) => {

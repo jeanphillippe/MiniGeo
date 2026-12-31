@@ -780,7 +780,7 @@ class MinimapManager {
       ctx.ellipse(...at(world.pivot(body)), orbit, orbit * MAP_TILT, 0, 0, Math.PI * 2);
       ctx.stroke();
     });
-    area(station.center, QFWorld.SAFE_RADIUS * 1.2, look.safe, 0.7);
+    if (game.docks.length) area(station.center, QFWorld.SAFE_RADIUS * 1.2, look.safe, 0.7);
     if (game.haven) area(game.haven.center, QFWorld.SAFE_RADIUS * 1.2, HAVEN_COLOR, 0.6);
     game.holes.forEach(({ center, config, data }) => area(center, config.radius * data.reach, 0x8a3cff, 0.55 + 0.4 * data.surge, 1));
     game.threatAreas.forEach(({ planet, radius, hostile }) => {
@@ -1440,7 +1440,7 @@ class Enemy {
     const { data, mesh } = this;
     const time = performance.now() / 1000 + data.id;
     const { leapTime = 1 } = this;
-    const born = Math.min(1, 0.15 + Math.hypot(data.x - data.planet.x, data.z - data.planet.z) / 70);
+    const born = data.wave ? 1 : Math.min(1, 0.15 + Math.hypot(data.x - data.planet.x, data.z - data.planet.z) / 70);
     if (this.leap > 0) {
       this.leap--;
       if (this.leap === 0) this.land = 26;
@@ -1557,8 +1557,13 @@ class SpaceShooter {
     this.eventLogger.logSystem(`Nuevo objetivo: ${targetName}`);
   }
 
+  // El modo que se está jugando (arena.js y waves.js). Si no hay ninguno, da el primero, con isOn en falso
+  get duel() {
+    return this.arenas.find(({ isOn }) => isOn) ?? this.arenas[0];
+  }
   // Donde se puede entrar sin que sea un planeta
   get docks() {
+    if (this.world.system.open) return [];
     return [this.station, this.haven].filter(Boolean);
   }
   updatePlanets() {
@@ -1841,7 +1846,8 @@ class SpaceShooter {
     this.planetMenu = new PlanetMenu(this);
     this.starMap = new StarMap(this);
     this.saga = new Saga(this);
-    this.duel = new DuelMode(this);
+    this.arenas = [new DuelMode(this), new WaveMode(this)];
+    ArenaMode.wire();
     this.net = new NetClient(this);
     this.chat = new GameChat(this);
     this.cockpit = new CockpitView(this);
@@ -2706,7 +2712,7 @@ class SpaceShooter {
       life: CONFIG.bullet.life,
       damage: d,
       side,
-      type: QFWorld.SIDES[side]?.type ?? this.world.system.fire ?? 'kinetic',
+      type: QFWorld.SIDES[side]?.type ?? this.world.fire ?? this.world.system.fire ?? 'kinetic',
       source: `Disparo de ${enemy.name}`
     });
     this.scene.add(mesh);
@@ -2719,7 +2725,7 @@ class SpaceShooter {
       const { weapon } = bullet;
       bullet.life--;
       if (weapon.homing && bullet.maxLife - bullet.life > weapon.homing.delay) {
-        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.duel.isOn && bullet.visualOnly ? this.duel.preyOf(bullet) : this.findNearestEnemy(position, 80);
+        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.duel.isVersus && bullet.visualOnly ? this.duel.preyOf(bullet) : this.findNearestEnemy(position, 80);
         if (bullet.target) {
           const heading = new THREE.Vector3().subVectors(bullet.target.mesh.position, position).normalize();
           bullet.velocity.lerp(heading.multiplyScalar(bullet.speed), weapon.homing.turn);
@@ -3294,7 +3300,7 @@ class SpaceShooter {
       if (e.repeat) return;
       if (e.code === 'Space') this.fireQueued = true;
       if (e.code === 'KeyE') this.startLanding();
-      if (e.code === 'KeyF') this.spawnAlly();
+      if (e.code === 'KeyF' && !this.duel.isOn) this.spawnAlly();
       if (e.code === 'KeyI') this.toggleGear(true);
       if (e.code === 'KeyV') this.cockpit.toggle();
       Object.entries(ITEMS).forEach(([type, { key }]) => {
@@ -3692,6 +3698,7 @@ class SpaceShooter {
 
   // La resistencia baja todo el golpe. El blindaje, solo lo que llega al casco, y deja pasar siempre un 30%
   damagePlayer(amount, source, type = 'kinetic', armor = this.stats.armor) {
+    if (this.duel.isShielded) return;
     this.lastCombat = this.tick;
     if (this.isGameOver) return;
     this.cockpit.hitAt = this.tick;
@@ -3962,6 +3969,7 @@ class SpaceShooter {
 
   handleWorldEvent(event) {
     if (event.x !== undefined) event = { ...event, ...this.near(event) };
+    if (this.duel.isOn && this.duel.handleEvent(event)) return;
     const enemy = this.enemies[event.id];
     if ((!enemy && event.e !== 'patrol') || enemy?.isGone) return; // era de la historia y ya no está
     if (event.e === 'shot') this.createEnemyBullet(event);
@@ -4033,13 +4041,17 @@ class SpaceShooter {
   rewardKill(enemy, position) {
     const { boss, titan, score, scrap, planet, level } = enemy.data;
     const { progress, stats } = this;
-    progress.score += score;
-    this.learn(titan ? 50 : score / 100 / level, level);
+    const { isOn } = this.duel; // fuera de la partida de siempre no se gana nada
+    if (!isOn) {
+      progress.score += score;
+      this.learn(titan ? 50 : score / 100 / level, level);
+    }
     if (this.has('frenzy')) {
       const active = this.tick < this.frenzy.until ? this.frenzy.count : 0;
       this.frenzy = { count: Math.min(FRENZY.max, active + 1), until: this.tick + FRENZY.life };
     }
     if (this.has('reactor')) this.player.energy = Math.min(stats.energy, this.player.energy + stats.energy / 4);
+    if (isOn) return;
     this.eventLogger.logEnemyDefeated(enemy);
     if (['blob', 'tanker'].includes(enemy.data.rogue)) {
       this.rewardRogue(enemy, position);
@@ -4603,7 +4615,8 @@ class SpaceShooter {
       return hole;
     });
 
-    add(createArea(QFWorld.SAFE_RADIUS * 1.2, safe, 0.2)).position.set(x, -1, z);
+    if (!this.world.system.open) add(createArea(QFWorld.SAFE_RADIUS * 1.2, safe, 0.2)).position.set(x, -1, z);
+    this.station.mesh.visible = !this.world.system.open;
     const hostile = this.planets.filter(({ body }) => body);
     this.threatAreas = hostile.map((planet) => {
       const guardRange = 50; // patrulla más alcance de los enemigos
@@ -4619,7 +4632,7 @@ class SpaceShooter {
   }
 
   isTargetable() {
-    return this.landingState === 'none' && !this.isGameOver && this.cloakTicks === 0;
+    return this.landingState === 'none' && !this.isGameOver && this.cloakTicks === 0 && !(this.duel.isOn && this.duel.isDown);
   }
 
   // dx, dy: hacia dónde queda el sistema en el mapa estelar. La animación está en travel.js

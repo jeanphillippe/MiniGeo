@@ -1893,12 +1893,17 @@
         color: #8dffc4;
       }
 
-      /* ---------- Deathmatch ---------- */
-      #starDuel {
+      /* ---------- Deathmatch y Oleada ---------- */
+      #starModes {
         position: absolute;
         top: calc(max(14px, env(safe-area-inset-top)) + 68px);
         left: 28px;
         z-index: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      #starModes .hud-btn {
         min-width: 0;
         padding: 9px 16px;
         font-size: 0.85rem;
@@ -1975,6 +1980,74 @@
       }
       #duelClock {
         font-variant-numeric: tabular-nums;
+      }
+      #duelHud.waves b {
+        font-size: 1rem;
+        color: #fff;
+      }
+      #waveCards {
+        position: absolute;
+        right: 0;
+        bottom: 104px;
+        left: 0;
+        z-index: 115;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        padding: 0 10px;
+        pointer-events: none;
+      }
+      #waveCards[hidden] {
+        display: none;
+      }
+      #waveCards button {
+        display: flex;
+        flex: 0 1 220px;
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: 10px 14px;
+        text-align: left;
+        color: #dbe8f5;
+        border: 0;
+        border-top: 3px solid #86e04a;
+        background: rgb(8 20 34 / 0.92);
+        pointer-events: auto;
+      }
+      #waveCards button:hover {
+        background: rgb(22 50 74 / 0.95);
+      }
+      #waveCards strong {
+        display: block;
+        margin-bottom: 3px;
+        color: #fff;
+      }
+      #waveCards button {
+        position: relative;
+      }
+      #waveCards kbd {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+        font: inherit;
+        color: #86e04a;
+      }
+      /* En el teléfono van arriba, lejos de la cruceta y del botón de disparo */
+      @media (max-width: 700px) {
+        #waveCards {
+          top: calc(env(safe-area-inset-top) + 150px);
+          bottom: auto;
+          gap: 6px;
+        }
+        #waveCards button {
+          padding: 8px 9px;
+          font-size: 0.8rem;
+        }
+        #waveCards kbd {
+          display: none;
+        }
+        .in-duel #duelBig {
+          top: 45%;
+        }
       }
       #duelExit {
         padding: 6px 4px;
@@ -4013,7 +4086,10 @@
           <button data-tab="book">Diario</button>
         </div>
         <div id="starNodes"></div>
-        <button id="starDuel" class="hud-btn">Deathmatch</button>
+        <div id="starModes">
+          <button id="starDuel" class="hud-btn">Deathmatch</button>
+          <button id="starWaves" class="hud-btn">Oleada</button>
+        </div>
         <div id="starPanel">
           <button id="starX" aria-label="Cerrar el mapa">×</button>
           <div id="starInfo">
@@ -4034,7 +4110,7 @@
         </div>
       </div>
 
-      <!-- Deathmatch (arena.js): sala de espera y resultado, y el marcador -->
+      <!-- Deathmatch y Oleada (arena.js, waves.js): sala de espera y resultado, y el marcador -->
       <div id="duelScreen" class="screen hidden" role="dialog" aria-labelledby="duelTitle">
         <h1 id="duelTitle"></h1>
         <p id="duelNote"></p>
@@ -4042,11 +4118,13 @@
         <p id="duelStatus" role="status"></p>
         <div id="duelButtons">
           <button id="duelLeave" class="hud-btn"></button>
+          <button id="duelStart" class="hud-btn" hidden></button>
           <button id="duelAgain" class="hud-btn main" hidden></button>
         </div>
       </div>
       <div id="duelHud" hidden><b id="duelMine"></b><span id="duelClock"></span><b id="duelTheirs"></b><button id="duelExit">Salir</button></div>
       <div id="duelBig" role="status"></div>
+      <div id="waveCards" role="group" aria-label="Elige una mejora" hidden></div>
 
       <div id="bookPage" class="screen hidden" role="dialog" aria-labelledby="bookTitle">
         <div id="bookSheet">
@@ -4075,25 +4153,26 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=36"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=36"></script>
-    <script src="./quantumfrontier/assets/art.js?v=36"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=36"></script>
-    <script src="./quantumfrontier/assets/story.js?v=36"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=36"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=36"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=36"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=36"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=36"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=36"></script>
-    <script src="./quantumfrontier/assets/arena.js?v=36"></script>
-    <script src="./quantumfrontier/assets/admin.js?v=36"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=36"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=36"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=36"></script>
-    <script src="./quantumfrontier/assets/music.js?v=36"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=36"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=36"></script>
-    <script src="./quantumfrontier/assets/install.js?v=36"></script>
+    <script src="./quantumfrontier/assets/world.js?v=37"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=37"></script>
+    <script src="./quantumfrontier/assets/art.js?v=37"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=37"></script>
+    <script src="./quantumfrontier/assets/story.js?v=37"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=37"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=37"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=37"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=37"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=37"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=37"></script>
+    <script src="./quantumfrontier/assets/arena.js?v=37"></script>
+    <script src="./quantumfrontier/assets/waves.js?v=37"></script>
+    <script src="./quantumfrontier/assets/admin.js?v=37"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=37"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=37"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=37"></script>
+    <script src="./quantumfrontier/assets/music.js?v=37"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=37"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=37"></script>
+    <script src="./quantumfrontier/assets/install.js?v=37"></script>
   </body>
 </html>

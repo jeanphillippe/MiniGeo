@@ -435,8 +435,19 @@
         [[0, -215], [-70, -215], [70, -215]],
         [[0, 215], [70, 215], [-70, 215]]
       ]
-    }
+    },
+    // Oleada: espacio abierto que da la vuelta. open: sin estación, patrulla ni zona segura
+    wave: { name: 'Oleada', detail: 'Todos contra las olas', like: 'vharok', levels: [12], half: 420, open: true, suns: [], planets: [], station: [0, 0] }
   };
+
+  // ---------- Oleada ----------
+  // Las olas salen de cuentas sin azar: el servidor avisa el número y cada navegador arma las mismas naves.
+  // from y climb: nivel de la primera ola y cuánto suben. Pasado el nivel 100, cada ola multiplica la vida por hp y el daño por hurt.
+  // together: cuántas naves hay a la vez con un jugador; las demás esperan su turno. far: a qué distancia aparecen
+  const WAVE = { from: 72, climb: 3, hp: 1.14, hurt: 1.19, together: 9, most: 16, far: 165, rest: 14 * 60, first: 5 * 60, soon: 3 * 60, every: 15 };
+  const WAVE_THEMES = ['helios', 'nyx', 'lyra', 'vesper', 'keth', 'vharok']; // cada cinco olas cambian las naves, y la quinta trae un jefe
+  const WAVE_SHIPS = 'ffsifdspfhidpshdhp'; // las últimas de la lista aparecen en olas más altas
+  const waveBosses = (theme) => SYSTEMS[theme].planets.filter(({ side }) => side !== 'sarn').map((item) => item.boss);
 
   class World {
     constructor(systemId = 'helios') {
@@ -453,9 +464,9 @@
       this.station = { x: Math.cos(side) * away, z: Math.sin(side) * away };
       const { haven, tanker, holes = [] } = this.system.features ?? {};
       this.haven = haven ? { x: haven.at[0], z: haven.at[1], name: haven.name } : null;
-      this.havens = [this.station, this.haven].filter(Boolean); // zonas seguras
+      this.havens = this.system.open ? [] : [this.station, this.haven].filter(Boolean); // zonas seguras
       this.holes = holes.map((config) => ({ ...HOLE, ...config, x: config.at[0], z: config.at[1], surge: 0 }));
-      const guardians = [...PATROL.map((config) => [config, this.station]), ...(haven ? HAVEN_PATROL.map((config) => [config, this.haven]) : [])];
+      const guardians = this.system.open ? [] : [...PATROL.map((config) => [config, this.station]), ...(haven ? HAVEN_PATROL.map((config) => [config, this.haven]) : [])];
       this.patrol = guardians.map(([config, base], id) => ({
         ...config,
         id,
@@ -528,6 +539,116 @@
       // Van al final por lo mismo: los números de los demás no cambian
       this.lairs = [...this.holes.map((hole) => this.createNest(hole)), ...(tanker ? [this.createTanker(tanker)] : [])];
       this.updateOrbits();
+    }
+
+    // ---------- Oleada ----------
+    startRun(players = 1) {
+      this.run = { n: 0, players, left: WAVE.first, isResting: true };
+    }
+    // Ya eligieron todos: la próxima ola llega antes
+    hurry() {
+      if (this.run?.isResting) this.run.left = Math.min(this.run.left, WAVE.soon);
+    }
+    startWave(n, players) {
+      const stage = Math.floor((n - 1) / 5);
+      const theme = WAVE_THEMES[stage % WAVE_THEMES.length];
+      const isBoss = n % 5 === 0;
+      const climbed = WAVE.from + (n - 1) * WAVE.climb;
+      const level = Math.min(TOP_FOE, climbed);
+      const over = Math.max(0, climbed - TOP_FOE) / WAVE.climb;
+      const [tough, hurt] = [WAVE.hp ** over, WAVE.hurt ** over];
+      const crowd = 1 + 0.5 * (players - 1);
+      const bosses = waveBosses(theme);
+      const chief = isBoss ? bosses[(Math.floor(stage / WAVE_THEMES.length) + (stage % 2)) % bosses.length] : null;
+      const side = theme === 'vharok' ? 'ion' : undefined;
+      this.wave = n;
+      this.theme = theme;
+      this.fire = SYSTEMS[theme].fire;
+      this.enemies = [];
+      this.den = { config: { name: `Ola ${n}`, radius: 0, boss: chief }, level, x: 0, z: 0 };
+      const add = (props) => Object.assign(this.addEnemy(this.den, { angle: 0, orbit: 10, spin: 0, wave: true, ...props }), { hp: 0, waiting: true });
+      if (chief) {
+        const ease = chief.titan ? TITAN_EASE : 1;
+        add({
+          boss: true,
+          titan: Boolean(chief.titan),
+          raging: false,
+          side,
+          type: 'boss',
+          ship: chief.ship,
+          name: chief.name,
+          cls: chief.cls,
+          hp: Math.round(foeHp(BOSS.hp, level, BOSS_EDGE) * (chief.titan ? 2 : 1) * ease * tough * (1 + 0.6 * (players - 1))),
+          speed: BOSS.speed,
+          range: chief.titan ? 90 : BOSS.range,
+          weapon: 'boss',
+          shotDamage: Math.round(foeDamage(20, level, BOSS_EDGE) * ease * hurt),
+          zoneDamage: Math.round(foeDamage(120, level, BOSS_EDGE) * ease * hurt),
+          score: 0,
+          scrap: 0
+        });
+      }
+      const blobs = n > 5 && n % 5 === 3 ? Math.min(4, 1 + Math.floor(n / 10)) : 0;
+      for (let i = 0; i < blobs; i++) {
+        add({
+          rogue: 'blob',
+          name: 'Blob',
+          ship: 'scout',
+          cls: ['shielded', 'light', 'armored'][i % 3],
+          type: 'blob',
+          hp: Math.round(foeHp(BLOB.hp, level, HULL_EDGE) * tough),
+          speed: BLOB.speed,
+          range: BLOB.range,
+          weapon: 'burst',
+          shotDamage: Math.round(foeDamage(9, level) * hurt),
+          zoneDamage: Math.round(foeDamage(58, level) * hurt),
+          score: 0,
+          scrap: 0
+        });
+      }
+      const known = Math.min(WAVE_SHIPS.length, 3 + n);
+      const count = Math.round(Math.min(18, 4 + n * 0.8) * crowd * (isBoss ? 0.5 : 1));
+      for (let i = 0; i < count; i++) {
+        const type = WAVE_SHIPS[(i * 7 + n * 3) % known];
+        const stats = TYPES[type];
+        add({
+          ...stats,
+          type,
+          hp: Math.round(foeHp(stats.hp, level, HULL_EDGE) * tough),
+          shotDamage: Math.round(foeDamage(stats.weapon === 'heavy' ? 40 : 15, level) * hurt),
+          score: 0,
+          scrap: 0,
+          ...sideOf(side, stats)
+        });
+      }
+    }
+    // Descanso, ola, descanso. Las naves entran de a poco, lejos de los jugadores
+    stepRun(targets) {
+      const { run } = this;
+      if (run.isResting) {
+        if (--run.left > 0) return;
+        run.isResting = false;
+        run.n++;
+        this.startWave(run.n, run.players);
+        this.events.push({ e: 'wave', n: run.n, p: run.players });
+      }
+      const alive = this.enemies.filter(({ hp }) => hp > 0).length;
+      const waiting = this.enemies.filter((enemy) => enemy.waiting);
+      if (!alive && !waiting.length) {
+        Object.assign(run, { isResting: true, left: WAVE.rest });
+        this.events.push({ e: 'cleared', n: run.n, left: run.left, b: run.n % 5 === 0 ? 1 : 0 });
+        return;
+      }
+      const here = targets.filter(({ active }) => active);
+      const room = Math.min(WAVE.most, WAVE.together + 2 * (run.players - 1));
+      if (!waiting.length || alive >= room || !here.length || this.ticks % WAVE.every) return;
+      const [enemy] = waiting;
+      const { x, z } = here[enemy.id % here.length];
+      const angle = enemy.id * 2.4 + run.n;
+      enemy.waiting = false;
+      this.revive(enemy);
+      Object.assign(enemy, { state: ATTACK, x: this.wrap(x + Math.cos(angle) * WAVE.far), z: this.wrap(z + (Math.sin(angle) * WAVE.far) / TILT), cooldown: 60, attackIn: 170 });
+      if (enemy.boss) this.events.push({ e: 'boss', id: enemy.id });
     }
 
     // Los blobs giran alrededor de su agujero. Un planeta de mentira hace de punto de reunión, igual que en createFronts
@@ -784,6 +905,7 @@
       this.planets.forEach((planet) => this.stepPlanet(planet, targets));
       this.stepFronts(targets);
       this.stepLairs();
+      if (this.run) this.stepRun(targets);
     }
     // Vuelven solos: los blobs salen otra vez del agujero
     stepLairs() {
@@ -992,8 +1114,9 @@
         enemy.state = RETREAT;
         enemy.action = null;
       }
+      if (enemy.wave && target) enemy.state = ATTACK; // en una ola no hay dónde esconderse
       if (enemy.boss) this.watchBoss(enemy, enemy.rogue ? TANKER : BOSS_HUNT, fromHome > leash);
-      enemy.isAway = enemy.boss && !enemy.rogue && fromHome > planet.config.radius + BOSS_HUNT.home;
+      enemy.isAway = enemy.boss && !enemy.wave && !enemy.rogue && fromHome > planet.config.radius + BOSS_HUNT.home;
       if (enemy.state === ATTACK && enemy.rogue === 'blob') this.stepBlob(enemy, target, distance);
       else if (enemy.state === ATTACK) this.stepAttack(enemy, target, distance);
       else if (enemy.state === RETREAT) this.stepRetreat(enemy);
@@ -1155,7 +1278,7 @@
         announce(150);
       } else if (kind === 'summon') {
         announce(60);
-        const fallen = this.guards(boss.planet).filter((guard) => guard.hp <= 0);
+        const fallen = this.guards(boss.planet).filter((guard) => guard.hp <= 0 && !guard.waiting && !guard.rogue);
         fallen.slice(0, boss.titan ? 4 : 2).forEach((guard, i) => {
           this.revive(guard, Math.round(guard.baseHp * 0.7), guard.baseHp);
           guard.state = ATTACK;
@@ -1329,6 +1452,7 @@
       enemy.action = null;
       this.events.push({ e: 'kill', id: enemy.id, x: round(enemy.x), z: round(enemy.z), who: [...enemy.hitBy] });
       const { planet } = enemy;
+      if (enemy.wave) return;
       if (enemy.rogue) enemy.backIn = enemy.rogue === 'blob' ? BLOB.respawn : TANKER.respawn;
       if (enemy.front || enemy.local || enemy.rogue) return;
       planet.respawnIn = RESPAWN;
@@ -1422,6 +1546,7 @@
     World,
     SYSTEMS,
     ARENAS,
+    WAVE,
     STATION,
     SUNS,
     SIDES,

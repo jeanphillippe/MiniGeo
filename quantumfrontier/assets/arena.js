@@ -1,5 +1,6 @@
 /*
- * Quantum Frontier: Deathmatch, dos equipos en un mapa chico con paredes que destruyen al tocarlas
+ * Quantum Frontier: partidas aparte de la historia. ArenaMode es lo común: la sala, la conexión y guardar la partida de siempre.
+ * Aquí también está el Deathmatch: dos equipos en un mapa chico con paredes que destruyen al tocarlas. Oleada está en waves.js.
  * Se entra desde el mapa estelar de la estación. Primero hay una sala de espera; el servidor (Duel, en worker/worker.js) reparte los
  * equipos, lleva los puntos y pasa los golpes. El mapa (ARENAS) está en world.js.
  * Todos juegan en nivel 100, con su nave y su equipo, sobre una copia de la partida: no se gana ni se pierde nada.
@@ -96,20 +97,61 @@ class Rival {
   }
 }
 
-class DuelMode {
-  constructor(game) {
+// ---------- Lo común a los modos ----------
+class ArenaMode {
+  static current = null; // de cuál es la pantalla que se ve
+  static wire() {
+    const screen = document.getElementById('duelScreen');
+    const on = (id, action) => document.getElementById(id).addEventListener('click', () => action(ArenaMode.current));
+    on('duelLeave', (mode) => mode.leave());
+    on('duelExit', (mode) => mode.leave());
+    on('duelAgain', (mode) => mode.again());
+    on('duelStart', (mode) => mode.startNow());
+    // Con esta pantalla abierta, Escape no cierra el mapa de atrás
+    document.addEventListener('keydown', (e) => !screen.classList.contains('hidden') && e.stopImmediatePropagation(), true);
+    setInterval(() => ArenaMode.current?.paintLobby(), 250);
+  }
+  constructor(game, button) {
     this.game = game;
     this.ws = null;
     this.isOn = false; // en plena partida
     this.screen = document.getElementById('duelScreen');
-    document.getElementById('starDuel').addEventListener('click', () => this.open());
-    document.getElementById('duelLeave').addEventListener('click', () => this.leave());
-    document.getElementById('duelAgain').addEventListener('click', () => this.again());
-    document.getElementById('duelExit').addEventListener('click', () => this.leave());
-    // Con esta pantalla abierta, Escape no cierra el mapa de atrás
-    document.addEventListener('keydown', (e) => !this.screen.classList.contains('hidden') && e.stopImmediatePropagation(), true);
-    setInterval(() => this.paintLobby(), 250);
+    document.getElementById(button).addEventListener('click', () => this.open());
   }
+  // Lo que el juego pregunta en cada paso. Cada modo cambia lo suyo
+  get isVersus() {
+    return false;
+  }
+  get isFrozen() {
+    return this.isOn && (this.isDown || Boolean(this.result));
+  }
+  get isShielded() {
+    return this.isOn && (this.isDown || Boolean(this.result) || this.game.tick < this.safeUntil);
+  }
+  get isStunned() {
+    return false;
+  }
+  drawWallsOn() {}
+  blocks() {
+    return false;
+  }
+  hides() {
+    return false;
+  }
+  reach(start, direction, range) {
+    return range;
+  }
+  preyOf({ mesh }) {
+    return this.game.findNearestEnemy(mesh.position, 80);
+  }
+  handleEvent() {
+    return false;
+  }
+  startNow() {}
+  showPlayers() {
+    this.game.net.players.forEach((player) => (player.ship.visible = player.health > 0 && !player.isCloaked));
+  }
+
   set(id, text) {
     const box = document.getElementById(id);
     if (box.textContent !== text) box.textContent = text;
@@ -119,11 +161,16 @@ class DuelMode {
   open() {
     const { game } = this;
     if (this.ws || (this.isOn && !this.result)) return;
+    ArenaMode.current = this;
     this.lobby = null;
     this.room = 1;
-    this.show('Deathmatch', 'Dos equipos de 3, 5 minutos. Todos en nivel 100, con su propia nave y equipo. Si tocas una pared, te destruyes.');
-    if (game.admin.isOn) this.set('duelStatus', 'Sal del modo admin para jugar.');
-    else if (!game.net.url) this.set('duelStatus', 'El multijugador no está configurado.');
+    this.show(this.title, this.note);
+    if (game.admin.isOn) {
+      this.set('duelStatus', 'Sal del modo admin para jugar.');
+      return;
+    }
+    if (this.canSolo) this.offer('Jugar solo');
+    if (!game.net.url) this.set('duelStatus', 'El multijugador no está configurado.');
     else this.connect();
   }
   show(title, note) {
@@ -131,14 +178,19 @@ class DuelMode {
     this.set('duelNote', note);
     this.set('duelStatus', '');
     document.getElementById('duelList').replaceChildren();
-    document.getElementById('duelAgain').hidden = true;
+    ['duelAgain', 'duelStart'].forEach((id) => (document.getElementById(id).hidden = true));
     this.set('duelLeave', 'Salir');
     this.screen.classList.remove('hidden');
+  }
+  // Botón para empezar sin esperar
+  offer(text) {
+    document.getElementById('duelStart').hidden = false;
+    this.set('duelStart', text);
   }
   connect() {
     const { game } = this;
     this.set('duelStatus', 'Buscando una sala…');
-    const ws = new WebSocket(`${game.net.url}?mode=dm&room=dm-${this.room}`);
+    const ws = new WebSocket(`${game.net.url}?mode=${this.mode}&room=${this.mode}-${this.room}`);
     this.ws = ws;
     ws.onopen = () => {
       const { id, name } = game.chat;
@@ -173,11 +225,12 @@ class DuelMode {
     if (this.result && !this.isRetry) return; // terminó bien: el resultado ya está en pantalla
     const wasOn = this.isOn && !this.result;
     if (wasOn) this.restore();
-    this.show(wasOn ? 'Se cortó la partida' : 'Deathmatch', wasOn ? 'Tu partida de siempre no cambió.' : '');
+    this.show(wasOn ? 'Se cortó la partida' : this.title, wasOn ? 'Tu partida de siempre no cambió.' : '');
+    if (this.canSolo) this.offer('Jugar solo');
     this.set('duelStatus', 'Revisando la conexión…');
     const known = { 4000: 'Estuviste un rato sin moverte y el servidor te sacó de la sala.', 4001: 'Todas las salas están ocupadas. Prueba de nuevo en unos minutos.' }[code];
     const why = known ? null : code === 4003 ? 'quota' : await Quota.why(game.net.url);
-    if (this.ws) return; // ya volvió a probar
+    if (this.ws || (this.isOn && !this.result)) return; // ya volvió a probar o empezó solo
     this.set('duelStatus', known ?? Quota.text(why));
     if (why === 'quota') game.net.isOut = true;
     document.getElementById('duelAgain').hidden = false;
@@ -202,12 +255,142 @@ class DuelMode {
     if (!lobby) return;
     const { list, size, until } = lobby;
     const left = Math.max(0, Math.ceil((until - performance.now()) / 1000));
-    this.set('duelStatus', list.length < 2 ? `Esperando a otro piloto. Eres el único en la sala.` : `Empieza en ${left} s, o apenas se llene.`);
+    const isAlone = list.length < 2;
+    this.set('duelStatus', isAlone ? this.alone : `Empieza en ${left} s, o apenas se llene.`);
+    if (this.canSolo) this.offer(isAlone ? 'Jugar solo' : 'Empezar ya');
     const key = JSON.stringify(list);
     if (key === this.painted) return;
     this.painted = key;
     const rows = Array.from({ length: size }, (_, i) => node('li', list[i] ? '' : 'free', list[i] ? `${list[i].n}${list[i].id === lobby.id ? ' (tú)' : ''}` : 'Lugar libre'));
     document.getElementById('duelList').replaceChildren(...rows);
+  }
+
+  // ---------- Entrar y salir ----------
+  // La partida de siempre queda guardada aparte y no se escribe más hasta salir
+  enter(map, players) {
+    const { game } = this;
+    this.lobby = null;
+    this.result = null;
+    this.isRetry = false;
+    this.screen.classList.add('hidden');
+    game.closeScreens();
+    document.getElementById('dialogueSystem').classList.add('hidden');
+    if (!this.isOn) {
+      game.progress.save();
+      this.saved = JSON.stringify(game.progress);
+    } else game.progress = Progress.load(this.saved); // otra partida seguida: sin lo que sumó la anterior
+    Progress.isTest = true;
+    game.net.disconnect();
+    game.chat.stop();
+    const { progress } = game;
+    progress.level = DUEL.level;
+    progress.xp = 0;
+    progress.equipped = progress.equipped.filter((id) => game.cargo.find(id) && game.cargo.canEquip(game.cargo.find(id))).slice(0, Cargo.slots(progress));
+    this.ghosts?.forEach(({ mesh }) => game.removeMesh(mesh));
+    this.isOn = true;
+    this.isDown = false;
+    this.ghosts = [];
+    this.names = new Map(players.map((player) => [player.id, player]));
+    game.warp = null;
+    game.loadSystem(map);
+    game.saga.radio.clear();
+    game.gameStarted = true;
+    document.getElementById('duelHud').hidden = false;
+    document.body.classList.add('in-duel');
+  }
+  // Las naves de los demás las mueve el multijugador de siempre
+  adopt(id, clock = 0) {
+    const { net } = this.game;
+    net.ws = this.ws;
+    net.id = id;
+    net.clockOffset = clock;
+    net.clearActions();
+  }
+  // Vuelve con la misma arma en la mano
+  refit() {
+    const { game } = this;
+    const weapon = game.player.currentWeapon;
+    game.resetPlayer();
+    if (game.progress.loadout.includes(weapon)) game.switchWeapon(weapon);
+    game.playerShip.visible = true;
+    this.safeUntil = game.tick + DUEL.shield;
+    this.isDown = false;
+  }
+  restore() {
+    const { game } = this;
+    this.isOn = false;
+    this.isDown = false;
+    game.net.reset();
+    this.ghosts.forEach(({ mesh }) => game.removeMesh(mesh));
+    document.getElementById('duelHud').hidden = true;
+    document.body.classList.remove('in-duel');
+    this.set('duelBig', '');
+    game.playerShip.visible = true;
+    Progress.isTest = false;
+    game.enterWorld(Progress.load(this.saved));
+    game.chat.start();
+    game.net.start();
+  }
+  burst(position) {
+    const { game } = this;
+    game.createExplosion(position, 16, 0xffa92e);
+    game.audioManager.playExplosion(1.6, position);
+  }
+
+  // ---------- Lo que dejan los demás: minas y drones, que fuera de la arena ve solo quien los usa ----------
+  ghost(weapon, { x, z }, owner) {
+    const { game } = this;
+    const isMine = weapon.kind === 'mine';
+    const mesh = isMine ? createLoot('mine') : ShipFactory.create('scout');
+    if (!isMine) mesh.scale.setScalar(0.6);
+    mesh.position.set(x, 5, z);
+    game.scene.add(mesh);
+    this.ghosts.push({ mesh, owner, isMine, life: isMine ? 600 : weapon.life, turn: Math.random() * 6 });
+  }
+  // Rayos, relámpagos, minas y drones de los demás
+  showShot(weapon, { x, z }, angle, owner) {
+    const { game } = this;
+    const from = new THREE.Vector3(x, 5, z);
+    const way = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+    const isBeam = weapon.kind === 'beam';
+    if (isBeam || weapon.kind === 'rail') {
+      const end = from.clone().addScaledVector(way, this.reach(from, way, isBeam ? CONFIG.weapons.laser.maxDist : weapon.range));
+      game.flashBeam(from, end, isBeam ? 0.35 : 0.6 + (weapon.width || 0) * 0.5, weaponColor(weapon), isBeam ? 9 : 22);
+    } else if (weapon.kind === 'chain') {
+      const prey = this.preyOf({ owner, mesh: { position: from } });
+      if (prey) game.flashBolt(from, prey.mesh.position, 0.32, weaponColor(weapon), 14);
+    } else if (weapon.kind === 'mine' || weapon.kind === 'drone') this.ghost(weapon, from, owner);
+  }
+  updateGhosts() {
+    const { game } = this;
+    this.ghosts = this.ghosts.filter((item) => {
+      const { mesh, owner, isMine } = item;
+      const hasBlown = isMine && item.life < 560 && !this.isDown && mesh.position.distanceTo(game.playerShip.position) < 8;
+      if (--item.life <= 0 || hasBlown || owner.health <= 0) {
+        game.removeMesh(mesh);
+        return false;
+      }
+      if (!isMine) {
+        const angle = item.turn + game.tick / 40;
+        mesh.position.set(owner.ship.position.x + Math.cos(angle) * 14, 5, owner.ship.position.z + Math.sin(angle) * 14);
+        mesh.rotation.y = -angle;
+      }
+      return true;
+    });
+  }
+}
+
+// ---------- Deathmatch ----------
+class DuelMode extends ArenaMode {
+  constructor(game) {
+    super(game, 'starDuel');
+    this.mode = 'dm';
+    this.title = 'Deathmatch';
+    this.note = 'Dos equipos de 3, 3 minutos. Todos en nivel 100, con su propia nave y equipo. Si tocas una pared, te destruyes.';
+    this.alone = 'Esperando a otro piloto. Eres el único en la sala.';
+  }
+  get isVersus() {
+    return this.isOn;
   }
 
   // ---------- Mensajes del servidor ----------
@@ -229,53 +412,21 @@ class DuelMode {
     else if (msg.t === 'over') this.finish(msg);
   }
 
-  // ---------- Entrar y salir ----------
   begin({ id: me, team, slot, wait, secs, players }) {
     const { game } = this;
-    const { net } = game;
-    this.lobby = null;
-    this.result = null;
-    this.isRetry = false;
-    this.screen.classList.add('hidden');
-    game.closeScreens();
-    document.getElementById('dialogueSystem').classList.add('hidden');
-    // La partida de siempre queda guardada aparte y no se escribe más hasta salir
-    if (!this.isOn) {
-      game.progress.save();
-      this.saved = JSON.stringify(game.progress);
-    }
-    Progress.isTest = true;
-    net.disconnect();
-    game.chat.stop();
-    const { progress } = game;
-    progress.level = DUEL.level;
-    progress.xp = 0;
-    progress.equipped = progress.equipped.filter((id) => game.cargo.find(id) && game.cargo.canEquip(game.cargo.find(id))).slice(0, Cargo.slots(progress));
-    this.isOn = true;
+    this.enter('dm', players);
     this.team = team;
     this.slot = slot;
     this.startAt = performance.now() + wait;
     this.endAt = this.startAt + secs * 1000;
     this.score = [0, 0];
-    this.isDown = false;
     this.stunUntil = this.stunRest = 0;
     this.wounds = [];
     this.budgets = new Map();
-    this.ghosts = [];
-    this.names = new Map(players.map((player) => [player.id, player]));
-    game.warp = null;
-    game.loadSystem('dm');
-    game.saga.radio.clear();
-    game.gameStarted = true;
     this.drawWalls();
     this.spawn();
-    // Las naves de los demás las mueve el multijugador de siempre
-    net.ws = this.ws;
-    net.id = me;
-    net.clockOffset = 0;
+    this.adopt(me);
     players.filter((player) => player.id !== me).forEach((player) => this.meet(player));
-    document.getElementById('duelHud').hidden = false;
-    document.body.classList.add('in-duel');
     game.updateHUD();
     this.count = null;
   }
@@ -300,34 +451,14 @@ class DuelMode {
   }
   spawn() {
     const { game } = this;
-    const weapon = game.player.currentWeapon;
-    game.resetPlayer();
-    if (game.progress.loadout.includes(weapon)) game.switchWeapon(weapon);
+    this.refit();
     const { x, z, r } = this.spotOf(this.team, this.slot);
     game.playerShip.position.set(x, 5, z);
     game.playerShip.rotation.y = r;
-    game.playerShip.visible = true;
     game.playerShip.userData.halo?.material.color.setHex(TEAMS[this.team].hex);
     this.last = game.playerShip.position.clone();
-    this.safeUntil = game.tick + DUEL.shield;
-    this.isDown = false;
     this.wounds = [];
     game.followPlayer();
-  }
-  restore() {
-    const { game } = this;
-    this.isOn = false;
-    this.isDown = false;
-    game.net.reset();
-    this.ghosts.forEach(({ mesh }) => game.removeMesh(mesh));
-    document.getElementById('duelHud').hidden = true;
-    document.body.classList.remove('in-duel');
-    this.set('duelBig', '');
-    game.playerShip.visible = true;
-    Progress.isTest = false;
-    game.enterWorld(Progress.load(this.saved));
-    game.chat.start();
-    game.net.start();
   }
   finish({ score, table, winner, early }) {
     const { game } = this;
@@ -355,7 +486,7 @@ class DuelMode {
     if (!this.isOn) return;
     const { game } = this;
     const now = performance.now();
-    game.net.players.forEach((player) => (player.ship.visible = player.health > 0 && !player.isCloaked));
+    this.showPlayers();
     this.updateGhosts();
     const wait = Math.ceil((this.startAt - now) / 1000);
     if (wait > 0 && !this.result) {
@@ -393,6 +524,7 @@ class DuelMode {
   }
   paintHud(left) {
     const secs = Math.ceil(left / 1000);
+    document.getElementById('duelHud').className = '';
     this.set('duelMine', `${this.score[this.team]}`);
     this.set('duelTheirs', `${this.score[1 - this.team]}`);
     this.set('duelClock', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
@@ -585,11 +717,6 @@ class DuelMode {
     if (isWall) game.showNotification('Tocaste una pared', true);
     game.updateHUD();
   }
-  burst(position) {
-    const { game } = this;
-    game.createExplosion(position, 16, 0xffa92e);
-    game.audioManager.playExplosion(1.6, position);
-  }
   tell({ who, by, w, score }) {
     const { game } = this;
     this.score = score;
@@ -606,47 +733,5 @@ class DuelMode {
     } else if (by && who === id) game.showNotification(`${name(by)} te derribó`, true);
     else if (by) game.showNotification(`${name(by)} derribó a ${name(who)}`);
     else if (w && who !== id) game.showNotification(`${name(who)} tocó una pared`);
-  }
-
-  // ---------- Lo que dejan los demás: minas y drones, que fuera de la arena ve solo quien los usa ----------
-  ghost(weapon, { x, z }, owner) {
-    const { game } = this;
-    const isMine = weapon.kind === 'mine';
-    const mesh = isMine ? createLoot('mine') : ShipFactory.create('scout');
-    if (!isMine) mesh.scale.setScalar(0.6);
-    mesh.position.set(x, 5, z);
-    game.scene.add(mesh);
-    this.ghosts.push({ mesh, owner, isMine, life: isMine ? 600 : weapon.life, turn: Math.random() * 6 });
-  }
-  // Rayos, relámpagos, minas y drones de los demás
-  showShot(weapon, { x, z }, angle, owner) {
-    const { game } = this;
-    const from = new THREE.Vector3(x, 5, z);
-    const way = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
-    const isBeam = weapon.kind === 'beam';
-    if (isBeam || weapon.kind === 'rail') {
-      const end = from.clone().addScaledVector(way, this.reach(from, way, isBeam ? CONFIG.weapons.laser.maxDist : weapon.range));
-      game.flashBeam(from, end, isBeam ? 0.35 : 0.6 + (weapon.width || 0) * 0.5, weaponColor(weapon), isBeam ? 9 : 22);
-    } else if (weapon.kind === 'chain') {
-      const prey = this.preyOf({ owner, mesh: { position: from } });
-      if (prey) game.flashBolt(from, prey.mesh.position, 0.32, weaponColor(weapon), 14);
-    } else if (weapon.kind === 'mine' || weapon.kind === 'drone') this.ghost(weapon, from, owner);
-  }
-  updateGhosts() {
-    const { game } = this;
-    this.ghosts = this.ghosts.filter((item) => {
-      const { mesh, owner, isMine } = item;
-      const hasBlown = isMine && item.life < 560 && !this.isDown && mesh.position.distanceTo(game.playerShip.position) < 8;
-      if (--item.life <= 0 || hasBlown || owner.health <= 0) {
-        game.removeMesh(mesh);
-        return false;
-      }
-      if (!isMine) {
-        const angle = item.turn + game.tick / 40;
-        mesh.position.set(owner.ship.position.x + Math.cos(angle) * 14, 5, owner.ship.position.z + Math.sin(angle) * 14);
-        mesh.rotation.y = -angle;
-      }
-      return true;
-    });
   }
 }

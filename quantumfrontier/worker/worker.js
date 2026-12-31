@@ -1,6 +1,6 @@
 // Servidor multijugador de Quantum Frontier.
 // Un Durable Object por sala y sistema solar: reenvía las naves y controla la vida de los enemigos y jefes (Room).
-// Las salas del Deathmatch usan la misma clase, con su propia lógica (Duel).
+// Las salas del Deathmatch (Duel) y de Oleada (Waves) usan la misma clase, cada una con su propia lógica.
 import { DurableObject } from 'cloudflare:workers';
 import '../assets/world.js'; // el mismo mundo que usa el juego en modo solo
 
@@ -33,18 +33,44 @@ const cleanShip = (value) => (/^[a-z]{1,20}$/.test(value) ? value : 'player');
 
 const readSystem = (request) => new URL(request.url).searchParams.get('system') || 'helios';
 
+// k: daño [enemigo, cantidad, tipo, daño continuo] · p: rayo tractor [enemigo, distancia] · m: paralizados por el EMP
+function applyActions(world, player, { k, p, m }, players) {
+  const { x, z, h } = player.state;
+  if (h === 0) return;
+  const list = (value) => (Array.isArray(value) ? value.slice(0, 60) : []);
+  const reachable = (id) => {
+    const enemy = world.enemies[id];
+    return enemy && enemy.hp > 0 && world.gap(enemy, { x, z }) < HIT_RANGE;
+  };
+  list(m).forEach((id) => {
+    if (reachable(id)) world.disable(id, 300);
+  });
+  list(p).forEach((item) => {
+    if (Array.isArray(item) && reachable(item[0])) world.pull(item[0], x, z, number(item[1], 0, 15));
+  });
+  list(k).forEach((item) => {
+    if (!Array.isArray(item) || !reachable(item[0])) return;
+    const damage = number(item[1], 0, player.damageLeft);
+    const dot = number(item[3], 0, player.damageLeft - damage);
+    player.damageLeft -= damage + dot;
+    const type = TYPE_LIST[item[2]] ?? 'kinetic';
+    world.hit(item[0], damage, player.id, { type, dot, players });
+  });
+}
+
 export class Room extends DurableObject {
   players = new Map(); // socket -> jugador
   timer = null;
   loop = null;
   world = null;
 
-  duel = null;
+  party = null; // Deathmatch u Oleada
 
   async fetch(request) {
     const url = new URL(request.url);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('ok'); // ver status()
-    if (url.searchParams.get('mode') === 'dm') return (this.duel ??= new Duel(this.env)).fetch();
+    const mode = url.searchParams.get('mode');
+    if (Object.hasOwn(MODES, mode)) return (this.party ??= new MODES[mode](this.env)).fetch();
     this.world ??= new World(readSystem(request));
     const { 0: client, 1: ws } = new WebSocketPair();
     ws.accept();
@@ -141,35 +167,10 @@ export class Room extends DurableObject {
       player.state = state;
       player.hidden = msg.l === 1;
       player.friend = Object.hasOwn(SIDES, msg.b ?? '') ? msg.b : null;
-      this.applyActions(player, msg);
+      applyActions(this.world, player, msg, this.joined().length);
       const c = Math.round(number(msg.c, 0, 1e12)); // hora de quien envía, para medir cómo varía la señal
       this.broadcast({ t: 's', id: player.id, ...state, f: Math.floor(number(msg.f, 0, 99)), c }, ws);
     }
-  }
-
-  // k: daño [enemigo, cantidad, tipo, daño continuo] · p: rayo tractor [enemigo, distancia] · m: paralizados por el EMP
-  applyActions(player, { k, p, m }) {
-    const { x, z, h } = player.state;
-    if (h === 0) return;
-    const list = (value) => (Array.isArray(value) ? value.slice(0, 60) : []);
-    const reachable = (id) => {
-      const enemy = this.world.enemies[id];
-      return enemy && enemy.hp > 0 && this.world.gap(enemy, { x, z }) < HIT_RANGE;
-    };
-    list(m).forEach((id) => {
-      if (reachable(id)) this.world.disable(id, 300);
-    });
-    list(p).forEach((item) => {
-      if (Array.isArray(item) && reachable(item[0])) this.world.pull(item[0], x, z, number(item[1], 0, 15));
-    });
-    list(k).forEach((item) => {
-      if (!Array.isArray(item) || !reachable(item[0])) return;
-      const damage = number(item[1], 0, player.damageLeft);
-      const dot = number(item[3], 0, player.damageLeft - damage);
-      player.damageLeft -= damage + dot;
-      const type = TYPE_LIST[item[2]] ?? 'kinetic';
-      this.world.hit(item[0], damage, player.id, { type, dot, players: this.joined().length });
-    });
   }
 
   joined() {
@@ -245,22 +246,17 @@ export class Room extends DurableObject {
   }
 }
 
-// Deathmatch: sala de espera, dos equipos, puntos y final. Cada navegador calcula los golpes que da; aquí se revisa quién puede pegarle a
-// quién y se los pasa al que los recibe, que se los descuenta y avisa cuando cae.
-const DUEL = {
-  size: 6, // 3 contra 3
+// ---------- Deathmatch y Oleada ----------
+const PARTY = {
+  size: 6,
   wait: 60, // segundos hasta empezar sin estar llena, si hay al menos 2
-  secs: 300, // lo que dura
-  count: 3500, // cuenta regresiva
-  safe: 2000, // protección al reaparecer
-  credit: 8000, // cuánto dura el mérito del último que le pegó
   idle: 45000
 };
 
-class Duel {
+// La sala de espera y las conexiones. Cada modo agrega begin (empieza), act (un mensaje en plena partida), step y gone (alguien se fue)
+class Party {
   constructor(env) {
-    this.wait = (Number(env.DM_WAIT) || DUEL.wait) * 1000; // DM_WAIT y DM_SECS solo se usan para probar
-    this.length = (Number(env.DM_SECS) || DUEL.secs) * 1000;
+    this.wait = (Number(env.DM_WAIT) || PARTY.wait) * 1000; // DM_WAIT y DM_SECS solo se usan para probar
     this.players = new Map(); // socket -> jugador
     this.timer = null;
     this.reset();
@@ -268,7 +264,6 @@ class Duel {
   reset() {
     this.phase = 'lobby';
     this.deadline = 0;
-    this.score = [0, 0];
     this.roster = [];
   }
   get joined() {
@@ -279,12 +274,12 @@ class Duel {
     const { 0: client, 1: ws } = new WebSocketPair();
     ws.accept();
     const answer = new Response(null, { status: 101, webSocket: client });
-    if (this.phase !== 'lobby' || this.players.size >= DUEL.size) {
+    if (this.phase !== 'lobby' || this.players.size >= PARTY.size) {
       ws.close(CLOSE_FULL, 'Sala ocupada');
       return answer;
     }
     const id = crypto.randomUUID().slice(0, 8);
-    const player = { ws, id, joined: false, alive: true, x: 0, z: 0, k: 0, d: 0, by: null, byAt: 0, safeUntil: 0, lastSeen: Date.now(), windowStart: 0, messages: 0 };
+    const player = { ws, id, joined: false, alive: true, k: 0, d: 0, lastSeen: Date.now(), windowStart: 0, messages: 0 };
     this.players.set(ws, player);
     this.timer ??= setInterval(() => this.tick(), 250);
     ws.addEventListener('message', (event) => this.receive(player, event.data));
@@ -297,7 +292,7 @@ class Duel {
   receive(player, data) {
     const now = Date.now();
     player.lastSeen = now;
-    if (now - player.windowStart > 1000) Object.assign(player, { windowStart: now, messages: 0 });
+    if (now - player.windowStart > 1000) Object.assign(player, { windowStart: now, messages: 0, damageLeft: MAX_DAMAGE_PER_SECOND });
     if (++player.messages > MAX_MESSAGES_PER_SECOND) {
       this.close(player.ws, CLOSE_ABUSE, 'Demasiados mensajes');
       return;
@@ -311,15 +306,10 @@ class Duel {
     }
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'join') this.join(player, msg);
-    else if (this.phase !== 'play' || !player.joined) return;
-    else if (msg.t === 's') this.move(player, msg);
-    else if (msg.t === 'die') this.die(player, msg.w === 1);
-    else if (msg.t === 'up' && !player.alive) {
-      Object.assign(player, { alive: true, by: null, safeUntil: now + DUEL.safe });
-    }
+    else if (this.phase === 'play' && player.joined) this.act(player, msg, now);
+    else if (msg.t === 'go' && this.canRush && player.joined && this.phase === 'lobby' && this.joined.length > 1) this.start();
   }
 
-  // ---------- Sala de espera ----------
   join(player, msg) {
     if (player.joined || this.phase !== 'lobby') return;
     const now = Date.now();
@@ -327,19 +317,19 @@ class Duel {
     const count = this.joined.length;
     // El minuto corre desde que entra el primero. Quien llega sobre la hora alcanza a ver la sala
     this.deadline = count === 1 ? now + this.wait : Math.max(this.deadline, now + 5000);
-    if (count >= DUEL.size) this.start();
+    if (count >= PARTY.size) this.start();
     else this.showLobby();
   }
   showLobby() {
     const list = this.joined.map(({ id, n }) => ({ id, n }));
     const left = Math.max(0, this.deadline - Date.now());
-    this.joined.forEach((player) => this.send(player, { t: 'lobby', id: player.id, size: DUEL.size, left, list }));
+    this.joined.forEach((player) => this.send(player, { t: 'lobby', id: player.id, size: PARTY.size, left, list }));
   }
   tick() {
     const now = Date.now();
-    const limit = now - (this.phase === 'lobby' ? IDLE_MS : DUEL.idle);
+    const limit = now - (this.phase === 'lobby' ? IDLE_MS : PARTY.idle);
     for (const [ws, player] of this.players) if (player.lastSeen < limit) this.close(ws, CLOSE_IDLE, 'Inactivo');
-    if (this.phase === 'play' && now >= this.endAt) this.end();
+    if (this.phase === 'play') this.step(now);
     if (this.phase !== 'lobby' || !this.joined.length || now < this.deadline) return;
     if (this.joined.length >= 2) {
       this.start();
@@ -348,11 +338,75 @@ class Duel {
     this.deadline = now + this.wait; // sigue solo: otro minuto
     this.showLobby();
   }
-
-  // ---------- Partida ----------
   start() {
     for (const [ws, player] of this.players) if (!player.joined) this.close(ws, CLOSE_FULL, 'Sala ocupada');
     this.phase = 'play';
+    this.begin();
+  }
+  finish(message) {
+    this.phase = 'over';
+    this.broadcast({ t: 'over', ...message });
+    for (const ws of [...this.players.keys()]) this.close(ws, 1000, 'Fin');
+  }
+
+  send(player, message) {
+    try {
+      player.ws.send(JSON.stringify(message));
+    } catch {
+      // el evento close de ese socket lo saca de la lista
+    }
+  }
+  broadcast(message, except) {
+    this.joined.forEach((player) => player !== except && this.send(player, message));
+  }
+  close(ws, code, reason) {
+    try {
+      ws.close(code, reason);
+    } catch {}
+    this.leave(ws);
+  }
+  leave(ws) {
+    const player = this.players.get(ws);
+    if (!player) return;
+    this.players.delete(ws);
+    if (this.phase === 'play' && player.joined) {
+      this.broadcast({ t: 'bye', id: player.id });
+      if (this.joined.length) this.gone();
+    } else if (this.phase === 'lobby' && player.joined) this.showLobby();
+    if (this.players.size) return;
+    clearInterval(this.timer);
+    this.timer = null;
+    this.stop?.();
+    this.reset();
+  }
+}
+
+// Deathmatch: dos equipos y puntos. Cada navegador calcula los golpes que da; aquí se revisa quién puede pegarle a quién y se los pasa al
+// que los recibe, que se los descuenta y avisa cuando cae.
+const DUEL = {
+  secs: 180, // lo que dura
+  count: 3500, // cuenta regresiva
+  safe: 2000, // protección al reaparecer
+  credit: 8000 // cuánto dura el mérito del último que le pegó
+};
+
+class Duel extends Party {
+  constructor(env) {
+    super(env);
+    this.length = (Number(env.DM_SECS) || DUEL.secs) * 1000;
+  }
+  act(player, msg, now) {
+    if (msg.t === 's') this.move(player, msg);
+    else if (msg.t === 'die') this.die(player, msg.w === 1);
+    else if (msg.t === 'up' && !player.alive) Object.assign(player, { alive: true, by: null, safeUntil: now + DUEL.safe });
+  }
+  step(now) {
+    if (now >= this.endAt) this.end();
+  }
+  gone() {
+    if (new Set(this.joined.map(({ team }) => team)).size < 2) this.end(true);
+  }
+  begin() {
     this.score = [0, 0];
     this.startAt = Date.now() + DUEL.count;
     this.endAt = this.startAt + this.length;
@@ -362,7 +416,7 @@ class Duel {
       .sort((a, b) => a.order - b.order)
       .map(({ player }) => player);
     const first = Math.random() < 0.5 ? 0 : 1;
-    list.forEach((player, i) => Object.assign(player, { team: (i + first) % 2, slot: Math.floor(i / 2) }));
+    list.forEach((player, i) => Object.assign(player, { team: (i + first) % 2, slot: Math.floor(i / 2), by: null, byAt: 0, safeUntil: 0 }));
     this.roster = list;
     const players = list.map(({ id, team, slot, ship, u, n }) => ({ id, team, slot, ship, u, n }));
     list.forEach((player) => {
@@ -405,44 +459,86 @@ class Duel {
   }
   end(isEarly = false) {
     if (this.phase !== 'play') return;
-    this.phase = 'over';
     const [a, b] = this.score;
     const winner = isEarly ? (this.joined[0]?.team ?? -1) : a === b ? -1 : a > b ? 0 : 1;
     const table = this.roster.map(({ id, n, team, k, d }) => ({ id, n, team, k, d }));
-    this.broadcast({ t: 'over', score: this.score, winner, early: isEarly ? 1 : 0, table });
-    for (const ws of [...this.players.keys()]) this.close(ws, 1000, 'Fin');
-  }
-
-  send(player, message) {
-    try {
-      player.ws.send(JSON.stringify(message));
-    } catch {
-      // el evento close de ese socket lo saca de la lista
-    }
-  }
-  broadcast(message, except) {
-    this.joined.forEach((player) => player !== except && this.send(player, message));
-  }
-  close(ws, code, reason) {
-    try {
-      ws.close(code, reason);
-    } catch {}
-    this.leave(ws);
-  }
-  leave(ws) {
-    const player = this.players.get(ws);
-    if (!player) return;
-    this.players.delete(ws);
-    if (this.phase === 'play' && player.joined) {
-      this.broadcast({ t: 'bye', id: player.id });
-      if (new Set(this.joined.map(({ team }) => team)).size < 2) this.end(true);
-    } else if (this.phase === 'lobby' && player.joined) this.showLobby();
-    if (this.players.size) return;
-    clearInterval(this.timer);
-    this.timer = null;
-    this.reset();
+    this.finish({ score: this.score, winner, early: isEarly ? 1 : 0, table });
   }
 }
+
+// Oleada: todos juntos. Las olas y los enemigos los corre el mundo (startRun, en world.js), igual que en las salas de siempre
+class Waves extends Party {
+  canRush = true; // cualquiera puede empezar sin esperar el minuto
+  begin() {
+    this.world = new World('wave');
+    this.world.ticks = Math.floor((Date.now() - EPOCH) / STEP);
+    this.world.startRun(this.joined.length);
+    this.roster = this.joined;
+    this.roster.forEach((player, slot) => Object.assign(player, { slot, isOut: false, hasPicked: false, state: { x: 0, z: 0, h: 1000 }, hidden: false, damageLeft: MAX_DAMAGE_PER_SECOND }));
+    const players = this.roster.map(({ id, slot, ship, u, n }) => ({ id, slot, ship, u, n }));
+    this.roster.forEach((player) => this.send(player, { t: 'go', id: player.id, slot: player.slot, left: this.world.run.left, now: Date.now(), players }));
+    this.loop = setInterval(() => this.advance(), TICK_MS);
+  }
+  stop() {
+    clearInterval(this.loop);
+    this.loop = null;
+  }
+  act(player, msg) {
+    if (msg.t === 's') {
+      const x = number(msg.x, -2000, 2000);
+      const z = number(msg.z, -2000, 2000);
+      const h = player.alive ? number(msg.h, 0, 1000) : 0;
+      player.state = { x, z, h };
+      player.hidden = msg.l === 1;
+      applyActions(this.world, player, msg, this.joined.length);
+      this.broadcast({ t: 's', id: player.id, x, z, r: number(msg.r, -10, 10), h, l: player.hidden ? 1 : 0, f: Math.floor(number(msg.f, 0, 99)), c: Math.round(number(msg.c, 0, 1e12)) }, player);
+    } else if (msg.t === 'die' && player.alive) {
+      Object.assign(player, { alive: false, isOut: msg.o === 1, d: player.d + 1 });
+      this.broadcast({ t: 'down', who: player.id, o: player.isOut ? 1 : 0 }, player);
+      this.review();
+    } else if (msg.t === 'up') Object.assign(player, { alive: true, isOut: false });
+    else if (msg.t === 'pick') {
+      player.hasPicked = true;
+      this.rush();
+    }
+  }
+  // Cuando ya eligieron todos no se espera más
+  rush() {
+    const { run } = this.world;
+    if (!run.isResting || !this.joined.every(({ hasPicked }) => hasPicked)) return;
+    this.world.hurry();
+    this.broadcast({ t: 'soon', left: run.left });
+  }
+  // Termina cuando no queda nadie en pie ni con vidas
+  review() {
+    if (this.phase !== 'play' || !this.joined.every(({ isOut }) => isOut)) return;
+    this.finish({ n: this.world.run.n, table: this.roster.map(({ id, n, k }) => ({ id, n, k })) });
+  }
+  gone() {
+    this.world.run.players = this.joined.length;
+    this.rush();
+    this.review();
+  }
+  step() {}
+  advance() {
+    if (this.phase !== 'play') return;
+    const { world } = this;
+    const now = Math.floor((Date.now() - EPOCH) / STEP);
+    if (now - world.ticks > MAX_STEPS) world.ticks = now - MAX_STEPS;
+    const targets = this.joined.map(({ id, state, hidden, alive }) => ({ id, x: state.x, z: state.z, active: alive && state.h > 0 && !hidden }));
+    while (world.ticks < now) world.step(targets);
+    const events = world.takeEvents();
+    events.forEach((event) => {
+      if (event.e === 'wave') this.broadcast({ t: 'wave', n: event.n, p: event.p });
+      else if (event.e === 'cleared') this.joined.forEach((player) => (player.hasPicked = false));
+      else if (event.e === 'kill') this.roster.forEach((player) => event.who.includes(player.id) && player.k++);
+    });
+    const v = events.filter(({ e }) => e !== 'wave');
+    const e = world.packChanges();
+    if (e.length || v.length) this.broadcast({ t: 'w', e, g: [], v });
+  }
+}
+const MODES = { dm: Duel, wave: Waves };
 
 // ---------- Cupo gratis ----------
 // Al agotarse el cupo del día, usar un Durable Object da error. El navegador no puede leer por qué falló una conexión, así que se acepta y se
@@ -476,11 +572,12 @@ export default {
     const { searchParams } = new URL(request.url);
     const room = searchParams.get('room') || 'lobby';
     if (!/^[\w-]{1,40}$/.test(room)) return new Response('Sala inválida', { status: 400 });
-    const isDuel = searchParams.get('mode') === 'dm';
+    const mode = searchParams.get('mode');
+    const isParty = Object.hasOwn(MODES, mode ?? '');
     const system = readSystem(request);
-    if (!isDuel && !Object.hasOwn(SYSTEMS, system)) return new Response('Sistema inválido', { status: 400 });
+    if (!isParty && !Object.hasOwn(SYSTEMS, system)) return new Response('Sistema inválido', { status: 400 });
     try {
-      return await env.ROOM.get(env.ROOM.idFromName(isDuel ? `dm/${room}` : `${room}/${system}`)).fetch(request);
+      return await env.ROOM.get(env.ROOM.idFromName(isParty ? `${mode}/${room}` : `${room}/${system}`)).fetch(request);
     } catch (error) {
       return refuse(error);
     }

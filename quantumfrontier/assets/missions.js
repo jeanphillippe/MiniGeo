@@ -431,6 +431,7 @@ Object.defineProperties(
     // ---------- Llevar la cría a su nido ----------
     // Bando que no ataca al jugador. Si les dispara, se defienden unos segundos
     get friend() {
+      if (this.game.arenas?.some(({ isOn }) => isOn)) return null;
       return this.ally && this.game.tick > (this.angryUntil ?? 0) ? this.ally : null;
     },
     // La Reina muere en su capítulo y no vuelve más, salvo que se repita esa pelea. En una sala otros la pueden estar peleando: aquí no se la ve

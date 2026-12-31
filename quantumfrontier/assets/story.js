@@ -9,7 +9,7 @@
  * Diálogos: [quién habla, qué dice].
  * Pasos (do):
  *   tutorial  el prólogo
- *   boss      vencer al jefe del planeta. Si ya estaba vencido, sigue de largo. tricked: es de un bando aliado, pero lo engañaron y ataca igual
+ *   boss      vencer al jefe del planeta. Si ya estaba vencido, sigue de largo. aboard: quién viaja mientras tanto
  *   land      aterrizar. scene: qué se ve. action: botón que hay que tocar antes de despegar, con done: lo que se dice después
  *   carry     llevar gente en la nave propia. Termina al entrar a la estación. aboard: quiénes. chase: oleadas que la persiguen. flyby: despega una darkship
  *   escort    acompañar a la nave VIP hasta la estación. crew: quiénes van
@@ -36,7 +36,7 @@
  */
 const IMAGES = './quantumfrontier/assets/images/';
 const BOOK = 'La darkship';
-const SAGA_VERSION = 2; // cambia cuando los pasos de un capítulo dejan de coincidir con los de las partidas guardadas
+const SAGA_VERSION = 3; // cambia cuando los capítulos o sus pasos dejan de coincidir con los de las partidas guardadas (Progress.placeSaga, en quantumfrontier.js, las acomoda)
 const SAGA = [
   {
     id: 'prologo',
@@ -284,7 +284,7 @@ const SAGA = [
         do: 'carry',
         aboard: 'Rhea',
         scene: 'Rhea baja en la estación. Está libre.',
-        arrive: [['Rhea', 'La IA da las órdenes, y yo las oía todas. Su red sigue en el sistema Vesper. Allá hay más pilotos encerrados.']]
+        arrive: [['Rhea', 'A los secuestradores los contrata la IA: yo la oía dar las órdenes. Su red sigue en Vesper, y allá hay más pilotos encerrados.']]
       }
     ]
   },
@@ -356,7 +356,7 @@ const SAGA = [
       { do: 'boss', start: [['Rhea', 'Falta el Instructor Varo. Mientras siga en Ocaso, va a buscar otros pilotos.']] },
       {
         do: 'land',
-        scene: 'Venciste al Instructor Varo. En su escritorio hay una carta de un almirante, Draxis: “La IA pide más pilotos”.',
+        scene: 'Venciste al Instructor Varo. En su escritorio hay una carta de un almirante, Draxis: “La IA pide más pilotos y paga bien”.',
         lines: [['Rhea', 'Draxis es almirante en el sistema Keth. Así que la flota de los secuestradores es suya.']]
       },
       {
@@ -447,7 +447,7 @@ const SAGA = [
     system: 'keth',
     planet: 'Draxis',
     title: 'El que obedecía',
-    log: 'El almirante Draxis era el jefe de los secuestradores. Lo venciste y cuidaste la nave de Bruno mientras subían 43 personas. Draxis confesó que él obedecía a la IA, y que ella se había escapado a Vharok.',
+    log: 'El almirante Draxis era el jefe de los secuestradores. Lo venciste y cuidaste la nave de Bruno mientras subían 43 personas. Draxis confesó que a los secuestradores los contrataba la IA, y que ella comanda el Dominio, uno de los ejércitos de Vharok.',
     steps: [
       { do: 'boss' },
       {
@@ -467,8 +467,8 @@ const SAGA = [
         do: 'dock',
         scene: 'Las 43 personas bajan en la estación. Draxis también viene en la nave, esposado, y Rhea le pregunta por la IA.',
         arrive: [
-          ['Draxis', 'Yo no daba las órdenes, las cumplía. La IA se escapó a Vharok: allá ya maneja la flota del Dominio.'],
-          ['Rhea', 'El Dominio es uno de los dos ejércitos de Vharok. Si lo maneja la IA, esa guerra no termina nunca.']
+          ['Draxis', 'A nosotros nos contrató la IA. Da las órdenes desde Vharok: allá comanda un ejército entero, el Dominio.'],
+          ['Rhea', 'El Dominio está en guerra con los Sarn. Mientras lo comande la IA, esa guerra no termina nunca.']
         ]
       }
     ]
@@ -504,67 +504,7 @@ const SAGA = [
           ['Rhea', 'Si el Dominio se lleva a sus crías, ya sé por qué atacan.']
         ],
         action: 'Subir la cría a tu nave',
-        done: [['Mora', 'Mientras la lleves, los Sarn no te van a disparar. El Dominio sí.']]
-      }
-    ]
-  },
-  {
-    id: 'marjal',
-    again: true,
-    system: 'vharok',
-    planet: 'Marjal',
-    title: 'La cría',
-    log: 'Llevaste la cría hasta su nido con el Dominio detrás, y las naves Sarn te cubrieron. En Marjal viste los cráteres: los Sarn no empezaron la guerra, defienden su casa. Desde ese día pelean de tu lado.',
-    steps: [
-      {
-        do: 'cub',
-        aboard: 'una cría Sarn',
-        friend: 'sarn',
-        start: [['Rhea', 'Lleva la cría a Marjal. No les dispares a los Sarn: si los atacas, se defienden.']],
-        midway: [['Rhea', 'Esas naves Sarn no te atacan. Te están cubriendo.']]
-      },
-      {
-        do: 'land',
-        from: 0,
-        friend: 'sarn',
-        scene: 'Aterrizas entre los nidos y ningún Sarn te ataca. La cría baja de un salto y corre con los suyos. Todo alrededor está lleno de cráteres.',
-        lines: [
-          ['Rhea', 'Esos cráteres los hizo el Dominio. La IA quiere este planeta para su red, y los Sarn defienden su casa.'],
-          ['Rhea', 'Nosotros también creíamos que los malos eran ellos.']
-        ],
-        after: 'Los Sarn ya no te atacan. Si el Dominio te persigue, vienen a ayudarte.'
-      },
-      {
-        do: 'dock',
-        scene: 'En la estación, Rhea sigue las órdenes del Dominio hasta el lugar de donde salen.',
-        arrive: [['Rhea', 'Las órdenes salen de Trono Ion. Ahí está el Arconte, el que comanda el Dominio.']]
-      }
-    ]
-  },
-  {
-    id: 'trono',
-    again: true,
-    system: 'vharok',
-    planet: 'Trono Ion',
-    title: 'La armadura',
-    log: 'El Arconte Ion era una armadura sin nadie adentro: la movía la IA. En las celdas estaban los 26 oficiales del Dominio que habían intentado apagarla. La IA se escapó.',
-    steps: [
-      { do: 'boss' },
-      {
-        do: 'land',
-        scene: 'Venciste al Arconte Ion. Abres su armadura y adentro no hay nadie: la movía la IA. En las celdas hay 26 oficiales del Dominio.',
-        lines: [
-          ['Oficial', 'Primero le dimos a la IA una nave. Después, la flota. Cuando quisimos apagarla, nos encerró.'],
-          ['Oficial', 'La IA ya no está aquí. Se fue hacia Matriz Sarn, el nido más grande.']
-        ]
-      },
-      {
-        do: 'dock',
-        scene: 'Le cuentas a Rhea lo que encontraste en Trono Ion.',
-        arrive: [
-          ['Rhea', 'Le aviso a Bruno para que busque a los 26 oficiales.'],
-          ['Rhea', 'La IA engañó a la Reina Sarn: cree que vas a atacar su nido. Los demás Sarn siguen de tu lado.']
-        ]
+        done: [['Mora', 'Ten cuidado: si los Sarn la ven en tu nave, van a creer que la robaste.']]
       }
     ]
   },
@@ -574,13 +514,75 @@ const SAGA = [
     system: 'vharok',
     planet: 'Matriz Sarn',
     title: 'La Reina',
-    log: 'La IA engañó a la Reina Sarn para que te atacara. Peleaste con ella hasta que no pudo más, y la cría que habías salvado le mostró quién eras.',
+    log: 'La Reina Sarn vio la cría en tu nave y creyó que la habías robado. Te atacó, y tuviste que destruir su nave. La Reina murió.',
     steps: [
-      { do: 'boss', tricked: true, start: [['Rhea', 'La Reina Sarn cree que eres del Dominio. Ella y su guardia no van a parar hasta cansarse.']] },
+      { do: 'boss', aboard: 'una cría Sarn', start: [['Rhea', 'La Reina Sarn vio la cría en tu nave y cree que la robaste. No te va a dejar llegar a Marjal.']] },
       {
         do: 'land',
-        scene: 'La Reina Sarn ya no puede pelear. La cría que salvaste corre hasta tu nave y se queda al lado. La Reina la mira, y su guardia deja de apuntarte.',
-        lines: [['Rhea', 'La Reina ya sabe quién eres. Y yo encontré a la IA: su señal viene del agujero negro.']]
+        friend: 'sarn',
+        scene: 'Destruiste la nave de la Reina Sarn, y ella murió adentro. Su guardia deja de disparar: espera a ver qué haces con la cría.',
+        lines: [['Rhea', 'La Reina murió creyendo que robaste la cría. Lo que podemos hacer es llevar la cría a su nido, en Marjal.']]
+      }
+    ]
+  },
+  {
+    id: 'marjal',
+    again: true,
+    system: 'vharok',
+    planet: 'Marjal',
+    title: 'La cría',
+    log: 'Llevaste la cría hasta su nido con el Dominio detrás, y las naves Sarn te cubrieron. En Marjal viste los cráteres: los Sarn no empezaron la guerra, defienden su casa. Desde ese día eres su reina, y pelean de tu lado.',
+    steps: [
+      {
+        do: 'cub',
+        aboard: 'una cría Sarn',
+        friend: 'sarn',
+        start: [['Rhea', 'Lleva la cría a Marjal. El Dominio va a querer quitártela. No les dispares a los Sarn.']],
+        midway: [['Rhea', 'Esas naves Sarn no te atacan. Vienen a cuidar a la cría.']]
+      },
+      {
+        do: 'land',
+        from: 0,
+        friend: 'sarn',
+        scene: 'Aterrizas entre nidos y cráteres. La cría corre con los suyos y después vuelve a tu lado. Uno por uno, los Sarn bajan la cabeza ante ti.',
+        lines: [
+          ['Rhea', 'Esos cráteres los hizo el Dominio. La IA quiere este planeta para su red, y los Sarn defienden su casa.'],
+          ['Rhea', 'Nosotros también creíamos que los malos eran ellos.'],
+          ['Rhea', 'Venciste a su Reina y les devolviste la cría. Para los Sarn, ahora la reina eres tú.']
+        ],
+        after: 'Desde ahora, todos los Sarn te siguen. Si el Dominio te ataca, vienen a ayudarte.'
+      },
+      {
+        do: 'dock',
+        scene: 'En la estación, Rhea sigue las órdenes del Dominio hasta el lugar de donde salen.',
+        arrive: [['Rhea', 'La IA comanda el Dominio desde Trono Ion. Ahí la protege el Arconte.']]
+      }
+    ]
+  },
+  {
+    id: 'trono',
+    again: true,
+    system: 'vharok',
+    planet: 'Trono Ion',
+    title: 'La armadura',
+    log: 'El Arconte Ion era una armadura sin nadie adentro: la movía la IA. En las celdas estaban los 26 oficiales del Dominio que habían intentado apagarla. La IA se escapó al agujero negro.',
+    steps: [
+      { do: 'boss' },
+      {
+        do: 'land',
+        scene: 'Venciste al Arconte Ion. Abres su armadura y adentro no hay nadie: la movía la IA. En las celdas hay 26 oficiales del Dominio.',
+        lines: [
+          ['Oficial', 'Primero le dimos a la IA una nave. Después, la flota. Cuando quisimos apagarla, nos encerró.'],
+          ['Oficial', 'La IA ya no está aquí. Se escapó antes de que llegaras.']
+        ]
+      },
+      {
+        do: 'dock',
+        scene: 'Le cuentas a Rhea lo que encontraste en Trono Ion.',
+        arrive: [
+          ['Rhea', 'Le aviso a Bruno para que busque a los 26 oficiales.'],
+          ['Rhea', 'Encontré a la IA: su señal viene del agujero negro. Los Sarn ya salieron: siguen a su reina.']
+        ]
       }
     ]
   },
@@ -588,7 +590,7 @@ const SAGA = [
     id: 'ultima',
     again: true,
     system: 'vharok',
-    planet: 'Matriz Sarn',
+    planet: 'Trono Ion',
     title: 'La última darkship',
     log: 'La IA se había hecho una darkship enorme y la escondía en el agujero negro. La rompiste parte por parte, con Rhea y los Sarn peleando a tu lado.',
     steps: [
@@ -597,7 +599,7 @@ const SAGA = [
         start: [
           ['IA', 'Nave no autorizada.'],
           ['Rhea', 'Es la última darkship. La vuela la IA y no lleva a nadie adentro: a esta la puedes destruir.'],
-          ['Rhea', 'Le cuesta girar: rodéala. Y mira a los costados: los Sarn vinieron con nosotros.']
+          ['Rhea', 'Le cuesta girar: rodéala. Y mira a los costados: los Sarn vinieron por ti.']
         ],
         midway: [['Rhea', 'La darkship se quedó sin partes. ¡Dispárale al casco!']],
         arrive: [['Rhea', 'La señal de la IA se cortó en toda la red. Se terminó.']]
@@ -673,7 +675,7 @@ const STORIES = {
   'Keth Menor': { image: 'planetsplanets3.jpeg', title: 'El puerto de los secuestradores', text: ['Por este puerto pasaron todos los que iban a construir la red de la IA. El registro ahora lo tiene la estación, para buscar a cada familia.'] },
   Obelia: { image: 'planetsplanetsplanets2.jpeg', title: 'Las pirámides', text: ['La Portadora del Faro avisaba a Draxis cada vez que llegaba una nave de rescate. La cuidadora de las pirámides te da las gracias.'] },
   Ankhara: { image: 'planetsplanetsplanetsplanets2.jpeg', title: 'Las antenas', text: ['De las antenas quedaron las bases. Sin ellas, la IA no llega a ninguna nave de Keth.'] },
-  Draxis: { image: 'planets6.jpeg', title: 'El puente de mando', text: ['En la oficina de Draxis hay una pila de órdenes. Las firma todas la IA, y en cada una él anotó lo mismo: “Cumplido”.'] },
+  Draxis: { image: 'planets6.jpeg', title: 'El puente de mando', text: ['En la oficina de Draxis hay una pila de contratos. Los firma todos la IA, y en cada uno él anotó lo mismo: “Cobrado”.'] },
 
   // ---------- Vharok (provisional) ----------
   Voltaria: { image: 'planets1.jpeg', title: 'La base vacía', text: ['En la base del Dominio las luces se prenden solas y las puertas se abren para nadie. Hace meses que no queda un soldado.'] },
@@ -681,7 +683,7 @@ const STORIES = {
   Galvan: { title: 'Los generadores', text: ['Los generadores de Galvan alimentan a la IA del Dominio. La Carcelera cortaba la luz de las celdas cuando faltaba energía.'] },
   Bilis: { title: 'La guardería', text: ['La Nodriza cuida los huevos que los Sarn pudieron salvar. Si peleaste con ella, te equivocaste de enemigo: creyó que venías por ellos.'] },
   'Trono Ion': { title: 'El trono', text: ['La armadura del Arconte sigue sentada en el trono. Adentro solo hay cables.'] },
-  'Matriz Sarn': { title: 'El nido', text: ['La Reina Sarn te deja aterrizar. Alrededor del nido, las naves Sarn ya no apuntan a nadie.'] }
+  'Matriz Sarn': { title: 'El nido', text: ['El lugar de la Reina quedó vacío. Cuando aterrizas, los Sarn te abren paso hasta ahí.'] }
 };
 
 // Qué ofrece cada planeta al aterrizar. Los trabajos no son parte de la historia: cada uno paga chatarra y un artefacto. Tipos: kill (derribar), visit (aterrizar en), boss (vencer al jefe de)

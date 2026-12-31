@@ -933,8 +933,9 @@ class Saga {
   }
 
   // ---------- Vencer al jefe ----------
-  start_boss({ start }) {
+  start_boss({ start, aboard = null }) {
     const { planet } = this.chapter;
+    this.aboard = aboard;
     if (this.game.progress.conquered.includes(planet)) {
       this.next();
       return;

@@ -1056,19 +1056,30 @@ class Progress {
     progress.conquered = names(data.conquered);
     // Las partidas anteriores empiezan la historia nueva desde el principio, con todo lo que ya tenían
     const chapter = number(data.saga?.chapter, SAGA.length);
-    const place = (index, step) => number(step, (SAGA[index]?.steps.length ?? 1) - 1);
-    progress.saga = { chapter, step: place(chapter, data.saga?.step), version: SAGA_VERSION, back: null, again: names(data.saga?.again) };
+    const place = (index, saved) => {
+      const spot = Progress.placeSaga(index, number(saved, 20), data.saga?.version);
+      return { ...spot, step: Math.min(spot.step, (SAGA[spot.chapter]?.steps.length ?? 1) - 1) };
+    };
+    progress.saga = { ...place(chapter, data.saga?.step), version: SAGA_VERSION, back: null, again: names(data.saga?.again) };
     const { back } = data.saga ?? {};
     if (back && Number.isFinite(back.chapter)) {
       const from = number(back.chapter, SAGA.length);
-      progress.saga.back = { chapter: from, step: place(from, back.step) };
+      progress.saga.back = place(from, back.step);
     }
-    // Cambiaron los pasos de los capítulos desde Vesper: el que estaba a medias empieza de nuevo
-    if (data.saga?.version !== SAGA_VERSION && chapter >= SAGA.findIndex(({ again }) => again)) progress.saga.step = 0;
     if (data.mission && Progress.findMission(data.mission)) {
       progress.mission = { id: data.mission.id, planet: data.mission.planet, done: number(data.mission.done, 1000) };
     }
     return progress;
+  }
+  // Acomoda la historia de una partida guardada con el orden de antes: la Reina iba después de Trono Ion y ahora va antes que la cría.
+  // Quien ya devolvió la cría sigue adelante, sin volver a pelear con la Reina
+  static placeSaga(chapter, step, version) {
+    if (version === SAGA_VERSION) return { chapter, step };
+    // Antes de la versión 2 cambiaron los pasos de los capítulos desde Vesper: el que estaba a medias empieza de nuevo
+    if (version !== 2 && chapter >= SAGA.findIndex(({ again }) => again)) step = 0;
+    const cub = SAGA.findIndex(({ id }) => id === 'matriz'); // el lugar que tenía la cría
+    if (chapter === cub) return step === 2 ? { chapter: cub + 1, step } : { chapter, step: 0 };
+    return chapter === cub + 1 || chapter === cub + 2 ? { chapter: chapter + 1, step: 0 } : { chapter, step };
   }
   save() {
     if (Progress.isTest) return;

@@ -42,7 +42,7 @@ const LAST_PARTS = [
   { id: 'engine', name: 'Motor', at: [0, -2.9], loses: 'charge', gains: 'jumps' }
 ];
 // Sarn aliados: cuántos vienen, cuánto se quedan, cuánto descansan (en pasos) y qué parte de la vida saca cada disparo
-const HELP = { count: 3, stay: 1200, rest: 1800, bite: 0.012, boss: 0.0004 };
+const HELP = { count: 5, stay: 30 * 60, rest: 3 * 60 * 60, bite: 0.012, boss: 0.0004 };
 const LAST_POD = { ...IA_SHIP, scale: 0.5, panelCount: 4, spikes: 7, core: 1.6 };
 
 Object.defineProperties(
@@ -431,16 +431,9 @@ Object.defineProperties(
     // ---------- Llevar la cría a su nido ----------
     // Bando que no ataca al jugador. Si les dispara, se defienden unos segundos
     get friend() {
-      const { ally, step, game } = this;
-      if (!ally || game.tick <= (this.angryUntil ?? 0)) return null;
-      // A la Reina la engañaron: ella y su guardia pelean aunque los demás Sarn sean aliados
-      if (step?.tricked) {
-        const planet = this.planet();
-        if (game.world.gap(planet, this.here) < planet.config.radius + 320) return null;
-      }
-      return ally;
+      return this.ally && this.game.tick > (this.angryUntil ?? 0) ? this.ally : null;
     },
-    // Después de devolver la cría, los Sarn quedan de aliados para siempre
+    // Después de devolver la cría, los Sarn toman al jugador como su reina y quedan de aliados por el resto del juego. La Reina muere antes
     get isAllied() {
       if (this.game.world.id !== 'vharok') return false;
       const at = SAGA.findIndex(({ id }) => id === 'marjal');
@@ -469,8 +462,7 @@ Object.defineProperties(
     // Dónde se puede aterrizar sin haber vencido a nadie
     isGuest(name) {
       if (this.step?.friend && name === this.chapter.planet && this.step.do === 'land') return true;
-      const hasBoss = SAGA.some(({ planet, steps }) => planet === name && steps.some((step) => step.do === 'boss'));
-      return this.isAllied && !hasBoss && this.planet(name)?.config.side === 'sarn';
+      return this.isAllied && this.planet(name)?.config.side === 'sarn';
     },
     start_cub({ aboard, start }) {
       this.aboard = aboard;

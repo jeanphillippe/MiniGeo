@@ -349,7 +349,7 @@
     vharok: {
       name: 'Vharok',
       detail: 'Dos ejércitos en guerra',
-      levels: [62, 68, 80, 80, 78, 100],
+      levels: [62, 68, 80, 80, 100, 75],
       half: 2000,
       chart: [[0.58, 0.13], [0.91, 0.6]],
       needs: ['keth'],

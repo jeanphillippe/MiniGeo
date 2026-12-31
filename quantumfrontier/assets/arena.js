@@ -673,6 +673,7 @@ class ArenaMode {
     game.enterWorld(Progress.load(this.saved));
     game.chat.start();
     game.net.start();
+    if (game.test.isOn) game.test.check(); // pudo apagarse durante la partida
   }
   burst(position) {
     this.game.versus.burst(position);

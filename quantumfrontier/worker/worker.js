@@ -91,10 +91,11 @@ export class Room extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (request.headers.get('Upgrade') !== 'websocket') return this.testMode(request); // ver status()
+    if (request.headers.get('Upgrade') !== 'websocket') return this.internal(request, url);
     const mode = url.searchParams.get('mode');
     if (Object.hasOwn(MODES, mode)) return (this.party ??= new MODES[mode](this.env)).fetch();
     this.world ??= new World(readSystem(request));
+    this.name = roomName(url);
     const { 0: client, 1: ws } = new WebSocketPair();
     ws.accept();
     if (this.players.size >= (this.hasMate(request) ? MAX_WITH_GROUP : MAX_PLAYERS)) {
@@ -127,14 +128,43 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // QF TEST MODE: hasta cuándo está encendido. Solo lo usa la sala 'estado'. Contesta cuántos milisegundos le quedan
-  async testMode(request) {
-    this.testUntil ??= (await this.ctx.storage.get('test')) ?? 0;
+  // ---------- QF TEST MODE ----------
+  // Pedidos de adentro del servidor: desde afuera solo se llega aquí por status(). La sala 'estado' guarda hasta cuándo está encendido y en qué
+  // salas hay gente probando, para avisarles al apagarlo. Contesta cuántos milisegundos le quedan
+  async internal(request, { pathname }) {
+    if (pathname === '/over') {
+      this.endTest();
+      return Response.json({});
+    }
+    const { storage } = this.ctx;
+    this.testUntil ??= (await storage.get('test')) ?? 0;
+    this.testRooms ??= new Set((await storage.get('rooms')) ?? []);
     if (request.method === 'POST') {
-      this.testUntil = (await request.json()).on ? Date.now() + TEST_MS : 0;
-      await this.ctx.storage.put('test', this.testUntil);
+      const { on, room } = await request.json();
+      if (room) this.testRooms.add(room);
+      else this.testUntil = on ? Date.now() + TEST_MS : 0;
+      const rooms = [...this.testRooms];
+      if (!room && !on) this.testRooms.clear();
+      await storage.put({ test: this.testUntil, rooms: [...this.testRooms] });
+      if (!room && !on) await Promise.allSettled(rooms.map((name) => ask(this.env, name, '/over')));
     }
     return Response.json({ test: Math.max(0, this.testUntil - Date.now()) });
+  }
+  // Entró el primero que está probando: la sala se anota. Si mientras tanto se apagó, se entera ahora
+  async enlist() {
+    if (this.isListed) return;
+    this.isListed = true;
+    try {
+      const { test } = await (await ask(this.env, 'estado', '/', { room: this.name })).json();
+      if (!test) this.endTest();
+    } catch {
+      this.isListed = false; // se vuelve a intentar con el próximo mensaje
+    }
+  }
+  endTest() {
+    this.isListed = false;
+    this.players.forEach((player) => (player.isOpen = false));
+    this.broadcast({ t: 'test' });
   }
 
   hasMate(request) {
@@ -187,6 +217,7 @@ export class Room extends DurableObject {
         })
       );
       this.broadcast({ t: 'join', p: this.describe(player) }, ws);
+      if (player.isOpen) this.enlist();
     } else if (msg.t === 'me' && player.joined) {
       // Nombre e id del chat, para mostrar sobre la nave y reconocer al grupo
       player.user = cleanUser(msg.u);
@@ -201,6 +232,7 @@ export class Room extends DurableObject {
       player.state = state;
       player.hidden = msg.l === 1;
       player.isOpen = msg.v === 1;
+      if (player.isOpen) this.enlist();
       player.friend = Object.hasOwn(SIDES, msg.b ?? '') ? msg.b : null;
       applyActions(this.world, player, msg, this.joined().length);
       const find = (id) => this.joined().find((other) => other.id === id);
@@ -611,23 +643,27 @@ function refuse(error) {
 // Con POST { key, on } se enciende o se apaga el modo de prueba
 async function status(env, request) {
   const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
-  const change = { method: 'GET' };
+  let change = null;
   if (request.method === 'POST') {
     const { key, on } = await request.json().catch(() => ({}));
     if (!isAllowed(env, request) || typeof key !== 'string' || key.length > 100 || secretOf(key) !== ADMIN_KEY) {
       return Response.json({ error: 'Clave' }, { status: 403, headers });
     }
-    Object.assign(change, { method: 'POST', body: JSON.stringify({ on: on === true }) });
+    change = { on: on === true };
   }
   let answer = {};
   let quota = false;
   try {
-    answer = await (await env.ROOM.get(env.ROOM.idFromName('estado')).fetch(new Request(request.url, change))).json();
+    answer = await (await ask(env, 'estado', '/', change)).json();
   } catch (error) {
     quota = isQuota(error);
   }
   return Response.json({ game: 'Quantum Frontier', quota, ...answer }, { headers });
 }
+// De un Durable Object a otro
+const ask = (env, name, path, body = null) =>
+  env.ROOM.get(env.ROOM.idFromName(name)).fetch(new Request(`https://interno${path}`, body ? { method: 'POST', body: JSON.stringify(body) } : {}));
+const roomName = ({ searchParams }) => `${searchParams.get('room') || 'lobby'}/${searchParams.get('system') || 'helios'}`;
 const isAllowed = (env, request) =>
   env.ALLOWED_ORIGINS.split(',')
     .map((origin) => origin.trim())
@@ -647,7 +683,7 @@ export default {
     const system = readSystem(request);
     if (!isParty && !Object.hasOwn(SYSTEMS, system)) return new Response('Sistema inválido', { status: 400 });
     try {
-      return await env.ROOM.get(env.ROOM.idFromName(isParty ? `${mode}/${room}` : `${room}/${system}`)).fetch(request);
+      return await env.ROOM.get(env.ROOM.idFromName(isParty ? `${mode}/${room}` : roomName(new URL(request.url)))).fetch(request);
     } catch (error) {
       return refuse(error);
     }

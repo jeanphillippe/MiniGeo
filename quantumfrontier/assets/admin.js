@@ -204,9 +204,10 @@ class AdminMode {
     const { button, note } = this.testBox;
     button.disabled = true;
     note.textContent = 'Un momento…';
-    const problem = await test.set(!test.isActive, this.key);
+    const wasActive = test.isActive;
+    const problem = await test.set(!wasActive, this.key);
     button.disabled = false;
-    this.showTest(problem);
+    this.showTest(problem ?? (wasActive ? 'Apagado. A los que estaban probando les sale un aviso y vuelven al menú.' : ''));
   }
   // Del modo admin a la partida de prueba, con la misma nave
   joinTest() {
@@ -484,6 +485,7 @@ class TestMode {
     this.until = 0; // hasta cuándo está encendido, en la hora de este navegador
     this.askedAt = -Infinity;
     setTimeout(() => this.check());
+    setInterval(() => this.review(), 1000);
   }
   get left() {
     return Math.max(0, this.until - Date.now());
@@ -558,6 +560,30 @@ class TestMode {
     this.isOn = Progress.isTest = true;
     this.game.beginPlay(TestMode.progress(ship));
     this.game.showNotification('Modo de prueba: nada de esto se guarda', true);
+  }
+  // Lo apagaron: el servidor avisa a todas las salas
+  stop() {
+    this.until = 0;
+    this.review();
+  }
+  // Si ya no está encendido, saca de la prueba y lo avisa. También cuando se cumple el tiempo. En pleno Deathmatch, Oleada, salto entre sistemas o
+  // modo admin espera a que termine
+  review() {
+    const { game } = this;
+    if (!this.isOn || this.isActive || game.duel.isOn || game.admin.isOn || game.warp) return;
+    game.arenas.forEach((arena) => arena.ws && arena.leave()); // estaba en la sala de espera
+    game.closeScreens();
+    document.getElementById('dialogueSystem').classList.add('hidden');
+    document.getElementById('duelScreen').classList.add('hidden');
+    game.clearObjects();
+    game.gameStarted = false;
+    game.isGameOver = false;
+    game.landingState = 'none';
+    game.landingTarget = null;
+    game.openMenu();
+    document.getElementById('testOverNote').textContent = Progress.load() ? 'Tu partida está tal como la dejaste.' : 'Ya puedes empezar tu propia partida.';
+    document.getElementById('testOver').classList.remove('hidden');
+    document.getElementById('testOverBtn').focus();
   }
   // Al volver al menú
   reset() {

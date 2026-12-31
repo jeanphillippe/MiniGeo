@@ -373,6 +373,7 @@ class NetClient {
     else if (msg.t === 'stun') this.game.versus.stun(msg.from);
     else if (msg.t === 'pull') this.game.versus.pull(msg);
     else if (msg.t === 'fell') this.game.versus.tell(msg);
+    else if (msg.t === 'test') this.game.test.stop();
     else if (msg.t === 'c') {
       this.game.chat.nudge();
     } else if (msg.t === 'bye') {
@@ -3287,17 +3288,8 @@ class SpaceShooter {
       this.saga.retry();
       this.setInitialWaypoint();
     });
-    on('backToMenuBtn', () => {
-      document.getElementById('gameOver').classList.add('hidden');
-      document.getElementById('intro').classList.remove('hidden');
-      this.net.disconnect();
-      this.chat.stop();
-      this.saga.clear();
-      this.saga.radio.clear();
-      this.admin.reset();
-      this.test.reset();
-      this.updateMenu();
-    });
+    on('backToMenuBtn', () => this.openMenu());
+    on('testOverBtn', () => document.getElementById('testOver').classList.add('hidden'));
     document.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return; // escribiendo en el chat
       if (this.swap.isOpen && this.swap.key(e.code)) {
@@ -3406,6 +3398,18 @@ class SpaceShooter {
     await this.test.refresh();
     this.isEntering = false;
     return true;
+  }
+  // Desde cualquier parte del juego
+  openMenu() {
+    document.getElementById('gameOver').classList.add('hidden');
+    document.getElementById('intro').classList.remove('hidden');
+    this.net.disconnect();
+    this.chat.stop();
+    this.saga.clear();
+    this.saga.radio.clear();
+    this.admin.reset();
+    this.test.reset();
+    this.updateMenu();
   }
   leaveMenu() {
     document.getElementById('intro').classList.add('hidden');

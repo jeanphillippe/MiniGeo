@@ -234,7 +234,7 @@
         pointer-events: none;
       }
       /* En el menú se ve el espacio, sin los controles */
-      #gameContainer:has(#intro:not(.hidden)) > :not(canvas, #intro, #soundPanel) {
+      #gameContainer:has(#intro:not(.hidden)) > :not(canvas, #intro, #soundPanel, #testOver) {
         visibility: hidden;
       }
       .panel {
@@ -308,6 +308,13 @@
         font-size: 1.6rem;
         font-weight: 700;
         color: var(--gold);
+      }
+      #testOver {
+        z-index: 1100;
+        background: rgb(2 8 14 / 0.94);
+      }
+      #testOver .big-btn {
+        margin-top: 12px;
       }
       #deathCause {
         color: #ff9aa4;
@@ -4180,6 +4187,14 @@
         <button id="backToMenuBtn" class="big-btn">Menú principal</button>
       </div>
 
+      <!-- Se apagó el modo de prueba (TestMode, en admin.js). Sale sobre el menú -->
+      <div id="testOver" class="screen hidden" role="alertdialog" aria-labelledby="testOverTitle" aria-describedby="testOverNote">
+        <h1 id="testOverTitle">Terminó la prueba</h1>
+        <p>Se apagó el modo de prueba para todos.</p>
+        <p id="testOverNote"></p>
+        <button id="testOverBtn" class="big-btn primary">Ir al menú</button>
+      </div>
+
       <div id="starMap" class="screen hidden" role="dialog" aria-label="Mapa estelar">
         <canvas id="starCanvas"></canvas>
         <div id="starTabs">
@@ -4256,27 +4271,27 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=39"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=39"></script>
-    <script src="./quantumfrontier/assets/art.js?v=39"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=39"></script>
-    <script src="./quantumfrontier/assets/story.js?v=39"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=39"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=39"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=39"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=39"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=39"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=39"></script>
-    <script src="./quantumfrontier/assets/arena.js?v=39"></script>
-    <script src="./quantumfrontier/assets/waves.js?v=39"></script>
-    <script src="./quantumfrontier/assets/admin.js?v=39"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=39"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=39"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=39"></script>
-    <script src="./quantumfrontier/assets/music.js?v=39"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=39"></script>
-    <script src="./quantumfrontier/assets/hangar.js?v=39"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=39"></script>
-    <script src="./quantumfrontier/assets/install.js?v=39"></script>
+    <script src="./quantumfrontier/assets/world.js?v=40"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=40"></script>
+    <script src="./quantumfrontier/assets/art.js?v=40"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=40"></script>
+    <script src="./quantumfrontier/assets/story.js?v=40"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=40"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=40"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=40"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=40"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=40"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=40"></script>
+    <script src="./quantumfrontier/assets/arena.js?v=40"></script>
+    <script src="./quantumfrontier/assets/waves.js?v=40"></script>
+    <script src="./quantumfrontier/assets/admin.js?v=40"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=40"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=40"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=40"></script>
+    <script src="./quantumfrontier/assets/music.js?v=40"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=40"></script>
+    <script src="./quantumfrontier/assets/hangar.js?v=40"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=40"></script>
+    <script src="./quantumfrontier/assets/install.js?v=40"></script>
   </body>
 </html>

@@ -282,7 +282,7 @@ class AudioManager {
     if (isFlying) game.planets.forEach((body) => body.sun && (heat = Math.max(heat, 1 - game.gapTo(body) / (body.config.radius * 2.6))));
     if (isFlying) game.holes.forEach((hole) => (heat = Math.max(heat, 0.85 - game.gapTo(hole) / (hole.config.radius * 7))));
     this.setLoop('star', Math.max(0, heat) ** 1.5 * 0.5, 300 + Math.max(0, heat) * 2600);
-    const place = AMBIENCE[game.world.id];
+    const place = AMBIENCE[game.world.tune];
     this.setLoop('wind', game.warp ? 0 : place.wind[1] * (isFlying ? 0.085 : 0.05), place.wind[0], 1, 1);
     if (isFlying && now > (this.nextFar ?? now + 4000)) {
       const [least, most] = place.every;
@@ -338,7 +338,7 @@ class Director {
   }
   // La primera música, apenas se toca la pantalla
   async begin() {
-    await this.enter(this.game.world.id, this.game.gameStarted ? 'calm' : 'title');
+    await this.enter(this.game.world.tune, this.game.gameStarted ? 'calm' : 'title');
   }
   async enter(id, moment) {
     this.system = id;
@@ -366,11 +366,11 @@ class Director {
   update(now) {
     const { game, score } = this;
     const theme = score.themes[this.system];
-    if (this.system === null && now > this.retryAt) this.enter(game.world.id, 'calm');
+    if (this.system === null && now > this.retryAt) this.enter(game.world.tune, 'calm');
     if (!theme || !score.theme) return;
     // Al llegar a otro sistema empieza su tema, con la nave saliendo del túnel
-    if (game.world.id !== this.system) {
-      this.enter(game.world.id, 'warp');
+    if (game.world.tune !== this.system) {
+      this.enter(game.world.tune, 'warp');
       return;
     }
     const moment = this.choose(now);

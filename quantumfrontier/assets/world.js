@@ -406,10 +406,43 @@
   const systemOf = (planetName) =>
     Object.keys(SYSTEMS).find((id) => SYSTEMS[id].planets.some((item) => item.name === planetName));
 
+  // Mapas de los modos entre jugadores: no salen en el mapa estelar. Sin soles ni planetas; la estación queda del otro lado de las paredes
+  // walls: tramos [x1, z1, x2, z2] que destruyen al tocarlos. spawns: dónde sale cada equipo. like: de qué sistema toma la música
+  const box = (w, h) => [[-w, -h, w, -h], [w, -h, w, h], [w, h, -w, h], [-w, h, -w, -h]];
+  const ARENAS = {
+    dm: {
+      name: 'Arena',
+      detail: 'Dos equipos',
+      like: 'keth',
+      levels: [56],
+      half: 700,
+      suns: [],
+      planets: [],
+      station: [690, Math.PI / 2],
+      size: { half: [230, 250] },
+      walls: [
+        ...box(230, 250),
+        // Iguales para los dos equipos: cada tramo tiene su reflejo del otro lado
+        [-110, -90, -110, 20],
+        [110, 90, 110, -20],
+        [-40, -150, 50, -150],
+        [40, 150, -50, 150],
+        [-45, -35, 45, 35],
+        [-190, 110, -130, 110],
+        [190, -110, 130, -110]
+      ],
+      spawns: [
+        [[0, -215], [-70, -215], [70, -215]],
+        [[0, 215], [70, 215], [-70, 215]]
+      ]
+    }
+  };
+
   class World {
     constructor(systemId = 'helios') {
-      this.id = Object.hasOwn(SYSTEMS, systemId) ? systemId : 'helios';
-      this.system = SYSTEMS[this.id];
+      this.id = Object.hasOwn(SYSTEMS, systemId) || Object.hasOwn(ARENAS, systemId) ? systemId : 'helios';
+      this.system = SYSTEMS[this.id] ?? ARENAS[this.id];
+      this.tune = this.system.like ?? this.id; // de qué sistema es la música
       this.half = this.system.half;
       this.ticks = 0;
       this.events = [];
@@ -1388,6 +1421,7 @@
   globalThis.QFWorld = {
     World,
     SYSTEMS,
+    ARENAS,
     STATION,
     SUNS,
     SIDES,

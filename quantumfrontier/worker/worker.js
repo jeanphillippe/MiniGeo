@@ -1,5 +1,6 @@
 // Servidor multijugador de Quantum Frontier.
-// Un Durable Object por sala y sistema solar: reenvía las naves y controla la vida de los enemigos y jefes.
+// Un Durable Object por sala y sistema solar: reenvía las naves y controla la vida de los enemigos y jefes (Room).
+// Las salas del Deathmatch usan la misma clase, con su propia lógica (Duel).
 import { DurableObject } from 'cloudflare:workers';
 import '../assets/world.js'; // el mismo mundo que usa el juego en modo solo
 
@@ -21,8 +22,14 @@ const MAX_MESSAGE_LENGTH = 2500;
 const CLOSE_IDLE = 4000;
 const CLOSE_FULL = 4001;
 const CLOSE_ABUSE = 4002;
+const CLOSE_QUOTA = 4003; // se terminó el cupo gratis del día
+const CLOSE_ERROR = 4004;
 
 const number = (value, min, max) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : 0);
+
+const cleanUser = (value) => (/^qf_[a-f0-9]{8,40}$/.test(value) ? value : '');
+const cleanName = (value) => (typeof value === 'string' ? value.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 20) : '');
+const cleanShip = (value) => (/^[a-z]{1,20}$/.test(value) ? value : 'player');
 
 const readSystem = (request) => new URL(request.url).searchParams.get('system') || 'helios';
 
@@ -32,7 +39,12 @@ export class Room extends DurableObject {
   loop = null;
   world = null;
 
+  duel = null;
+
   async fetch(request) {
+    const url = new URL(request.url);
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('ok'); // ver status()
+    if (url.searchParams.get('mode') === 'dm') return (this.duel ??= new Duel(this.env)).fetch();
     this.world ??= new World(readSystem(request));
     const { 0: client, 1: ws } = new WebSocketPair();
     ws.accept();
@@ -100,7 +112,7 @@ export class Room extends DurableObject {
     if (msg.t === 'join' && !player.joined) {
       player.joined = true;
       player.state = state;
-      player.ship = /^[a-z]{1,20}$/.test(msg.ship) ? msg.ship : 'player';
+      player.ship = cleanShip(msg.ship);
       const others = [...this.players.values()].filter((p) => p.joined && p !== player);
       this.startLoop();
       const players = others.map((p) => this.describe(p));
@@ -117,8 +129,8 @@ export class Room extends DurableObject {
       this.broadcast({ t: 'join', p: this.describe(player) }, ws);
     } else if (msg.t === 'me' && player.joined) {
       // Nombre e id del chat, para mostrar sobre la nave y reconocer al grupo
-      player.user = /^qf_[a-f0-9]{8,40}$/.test(msg.u) ? msg.u : '';
-      player.name = typeof msg.n === 'string' ? msg.n.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 20) : '';
+      player.user = cleanUser(msg.u);
+      player.name = cleanName(msg.n);
       this.broadcast({ t: 'me', id: player.id, u: player.user, n: player.name }, ws);
     } else if (msg.t === 'c' && player.joined) {
       // Escribió en el chat o cambió su grupo: los demás consultan el chat ahora
@@ -233,19 +245,244 @@ export class Room extends DurableObject {
   }
 }
 
+// Deathmatch: sala de espera, dos equipos, puntos y final. Cada navegador calcula los golpes que da; aquí se revisa quién puede pegarle a
+// quién y se los pasa al que los recibe, que se los descuenta y avisa cuando cae.
+const DUEL = {
+  size: 6, // 3 contra 3
+  wait: 60, // segundos hasta empezar sin estar llena, si hay al menos 2
+  secs: 300, // lo que dura
+  count: 3500, // cuenta regresiva
+  safe: 2000, // protección al reaparecer
+  credit: 8000, // cuánto dura el mérito del último que le pegó
+  idle: 45000
+};
+
+class Duel {
+  constructor(env) {
+    this.wait = (Number(env.DM_WAIT) || DUEL.wait) * 1000; // DM_WAIT y DM_SECS solo se usan para probar
+    this.length = (Number(env.DM_SECS) || DUEL.secs) * 1000;
+    this.players = new Map(); // socket -> jugador
+    this.timer = null;
+    this.reset();
+  }
+  reset() {
+    this.phase = 'lobby';
+    this.deadline = 0;
+    this.score = [0, 0];
+    this.roster = [];
+  }
+  get joined() {
+    return [...this.players.values()].filter((player) => player.joined);
+  }
+
+  fetch() {
+    const { 0: client, 1: ws } = new WebSocketPair();
+    ws.accept();
+    const answer = new Response(null, { status: 101, webSocket: client });
+    if (this.phase !== 'lobby' || this.players.size >= DUEL.size) {
+      ws.close(CLOSE_FULL, 'Sala ocupada');
+      return answer;
+    }
+    const id = crypto.randomUUID().slice(0, 8);
+    const player = { ws, id, joined: false, alive: true, x: 0, z: 0, k: 0, d: 0, by: null, byAt: 0, safeUntil: 0, lastSeen: Date.now(), windowStart: 0, messages: 0 };
+    this.players.set(ws, player);
+    this.timer ??= setInterval(() => this.tick(), 250);
+    ws.addEventListener('message', (event) => this.receive(player, event.data));
+    const leave = () => this.leave(ws);
+    ws.addEventListener('close', leave);
+    ws.addEventListener('error', leave);
+    return answer;
+  }
+
+  receive(player, data) {
+    const now = Date.now();
+    player.lastSeen = now;
+    if (now - player.windowStart > 1000) Object.assign(player, { windowStart: now, messages: 0 });
+    if (++player.messages > MAX_MESSAGES_PER_SECOND) {
+      this.close(player.ws, CLOSE_ABUSE, 'Demasiados mensajes');
+      return;
+    }
+    if (typeof data !== 'string' || data.length > MAX_MESSAGE_LENGTH) return;
+    let msg;
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'join') this.join(player, msg);
+    else if (this.phase !== 'play' || !player.joined) return;
+    else if (msg.t === 's') this.move(player, msg);
+    else if (msg.t === 'die') this.die(player, msg.w === 1);
+    else if (msg.t === 'up' && !player.alive) {
+      Object.assign(player, { alive: true, by: null, safeUntil: now + DUEL.safe });
+    }
+  }
+
+  // ---------- Sala de espera ----------
+  join(player, msg) {
+    if (player.joined || this.phase !== 'lobby') return;
+    const now = Date.now();
+    Object.assign(player, { joined: true, ship: cleanShip(msg.ship), u: cleanUser(msg.u), n: cleanName(msg.n) || `Piloto ${100 + Math.floor(Math.random() * 900)}` });
+    const count = this.joined.length;
+    // El minuto corre desde que entra el primero. Quien llega sobre la hora alcanza a ver la sala
+    this.deadline = count === 1 ? now + this.wait : Math.max(this.deadline, now + 5000);
+    if (count >= DUEL.size) this.start();
+    else this.showLobby();
+  }
+  showLobby() {
+    const list = this.joined.map(({ id, n }) => ({ id, n }));
+    const left = Math.max(0, this.deadline - Date.now());
+    this.joined.forEach((player) => this.send(player, { t: 'lobby', id: player.id, size: DUEL.size, left, list }));
+  }
+  tick() {
+    const now = Date.now();
+    const limit = now - (this.phase === 'lobby' ? IDLE_MS : DUEL.idle);
+    for (const [ws, player] of this.players) if (player.lastSeen < limit) this.close(ws, CLOSE_IDLE, 'Inactivo');
+    if (this.phase === 'play' && now >= this.endAt) this.end();
+    if (this.phase !== 'lobby' || !this.joined.length || now < this.deadline) return;
+    if (this.joined.length >= 2) {
+      this.start();
+      return;
+    }
+    this.deadline = now + this.wait; // sigue solo: otro minuto
+    this.showLobby();
+  }
+
+  // ---------- Partida ----------
+  start() {
+    for (const [ws, player] of this.players) if (!player.joined) this.close(ws, CLOSE_FULL, 'Sala ocupada');
+    this.phase = 'play';
+    this.score = [0, 0];
+    this.startAt = Date.now() + DUEL.count;
+    this.endAt = this.startAt + this.length;
+    // Se mezclan y se reparten de a uno: la diferencia entre equipos nunca pasa de 1
+    const list = this.joined
+      .map((player) => ({ player, order: Math.random() }))
+      .sort((a, b) => a.order - b.order)
+      .map(({ player }) => player);
+    const first = Math.random() < 0.5 ? 0 : 1;
+    list.forEach((player, i) => Object.assign(player, { team: (i + first) % 2, slot: Math.floor(i / 2) }));
+    this.roster = list;
+    const players = list.map(({ id, team, slot, ship, u, n }) => ({ id, team, slot, ship, u, n }));
+    list.forEach((player) => {
+      const { id, team, slot } = player;
+      this.send(player, { t: 'go', id, team, slot, wait: DUEL.count, secs: this.length / 1000, players });
+    });
+  }
+  get isRunning() {
+    return this.phase === 'play' && Date.now() >= this.startAt;
+  }
+  move(player, msg) {
+    const x = number(msg.x, -400, 400);
+    const z = number(msg.z, -400, 400);
+    const h = player.alive ? number(msg.h, 0, 1000) : 0;
+    Object.assign(player, { x, z });
+    this.broadcast({ t: 's', id: player.id, x, z, r: number(msg.r, -10, 10), h, l: msg.l === 1 ? 1 : 0, f: Math.floor(number(msg.f, 0, 99)), c: Math.round(number(msg.c, 0, 1e12)) }, player);
+    if (!this.isRunning) return;
+    const list = (value) => (Array.isArray(value) ? value.slice(0, 20) : []);
+    const rival = (id) => this.joined.find((other) => other.id === id && other.team !== player.team && other.alive && Date.now() > other.safeUntil);
+    list(msg.m).forEach((id) => {
+      const victim = rival(id);
+      if (victim) this.send(victim, { t: 'stun' });
+    });
+    list(msg.k).forEach((item) => {
+      const victim = Array.isArray(item) && rival(item[0]);
+      if (!victim) return;
+      Object.assign(victim, { by: player, byAt: Date.now() });
+      this.send(victim, { t: 'hit', from: player.id, d: Math.round(number(item[1], 0, 1e8)), y: number(item[2], 0, 20), o: Math.round(number(item[3], 0, 1e8)) });
+    });
+  }
+  // El punto es del último que le pegó. Si chocó una pared sin que nadie le pegara, es del otro equipo
+  die(victim, isWall) {
+    if (!victim.alive || !this.isRunning) return;
+    victim.alive = false;
+    victim.d++;
+    const killer = victim.by && Date.now() - victim.byAt < DUEL.credit ? victim.by : null;
+    if (killer) killer.k++;
+    this.score[1 - victim.team]++;
+    this.broadcast({ t: 'kill', who: victim.id, by: killer?.id ?? null, w: isWall ? 1 : 0, score: this.score });
+  }
+  end(isEarly = false) {
+    if (this.phase !== 'play') return;
+    this.phase = 'over';
+    const [a, b] = this.score;
+    const winner = isEarly ? (this.joined[0]?.team ?? -1) : a === b ? -1 : a > b ? 0 : 1;
+    const table = this.roster.map(({ id, n, team, k, d }) => ({ id, n, team, k, d }));
+    this.broadcast({ t: 'over', score: this.score, winner, early: isEarly ? 1 : 0, table });
+    for (const ws of [...this.players.keys()]) this.close(ws, 1000, 'Fin');
+  }
+
+  send(player, message) {
+    try {
+      player.ws.send(JSON.stringify(message));
+    } catch {
+      // el evento close de ese socket lo saca de la lista
+    }
+  }
+  broadcast(message, except) {
+    this.joined.forEach((player) => player !== except && this.send(player, message));
+  }
+  close(ws, code, reason) {
+    try {
+      ws.close(code, reason);
+    } catch {}
+    this.leave(ws);
+  }
+  leave(ws) {
+    const player = this.players.get(ws);
+    if (!player) return;
+    this.players.delete(ws);
+    if (this.phase === 'play' && player.joined) {
+      this.broadcast({ t: 'bye', id: player.id });
+      if (new Set(this.joined.map(({ team }) => team)).size < 2) this.end(true);
+    } else if (this.phase === 'lobby' && player.joined) this.showLobby();
+    if (this.players.size) return;
+    clearInterval(this.timer);
+    this.timer = null;
+    this.reset();
+  }
+}
+
+// ---------- Cupo gratis ----------
+// Al agotarse el cupo del día, usar un Durable Object da error. El navegador no puede leer por qué falló una conexión, así que se acepta y se
+// cierra con un código propio. Si lo agotado es el cupo del Worker mismo, contesta Cloudflare y el juego lo deduce (Quota, en arena.js).
+const isQuota = (error) => /free tier|exceeded|quota/i.test(String(error?.message ?? error));
+
+function refuse(error) {
+  const { 0: client, 1: ws } = new WebSocketPair();
+  ws.accept();
+  ws.close(isQuota(error) ? CLOSE_QUOTA : CLOSE_ERROR, isQuota(error) ? 'Sin cupo' : 'Error');
+  return new Response(null, { status: 101, webSocket: client });
+}
+// El juego pregunta por aquí cuando no pudo conectarse
+async function status(env, request) {
+  let quota = false;
+  try {
+    await env.ROOM.get(env.ROOM.idFromName('estado')).fetch(new Request(request.url));
+  } catch (error) {
+    quota = isQuota(error);
+  }
+  return Response.json({ game: 'Quantum Frontier', quota }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request, env) {
-    if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response('Quantum Frontier: solo WebSocket', { status: 426 });
-    }
+    if (request.headers.get('Upgrade') !== 'websocket') return status(env, request);
     const allowed = env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim());
     if (!allowed.includes(request.headers.get('Origin'))) {
       return new Response('Origen no permitido', { status: 403 });
     }
-    const room = new URL(request.url).searchParams.get('room') || 'lobby';
+    const { searchParams } = new URL(request.url);
+    const room = searchParams.get('room') || 'lobby';
     if (!/^[\w-]{1,40}$/.test(room)) return new Response('Sala inválida', { status: 400 });
+    const isDuel = searchParams.get('mode') === 'dm';
     const system = readSystem(request);
-    if (!Object.hasOwn(SYSTEMS, system)) return new Response('Sistema inválido', { status: 400 });
-    return env.ROOM.get(env.ROOM.idFromName(`${room}/${system}`)).fetch(request);
+    if (!isDuel && !Object.hasOwn(SYSTEMS, system)) return new Response('Sistema inválido', { status: 400 });
+    try {
+      return await env.ROOM.get(env.ROOM.idFromName(isDuel ? `dm/${room}` : `${room}/${system}`)).fetch(request);
+    } catch (error) {
+      return refuse(error);
+    }
   }
 };

@@ -200,6 +200,7 @@ class NetClient {
   }
   get statusText() {
     if (!this.url) return 'Modo solo';
+    if (this.isDown && this.isOut) return `Sin cupo hasta las ${Quota.hour}`;
     return this.isDown ? 'Sin conexión' : `Jugadores: ${this.players.size + 1}`;
   }
   // Número de sala en la que está, para que el grupo se encuentre. Las salas con nombre propio no se numeran
@@ -328,8 +329,21 @@ class NetClient {
       return;
     }
     this.isDown = true;
+    this.explain(code);
     this.retryTimer = setTimeout(() => (this.retryTimer = null), this.retryDelay); // después decide review()
     this.retryDelay = Math.min(this.retryDelay * 2, 60000);
+  }
+  // Averigua si se terminó el cupo gratis del servidor y lo avisa una vez
+  async explain(code) {
+    const now = performance.now();
+    if (code !== 4003 && now - (this.askedAt ?? -Infinity) < 300000) return;
+    this.askedAt = now;
+    const why = code === 4003 ? 'quota' : await Quota.why(this.url);
+    this.isOut = why === 'quota';
+    if (this.connected || !['quota', 'maybe'].includes(why) || this.hasWarned) return;
+    this.hasWarned = true;
+    this.game.showNotification(`${this.isOut ? 'Sin cupo gratis hasta las' : 'El servidor no responde. Quizás no hay cupo gratis hasta las'} ${Quota.hour}. Sigues jugando solo`, true);
+    this.game.eventLogger.logSystem(Quota.text(why));
   }
   handle(msg) {
     if (msg.t === 'w') {
@@ -338,7 +352,7 @@ class NetClient {
       msg.v.forEach((event) => this.game.handleWorldEvent(event));
     } else if (msg.t === 'hi') {
       this.id = msg.id;
-      this.isDown = false;
+      this.isDown = this.isOut = this.hasWarned = false;
       this.clockOffset = msg.now - Date.now();
       this.retryDelay = 2000;
       this.clearActions();
@@ -397,6 +411,7 @@ class NetClient {
     const player = this.players.get(msg.id);
     if (!player) return;
     player.health = msg.h;
+    player.isCloaked = msg.l === 1;
     const { snaps, transits } = player;
     const now = performance.now();
     const sent = msg.c || now;
@@ -468,7 +483,7 @@ class NetClient {
       while (snaps.length > 1 && snaps[1].time <= time) {
         snaps.shift();
         const { shot, x, z, r } = snaps[0];
-        if (shot) this.game.showRemoteShot(shot, x, z, r);
+        if (shot) this.game.showRemoteShot(shot, x, z, r, player);
       }
       const [a, b] = snaps;
       if (!b) {
@@ -487,8 +502,10 @@ class NetClient {
     return (Date.now() + this.clockOffset - Date.UTC(2026, 11, 1)) / STEP;
   }
   getPlayerPositions() {
-    return [...this.players].map(([id, { ship, health, user, name }]) => ({
+    return [...this.players].map(([id, { ship, health, user, name, team, isCloaked }]) => ({
       id,
+      team,
+      isCloaked,
       position: ship.position,
       health,
       name,
@@ -673,8 +690,10 @@ class MinimapManager {
       ctx.strokeStyle = border;
       ctx.stroke();
     };
-    otherPlayers.forEach(({ id, position, isGroup }) => {
-      const color = isGroup ? '#4dffa6' : `hsl(${hashStringToHue(id) * 360}, 70%, 60%)`;
+    game.duel.drawWallsOn(ctx, toMap);
+    otherPlayers.forEach(({ id, position, isGroup, team, health, isCloaked }) => {
+      if (team !== undefined && (health <= 0 || isCloaked)) return;
+      const color = team !== undefined ? TEAMS[team].color : isGroup ? '#4dffa6' : `hsl(${hashStringToHue(id) * 360}, 70%, 60%)`;
       dot(toMap(position.x, position.z), isGroup ? 4 : 3, color, '#ffffff');
     });
 
@@ -841,6 +860,7 @@ class MinimapManager {
     // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
     enemies.forEach((enemy) => {
       const { health, data, attacking } = enemy;
+      if (enemy.isRival) return; // ya está entre los jugadores
       if (health <= 0 || (!data.boss && data.rogue !== 'blob' && data.state === 0)) return;
       if (data.stealth) return; // no figura en el radar
       if (data.rogue === 'blob') {
@@ -1821,6 +1841,7 @@ class SpaceShooter {
     this.planetMenu = new PlanetMenu(this);
     this.starMap = new StarMap(this);
     this.saga = new Saga(this);
+    this.duel = new DuelMode(this);
     this.net = new NetClient(this);
     this.chat = new GameChat(this);
     this.cockpit = new CockpitView(this);
@@ -1882,7 +1903,7 @@ class SpaceShooter {
   // Nombre sobre las naves de otros jugadores, en verde los del grupo
   renderNameTags() {
     const layer = document.getElementById('nameTags');
-    const players = this.net.getPlayerPositions().filter(({ name }) => name);
+    const players = this.net.getPlayerPositions().filter(({ name, team, health, isCloaked }) => name && (team === undefined || (health > 0 && !isCloaked)));
     while (layer.childElementCount < players.length) layer.append(document.createElement('span'));
     [...layer.children].forEach((tag, index) => {
       const player = players[index];
@@ -1891,6 +1912,10 @@ class SpaceShooter {
       if (tag.hidden) return;
       if (tag.textContent !== player.name) tag.textContent = player.name;
       tag.classList.toggle('group', player.isGroup);
+      if (player.team !== undefined) {
+        tag.style.setProperty('--team', TEAMS[player.team].color);
+        tag.style.setProperty('--life', player.health / 1000);
+      }
       tag.style.transform = `translate(${point.x.toFixed(1)}px, ${(point.y + 26).toFixed(1)}px) translateX(-50%)`;
     });
     if (this.tick % 15) return;
@@ -2375,7 +2400,8 @@ class SpaceShooter {
     }
     this.tick++;
     this.cockpit.advance();
-    this.saga.update();
+    if (this.duel.isOn) this.duel.update();
+    else this.saga.update();
     if (this.net.connected) {
       this.world.ticks = this.net.worldTicks();
       this.world.updateOrbits();
@@ -2388,7 +2414,7 @@ class SpaceShooter {
     this.patrol.forEach((ship) => ship.update(this.net.connected, near));
     if (this.warp && !this.warp.update()) this.arrive();
     this.updateLanding();
-    if (this.landingState === 'none') this.updatePlayer();
+    if (this.landingState === 'none' && !this.duel.isFrozen) this.updatePlayer();
     this.updateRecovery();
     this.updateAcid();
     this.fx.update();
@@ -2624,7 +2650,7 @@ class SpaceShooter {
     this.updateCruise(moveX || moveZ);
     if (this.saga.holdsSpeed || this.saga.drag < 1) this.cruise = 0;
     const effect = this.player.effects.speed.active ? CONFIG.artifacts.speed.mult : 1;
-    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag;
+    const boost = this.stats.speed * effect * (1 + CONFIG.player.cruise * this.cruise) * this.saga.drag * (this.duel.isStunned ? 0.4 : 1);
     if (steer) cockpit.thrust(this.playerVelocity, steer, CONFIG.player.maxSpeed * boost);
     else if (moveX || moveZ) {
       const acceleration = (CONFIG.player.acc * boost) / Math.hypot(moveX, moveZ);
@@ -2693,7 +2719,7 @@ class SpaceShooter {
       const { weapon } = bullet;
       bullet.life--;
       if (weapon.homing && bullet.maxLife - bullet.life > weapon.homing.delay) {
-        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.findNearestEnemy(position, 80);
+        if (!bullet.target || bullet.target.health <= 0) bullet.target = this.duel.isOn && bullet.visualOnly ? this.duel.preyOf(bullet) : this.findNearestEnemy(position, 80);
         if (bullet.target) {
           const heading = new THREE.Vector3().subVectors(bullet.target.mesh.position, position).normalize();
           bullet.velocity.lerp(heading.multiplyScalar(bullet.speed), weapon.homing.turn);
@@ -2702,7 +2728,7 @@ class SpaceShooter {
       if (weapon.boomerang && bullet.life < bullet.maxLife / 2) {
         // De vuelta puede golpear otra vez a los mismos
         if (bullet.life === Math.floor(bullet.maxLife / 2) - 1) bullet.hit.clear();
-        const back = new THREE.Vector3().subVectors(this.playerShip.position, position);
+        const back = new THREE.Vector3().subVectors((bullet.owner?.ship ?? this.playerShip).position, position);
         if (back.length() < 4) bullet.life = 0;
         bullet.velocity.lerp(back.normalize().multiplyScalar(bullet.speed), 0.15);
       }
@@ -2710,7 +2736,7 @@ class SpaceShooter {
       this.animateBullet(bullet);
       const reach = weapon.reach || 0;
       const enemy = this.enemies.find(
-        (e) => e.health > 0 && !bullet.hit?.has(e.id) && position.distanceTo(e.mesh.position) < e.hitRadius + reach
+        (e) => e.health > 0 && !(e.isRival && bullet.visualOnly) && !bullet.hit?.has(e.id) && position.distanceTo(e.mesh.position) < e.hitRadius + reach
       );
       if (enemy) bullet.hit?.add(enemy.id);
       if (enemy && !bullet.visualOnly) {
@@ -2718,7 +2744,7 @@ class SpaceShooter {
         else if (!weapon.aoe) this.damageEnemy(enemy, bullet.damage, weapon);
       }
       if (!enemy && !bullet.visualOnly && this.saga.deflect(position)) bullet.life = 0;
-      const crashed = !weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0);
+      const crashed = (!weapon.boomerang && this.planets.some((planet) => this.gapTo(planet, position) < 0)) || this.duel.blocks(bullet);
       if (!crashed && bullet.life > 0 && (!enemy || weapon.pierce)) return true;
       if (weapon.kind === 'cloud') this.createCloud(position, weapon, bullet.velocity, bullet.visualOnly);
       else if (weapon.aoe && !(enemy && weapon.sticky)) {
@@ -2831,7 +2857,7 @@ class SpaceShooter {
     }
     if (this.landingState !== 'none') return;
     const { position } = this.playerShip;
-    const enemy = this.enemies.find((e) => e.health > 0 && !this.saga.isFriendly(e) && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
+    const enemy = this.enemies.find((e) => e.health > 0 && !e.isRival && !this.saga.isFriendly(e) && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
     if (!enemy) return;
     this.collisionCooldown = 60;
     this.audioManager.playCollision(position);
@@ -3072,7 +3098,7 @@ class SpaceShooter {
   }
   // El equipo también se abre en vuelo. Jugando solo, el juego espera
   toggleGear(open = !this.isGearOpen) {
-    if (open === Boolean(this.isGearOpen) || (open && (!this.gameStarted || this.landingState !== 'none' || this.isGameOver))) return;
+    if (open === Boolean(this.isGearOpen) || (open && (!this.gameStarted || this.duel.isOn || this.landingState !== 'none' || this.isGameOver))) return;
     this.isGearOpen = open;
     this.audioManager.play('open', { volume: 0.7, rate: open ? 1 : 0.75 });
     this.keys = {};
@@ -3168,6 +3194,10 @@ class SpaceShooter {
       this.createExplosion(this.playerShip.position, 14, 0xffa92e);
       this.audioManager.playPowerUp();
       this.showNotification('Fénix: volviste con medio casco', true);
+      return;
+    }
+    if (this.duel.isOn) {
+      this.duel.die();
       return;
     }
     this.toggleGear(false);
@@ -3497,6 +3527,7 @@ class SpaceShooter {
   }
 
   updateWeapons() {
+    if (this.duel.isStunned) return;
     const firing = this.keys.Space || this.touchControls.firing || this.fireQueued;
     this.fireQueued = false;
     const id = this.player.currentWeapon;
@@ -3578,6 +3609,10 @@ class SpaceShooter {
     return 1 + LEVEL_GAP.taken * this.levelGap(enemy.data.level);
   }
   damageEnemy(enemy, amount, weapon = {}, silent = false) {
+    if (enemy.isRival) {
+      this.duel.hit(enemy, amount, weapon);
+      return;
+    }
     if (enemy.health <= 0) return;
     if (silent && this.saga.isFriendly(enemy)) return; // explosiones y nubes no lastiman a un aliado
     const { type = 'kinetic', dot = 0 } = weapon;
@@ -3656,7 +3691,7 @@ class SpaceShooter {
   }
 
   // La resistencia baja todo el golpe. El blindaje, solo lo que llega al casco, y deja pasar siempre un 30%
-  damagePlayer(amount, source, type = 'kinetic') {
+  damagePlayer(amount, source, type = 'kinetic', armor = this.stats.armor) {
     this.lastCombat = this.tick;
     if (this.isGameOver) return;
     this.cockpit.hitAt = this.tick;
@@ -3664,7 +3699,7 @@ class SpaceShooter {
     amount *= 1 - stats.resist[type];
     const absorbed = Math.min(this.player.shield, amount);
     const rest = amount - absorbed;
-    const pierced = Math.max(rest * 0.3, rest - stats.armor);
+    const pierced = Math.max(rest * 0.3, rest - armor);
     amount = Math.round(absorbed + pierced);
     const hadShield = this.player.shield > 0;
     this.player.shield -= absorbed;
@@ -3688,17 +3723,18 @@ class SpaceShooter {
     if (this.player.health === 0) this.gameOver();
   }
 
-  showRemoteShot(id, x, z, angle) {
+  showRemoteShot(id, x, z, angle, owner) {
     const weapon = WEAPONS[id];
-    if (weapon?.kind === 'shots') this.spawnShots(weapon, { x, z }, angle, true);
+    if (weapon?.kind === 'shots') this.spawnShots(weapon, { x, z }, angle, true, owner);
     else if (weapon?.kind === 'nova') this.flashArea({ x, z }, weapon.aoe, weaponColor(weapon));
-    else if (weapon?.kind === 'cloud') this.spawnShots(weapon, { x, z }, angle, true);
+    else if (weapon?.kind === 'cloud') this.spawnShots(weapon, { x, z }, angle, true, owner);
     else if (weapon?.kind === 'emp') this.spawnPulse({ x, z }, true);
+    else if (weapon && this.duel.isOn) this.duel.showShot(weapon, { x, z }, angle, owner);
   }
 
   updateLaserBeam() {
     const start = this.playerShip.position.clone();
-    const end = start.clone().addScaledVector(this.getPlayerDirection(), CONFIG.weapons.laser.maxDist);
+    const end = start.clone().addScaledVector(this.getPlayerDirection(), this.duel.reach(start, this.getPlayerDirection(), CONFIG.weapons.laser.maxDist));
     if (!this.laserBeam) {
       this.laserBeam = this.createBeam(start, end, 0.35, weaponColor(WEAPONS[5]));
       this.scene.add(this.laserBeam);
@@ -4756,7 +4792,7 @@ class SpaceShooter {
     document.getElementById('weaponSlots').replaceChildren(...this.weaponSlots.map(({ slot }) => slot));
   }
 
-  spawnShots(weapon, position, angle, visualOnly = false) {
+  spawnShots(weapon, position, angle, visualOnly = false, owner = null) {
     const { count = 1, spread = 0, jitter = 0, speed = CONFIG.bullet.speed, life = CONFIG.bullet.life } = weapon;
     const color = weapon.tint ?? weaponColor(weapon);
     for (let i = 0; i < count; i++) {
@@ -4778,7 +4814,8 @@ class SpaceShooter {
         damage: visualOnly ? 0 : this.playerDamage(weapon.damage, weapon),
         hit: weapon.pierce ? new Set() : null,
         target: null,
-        visualOnly
+        visualOnly,
+        owner // de qué jugador es, si no es propio
       });
       this.animateBullet(this.bullets[this.bullets.length - 1]);
     }
@@ -4887,7 +4924,7 @@ class SpaceShooter {
   }
   hitAlongLine(weapon, range) {
     const start = this.playerShip.position;
-    const end = start.clone().addScaledVector(this.getPlayerDirection(), range);
+    const end = start.clone().addScaledVector(this.getPlayerDirection(), this.duel.reach(start, this.getPlayerDirection(), range));
     const damage = this.playerDamage(weapon.damage, weapon);
     this.enemies.forEach((enemy) => {
       if (enemy.health <= 0) return;
@@ -4903,7 +4940,7 @@ class SpaceShooter {
     let from = this.playerShip.position;
     let range = weapon.range;
     for (let i = 0; i < weapon.jumps; i++) {
-      const enemy = this.findNearestEnemy(from, range, (e) => reached.has(e.id));
+      const enemy = this.findNearestEnemy(from, range, (e) => reached.has(e.id) || this.duel.hides(from, e.mesh.position));
       if (!enemy) break;
       reached.add(enemy.id);
       this.flashBolt(from, enemy.mesh.position, 0.32, 0xc04aff, 14);

@@ -1893,6 +1893,128 @@
         color: #8dffc4;
       }
 
+      /* ---------- Deathmatch ---------- */
+      #starDuel {
+        position: absolute;
+        top: calc(max(14px, env(safe-area-inset-top)) + 68px);
+        left: 28px;
+        z-index: 2;
+        min-width: 0;
+        padding: 9px 16px;
+        font-size: 0.85rem;
+      }
+      #duelScreen {
+        z-index: 1100;
+        background: rgb(4 9 18 / 0.88);
+      }
+      #duelScreen h1 {
+        font-size: clamp(1.8rem, 6vw, 3rem);
+      }
+      #duelList {
+        display: grid;
+        gap: 6px;
+        width: min(420px, 100%);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #duelList:empty {
+        display: none;
+      }
+      #duelList li {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 2px 14px;
+        padding: 8px 14px;
+        text-align: left;
+        color: #fff;
+        border-left: 4px solid var(--team, #8fe0f4);
+        background: rgb(120 170 210 / 0.16);
+      }
+      #duelList li.free {
+        color: #8fa6b8;
+        border-color: #41566a;
+      }
+      #duelList b {
+        font-weight: 500;
+      }
+      #duelStatus {
+        font-weight: 600;
+      }
+      #duelButtons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+      }
+      #duelHud {
+        position: absolute;
+        top: max(12px, env(safe-area-inset-top));
+        left: 50%;
+        z-index: 110;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 6px 14px;
+        transform: translateX(-50%);
+        color: #fff;
+        background: rgb(5 12 24 / 0.78);
+      }
+      #duelHud[hidden] {
+        display: none;
+      }
+      #duelHud b {
+        min-width: 1.4em;
+        font-size: 1.5rem;
+        text-align: center;
+        color: var(--mine);
+      }
+      #duelHud #duelTheirs {
+        color: var(--theirs);
+      }
+      #duelClock {
+        font-variant-numeric: tabular-nums;
+      }
+      #duelExit {
+        padding: 6px 4px;
+        font-size: 0.85rem;
+        color: #b9cbdc;
+        border: 0;
+        background: none;
+      }
+      #duelBig {
+        position: absolute;
+        top: 30%;
+        left: 0;
+        right: 0;
+        z-index: 110;
+        font-size: clamp(2rem, 8vw, 3.6rem);
+        font-weight: 800;
+        text-align: center;
+        color: #fff;
+        text-shadow: 0 0 12px #000;
+        pointer-events: none;
+      }
+      /* En pantallas angostas va debajo de las barras de vida */
+      @media (max-width: 700px) {
+        #duelHud {
+          top: calc(env(safe-area-inset-top) + 108px);
+          left: 10px;
+          gap: 10px;
+          padding: 3px 10px;
+          transform: none;
+        }
+      }
+      .in-duel :is(#sagaHud, #sagaHint, #missionHud, #groupHud, #zoneHud, #playerCount) {
+        display: none !important;
+      }
+      .in-duel #nameTags span {
+        padding-bottom: 4px;
+        color: var(--team);
+        background: linear-gradient(90deg, var(--team) calc(var(--life, 1) * 100%), rgb(0 0 0 / 0.6) 0) bottom / 100% 3px no-repeat;
+      }
+
       /* ---------- Teclas: abajo a la derecha ---------- */
       #controls {
         position: absolute;
@@ -3891,6 +4013,7 @@
           <button data-tab="book">Diario</button>
         </div>
         <div id="starNodes"></div>
+        <button id="starDuel" class="hud-btn">Deathmatch</button>
         <div id="starPanel">
           <button id="starX" aria-label="Cerrar el mapa">×</button>
           <div id="starInfo">
@@ -3910,6 +4033,20 @@
           </div>
         </div>
       </div>
+
+      <!-- Deathmatch (arena.js): sala de espera y resultado, y el marcador -->
+      <div id="duelScreen" class="screen hidden" role="dialog" aria-labelledby="duelTitle">
+        <h1 id="duelTitle"></h1>
+        <p id="duelNote"></p>
+        <ol id="duelList"></ol>
+        <p id="duelStatus" role="status"></p>
+        <div id="duelButtons">
+          <button id="duelLeave" class="hud-btn"></button>
+          <button id="duelAgain" class="hud-btn main" hidden></button>
+        </div>
+      </div>
+      <div id="duelHud" hidden><b id="duelMine"></b><span id="duelClock"></span><b id="duelTheirs"></b><button id="duelExit">Salir</button></div>
+      <div id="duelBig" role="status"></div>
 
       <div id="bookPage" class="screen hidden" role="dialog" aria-labelledby="bookTitle">
         <div id="bookSheet">
@@ -3938,24 +4075,25 @@
       <div id="warpFlash"></div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/world.js?v=35"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=35"></script>
-    <script src="./quantumfrontier/assets/art.js?v=35"></script>
-    <script src="./quantumfrontier/assets/chat.js?v=35"></script>
-    <script src="./quantumfrontier/assets/story.js?v=35"></script>
-    <script src="./quantumfrontier/assets/travel.js?v=35"></script>
-    <script src="./quantumfrontier/assets/gear.js?v=35"></script>
-    <script src="./quantumfrontier/assets/arsenal.js?v=35"></script>
-    <script src="./quantumfrontier/assets/controls.js?v=35"></script>
-    <script src="./quantumfrontier/assets/saga.js?v=35"></script>
-    <script src="./quantumfrontier/assets/missions.js?v=35"></script>
-    <script src="./quantumfrontier/assets/admin.js?v=35"></script>
-    <script src="./quantumfrontier/assets/cabin.js?v=35"></script>
-    <script src="./quantumfrontier/assets/cockpit.js?v=35"></script>
-    <script src="./quantumfrontier/assets/orchestra.js?v=35"></script>
-    <script src="./quantumfrontier/assets/music.js?v=35"></script>
-    <script src="./quantumfrontier/assets/sound.js?v=35"></script>
-    <script src="./quantumfrontier/assets/quantumfrontier.js?v=35"></script>
-    <script src="./quantumfrontier/assets/install.js?v=35"></script>
+    <script src="./quantumfrontier/assets/world.js?v=36"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=36"></script>
+    <script src="./quantumfrontier/assets/art.js?v=36"></script>
+    <script src="./quantumfrontier/assets/chat.js?v=36"></script>
+    <script src="./quantumfrontier/assets/story.js?v=36"></script>
+    <script src="./quantumfrontier/assets/travel.js?v=36"></script>
+    <script src="./quantumfrontier/assets/gear.js?v=36"></script>
+    <script src="./quantumfrontier/assets/arsenal.js?v=36"></script>
+    <script src="./quantumfrontier/assets/controls.js?v=36"></script>
+    <script src="./quantumfrontier/assets/saga.js?v=36"></script>
+    <script src="./quantumfrontier/assets/missions.js?v=36"></script>
+    <script src="./quantumfrontier/assets/arena.js?v=36"></script>
+    <script src="./quantumfrontier/assets/admin.js?v=36"></script>
+    <script src="./quantumfrontier/assets/cabin.js?v=36"></script>
+    <script src="./quantumfrontier/assets/cockpit.js?v=36"></script>
+    <script src="./quantumfrontier/assets/orchestra.js?v=36"></script>
+    <script src="./quantumfrontier/assets/music.js?v=36"></script>
+    <script src="./quantumfrontier/assets/sound.js?v=36"></script>
+    <script src="./quantumfrontier/assets/quantumfrontier.js?v=36"></script>
+    <script src="./quantumfrontier/assets/install.js?v=36"></script>
   </body>
 </html>

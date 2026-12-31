@@ -168,6 +168,9 @@ class GameChat {
       }
       this.failures = Math.min(6, this.failures + 1);
       this.panel.setStatus(error.status === 503 ? 'El chat todavía no está configurado' : 'Sin conexión con el chat');
+      if (error.status === 429 || (!error.status && navigator.onLine && this.failures > 1)) {
+        this.panel.setStatus(`El chat no responde. Quizás se terminó el cupo gratis de hoy: se renueva a las ${Quota.hour}`);
+      }
     } finally {
       this.syncing = false;
       this.schedule(this.nextDelay());

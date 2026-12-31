@@ -839,14 +839,15 @@ class MinimapManager {
     });
     game.saga.actors.forEach((actor) => actor.mark && circle(actor, 3.4, actor.mark));
     // Los que patrullan ya están marcados con el área roja: solo se ven los que atacan y los jefes
-    enemies.forEach(({ health, data, attacking }) => {
+    enemies.forEach((enemy) => {
+      const { health, data, attacking } = enemy;
       if (health <= 0 || (!data.boss && data.rogue !== 'blob' && data.state === 0)) return;
       if (data.stealth) return; // no figura en el radar
       if (data.rogue === 'blob') {
         circle(data, 2.6, '#c77dff');
         return;
       }
-      circle(data, data.titan ? 6 : data.rogue === 'tanker' ? 5 : data.boss ? 4 : 1.8, data.rogue === 'tanker' ? '#ffd23a' : data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
+      circle(data, data.titan ? 6 : data.rogue === 'tanker' ? 5 : data.boss ? 4 : 1.8, game.saga.isFriendly(enemy) ? '#b4ff2e' : data.rogue === 'tanker' ? '#ffd23a' : data.boss ? '#ff4fe0' : attacking ? '#ff5a68' : '#ffae5c');
     });
   }
   // Nombre centrado arriba del punto, o abajo si se saldría del mapa
@@ -1542,7 +1543,7 @@ class SpaceShooter {
     this.holes.forEach(({ mesh, data }) => mesh.userData.tick(data.surge));
     this.threatAreas.forEach((area) => {
       const { planet, mesh, radius } = area;
-      area.hostile = this.enemies.some((enemy) => enemy.data.planet === planet.body && enemy.health > 0);
+      area.hostile = this.enemies.some((enemy) => enemy.data.planet === planet.body && enemy.health > 0 && !this.saga.isFriendly(enemy));
       mesh.position.set(planet.center.x, -1, planet.center.z);
       mesh.material.color.setHex(area.hostile ? this.look.threat : 0x50c8ff);
       mesh.material.opacity = area.hostile ? 0.45 : 0.25;
@@ -2423,7 +2424,7 @@ class SpaceShooter {
 
       // Find nearby enemies
       const nearbyEnemies = this.enemies.filter(
-        (enemy) => enemy.health > 0 && enemy.mesh.position.distanceTo(ally.mesh.position) < combatRadius
+        (enemy) => enemy.health > 0 && !this.saga.isFriendly(enemy) && enemy.mesh.position.distanceTo(ally.mesh.position) < combatRadius
       );
 
       // Find closest threatening enemy to this ally
@@ -2716,7 +2717,8 @@ class SpaceShooter {
       const { position } = bullet.mesh;
       position.add(bullet.velocity);
       bullet.life--;
-      if (this.landingState === 'none' && position.distanceTo(this.playerShip.position) < 3) {
+      const isStray = Boolean(bullet.side) && bullet.side === this.saga.friend; // un aliado que le tira a otro
+      if (this.landingState === 'none' && !isStray && position.distanceTo(this.playerShip.position) < 3) {
         if (this.has('mirror') && Math.random() < 0.25) {
           const back = { type: bullet.type, damage: bullet.damage * 2, size: 0.5, tint: 0xffffff };
           const target = this.findNearestEnemy(position, 90);
@@ -2796,7 +2798,7 @@ class SpaceShooter {
       }
       mine.mesh.children[0].material.opacity = 0.5 + 0.3 * Math.sin(mine.life * 0.15);
       const triggered = this.enemies.some(
-        (enemy) => enemy.health > 0 && mine.mesh.position.distanceTo(enemy.mesh.position) < 5 + enemy.hitRadius
+        (enemy) => enemy.health > 0 && !this.saga.isFriendly(enemy) && mine.mesh.position.distanceTo(enemy.mesh.position) < 5 + enemy.hitRadius
       );
       if (triggered) this.explodeMine(mine);
       if (!triggered && mine.life > 0) return true;
@@ -2811,7 +2813,7 @@ class SpaceShooter {
     }
     if (this.landingState !== 'none') return;
     const { position } = this.playerShip;
-    const enemy = this.enemies.find((e) => e.health > 0 && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
+    const enemy = this.enemies.find((e) => e.health > 0 && !this.saga.isFriendly(e) && e.mesh.position.distanceTo(position) < e.hitRadius + 1);
     if (!enemy) return;
     this.collisionCooldown = 60;
     this.audioManager.playCollision(position);
@@ -3559,6 +3561,7 @@ class SpaceShooter {
   }
   damageEnemy(enemy, amount, weapon = {}, silent = false) {
     if (enemy.health <= 0) return;
+    if (silent && this.saga.isFriendly(enemy)) return; // explosiones y nubes no lastiman a un aliado
     const { type = 'kinetic', dot = 0 } = weapon;
     const { stats } = this;
     this.lastCombat = this.tick;
@@ -3843,7 +3846,7 @@ class SpaceShooter {
       this.holes.some((hole) => this.gapTo(hole) < 170) ||
       // Con alguien detrás no hay crucero: primero hay que sacárselo de encima
       this.enemies.some(
-        ({ health, attacking, mesh }) => health > 0 && mesh.position.distanceTo(position) < (attacking ? 150 : 95)
+        (enemy) => enemy.health > 0 && !this.saga.isFriendly(enemy) && enemy.mesh.position.distanceTo(position) < (enemy.attacking ? 150 : 95)
       );
     this.cruise = Math.max(0, Math.min(1, this.cruise + (isBusy ? -0.035 : 0.014)));
     const zoom = Math.min(this.saga.lens?.zoom ?? 1, 1 - 0.13 * this.cruise);
@@ -3898,7 +3901,7 @@ class SpaceShooter {
     const { x, z } = this.playerShip.position;
     const targets = [{ id: 'me', x, z, active: this.isTargetable(), friend: this.saga.friend }];
     this.allies.forEach((ally, index) => {
-      targets.push({ id: `a${index}`, x: ally.mesh.position.x, z: ally.mesh.position.z, active: ally.health > 0 });
+      targets.push({ id: `a${index}`, x: ally.mesh.position.x, z: ally.mesh.position.z, active: ally.health > 0, friend: this.saga.friend });
     });
     return targets;
   }
@@ -4763,7 +4766,7 @@ class SpaceShooter {
   findNearestEnemy(position, range, skip = () => false) {
     let nearest = null;
     this.enemies.forEach((enemy) => {
-      if (enemy.health <= 0 || skip(enemy)) return;
+      if (enemy.health <= 0 || this.saga.isFriendly(enemy) || skip(enemy)) return;
       const distance = enemy.mesh.position.distanceTo(position) - enemy.hitRadius;
       if (distance >= range) return;
       range = distance;

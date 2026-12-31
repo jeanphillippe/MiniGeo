@@ -9,7 +9,7 @@
  * Diálogos: [quién habla, qué dice].
  * Pasos (do):
  *   tutorial  el prólogo
- *   boss      vencer al jefe del planeta. Si ya estaba vencido, sigue de largo
+ *   boss      vencer al jefe del planeta. Si ya estaba vencido, sigue de largo. tricked: es de un bando aliado, pero lo engañaron y ataca igual
  *   land      aterrizar. scene: qué se ve. action: botón que hay que tocar antes de despegar, con done: lo que se dice después
  *   carry     llevar gente en la nave propia. Termina al entrar a la estación. aboard: quiénes. chase: oleadas que la persiguen. flyby: despega una darkship
  *   escort    acompañar a la nave VIP hasta la estación. crew: quiénes van
@@ -24,7 +24,7 @@
  *   cloak     cruzar anillos de sensores con el Camuflaje. at. who: quién sube
  *   haven     entrar al refugio. Con action, como land. buys: ahí se compra el Camuflaje
  *   tow       remolcar una nave rota desde el planeta hasta el refugio
- *   cub       llevar la cría a su nido. friend: bando que no te ataca (también en land)
+ *   cub       llevar la cría a su nido. friend: bando que no te ataca (también en land). Al devolverla, los Sarn quedan de aliados (ally, en missions.js)
  *   final     la última darkship
  *   radio     solo diálogo
  *   reward    weapon: arma nueva. upgrades: niveles de taller gratis
@@ -43,7 +43,7 @@ const SAGA = [
     system: 'helios',
     planet: 'Asteria Prime',
     title: 'La darkship',
-    log: 'Rhea y tú escoltaban una nave VIP hasta Asteria Prime. Apareció una darkship que no figuraba en el radar. Rhea la distrajo para que pudieras llegar, y la darkship se la llevó.',
+    log: 'Era tu primera escolta y acababas de conocer a Rhea. Cerca de Asteria Prime apareció una darkship que no figuraba en el radar. Rhea la distrajo para que pudieras llegar, y la darkship se la llevó.',
     steps: [
       { do: 'tutorial' },
       {
@@ -51,7 +51,7 @@ const SAGA = [
         scene: 'La nave VIP aterriza a tu lado y bajan los 20 pasajeros.',
         lines: [['Bruno', 'Llegamos todos. ¿Y Rhea?']],
         after:
-          'Rhea no contesta la radio: la darkship se la llevó.\n\nEn tu nave quedó su bitácora. Dice que la darkship es de unos secuestradores y que el Capataz Oxidado trabaja para ellos: tiene encerrados a doce mineros en este planeta.\n\nMejora la nave en el Taller y vence al Capataz. La bitácora está en la pestaña Diario, al lado de Equipo.'
+          'Rhea no contesta la radio: la darkship se la llevó. La conociste hoy, y ella te salvó.\n\nEn tu nave quedó su bitácora: una lista de gente secuestrada. El primero es Teo, su aprendiz. Al final anotas un nombre más: Rhea.\n\nHay una pista en este planeta: el Capataz Oxidado trabaja para los secuestradores y tiene encerrados a doce mineros. Mejora la nave en el Taller y véncelo. La bitácora está en la pestaña Diario, al lado de Equipo.'
       }
     ]
   },
@@ -77,7 +77,7 @@ const SAGA = [
         chase: [3, 2],
         midway: [['Minera', '¡Nos están disparando! ¿Esta nave aguanta?']],
         scene: 'Los doce mineros bajan en la estación. Les preguntas por Rhea.',
-        arrive: [['Minera', 'Gracias por sacarnos. A Rhea no la vi, pero a todos los que secuestran los llevan a Helion IV.']]
+        arrive: [['Minera', 'A Rhea no la vi, pero a los que atrapan por aquí los venden en Helion IV. A nosotros nos tocaba mañana.']]
       }
     ]
   },
@@ -95,8 +95,8 @@ const SAGA = [
         lines: [['Mecánica', '¿Ya no hay guardias? Abre, está cerrado por fuera.']],
         action: 'Abrir el taller',
         done: [
-          'Sale una mecánica a la que obligaban a trabajar. Le preguntas por Rhea.',
-          ['Mecánica', 'Sí, la vi. A Rhea la subieron a un transporte para Glacialis. Iba esposada.'],
+          'Sale una mecánica: la obligaban a reparar las naves de los secuestradores. Le muestras el nombre de Rhea.',
+          ['Mecánica', 'A Rhea la subieron esposada a un transporte para Glacialis. Igual le dio un cabezazo a un guardia.'],
           ['Mecánica', '¿Me llevas a la estación? Allá puedo mejorarte los cañones.']
         ]
       },
@@ -105,7 +105,7 @@ const SAGA = [
         from: 1,
         aboard: 'La mecánica',
         scene: 'La mecánica abre su taller en la estación.',
-        arrive: [['Mecánica', 'Gracias por traerme. Deja tu nave aquí: empiezo por los cañones.']]
+        arrive: [['Mecánica', 'Deja tu nave aquí: empiezo por los cañones. Esta la arreglo porque quiero.']]
       },
       { do: 'reward', upgrades: { damage: 1, rate: 1 }, text: 'La mecánica mejoró tus armas' }
     ]
@@ -131,8 +131,8 @@ const SAGA = [
       },
       {
         do: 'dock',
-        scene: 'Los siete prisioneros bajan en la estación. Les preguntas por Rhea.',
-        arrive: [['Prisionero', 'Rhea estuvo presa con nosotros. Ayer se la llevaron al sistema Nyx.']]
+        scene: 'Los siete prisioneros bajan en la estación. Uno reconoce el nombre de Rhea en la bitácora.',
+        arrive: [['Prisionero', 'Rhea repartía su comida entre nosotros. Ayer se la llevaron al sistema Nyx.']]
       }
     ]
   },
@@ -159,7 +159,7 @@ const SAGA = [
       {
         do: 'dock',
         scene: 'Los 31 pasajeros despiertan en la estación.',
-        arrive: [['Pasajera', 'Los secuestradores preguntaban quién sabía pilotar. A los que dijeron que sí se los llevaron a Fungaria.']],
+        arrive: [['Pasajera', 'Nos despertaban de a uno para preguntar quién sabía pilotar. A los que dijeron que sí se los llevaron a Fungaria.']],
         after: 'Rhea es piloto. Puede estar en Fungaria.'
       }
     ]
@@ -202,7 +202,7 @@ const SAGA = [
       { do: 'boss' },
       {
         do: 'land',
-        scene: 'Venciste al Vigía del Abismo. De la fábrica de darkships sale una obrera a la que obligaban a trabajar. Sube a tu nave.',
+        scene: 'Venciste al Vigía del Abismo. De la fábrica de darkships sale corriendo una obrera y sube a tu nave.',
         lines: [['Obrera', 'En cada darkship encierran a un piloto. Una IA le controla la mente y lo obliga a volar.']]
       },
       {
@@ -222,18 +222,18 @@ const SAGA = [
     system: 'lyra',
     planet: 'Coralia',
     title: 'El faro',
-    log: 'La Farera Coral usaba su faro para transmitir la señal de la IA a las darkships del sistema. Lo apagaste.',
+    log: 'La IA maneja las darkships con una red. El faro de la Farera Coral llevaba su señal por todo Lyra. Lo apagaste.',
     steps: [
       { do: 'boss' },
       {
         do: 'land',
         scene: 'Venciste a la Farera Coral. Entras al faro y encuentras a su ayudante.',
-        lines: [['Ayudante del faro', 'La señal que controla a las darkships sale de este faro. Ayúdame a apagarlo.']],
+        lines: [['Ayudante del faro', 'La IA usa este faro para mandarles órdenes a las darkships de Lyra. Ayúdame a apagarlo.']],
         action: 'Apagar el faro',
         done: [
-          ['Ayudante del faro', 'Listo. Ahora a las darkships les llega una señal mucho más débil.'],
-          'Le preguntas por Rhea.',
-          ['Ayudante del faro', 'La nave de Rhea pasa por Sonara todas las noches. Espérala ahí.']
+          ['Ayudante del faro', 'Listo. La IA perdió una parte de su red: a las darkships les llega una señal mucho más débil.'],
+          'Le preguntas por la nave de Rhea.',
+          ['Ayudante del faro', 'La nave de Rhea recarga energía en Sonara. Espérala ahí.']
         ]
       }
     ]
@@ -248,7 +248,7 @@ const SAGA = [
       { do: 'boss' },
       {
         do: 'land',
-        scene: 'Venciste al Eco Mayor. En este planeta recargan energía las darkships. Liberas a un técnico al que obligaban a trabajar.',
+        scene: 'Venciste al Eco Mayor. En este planeta recargan energía las darkships. Liberas al técnico que cuidaba los cargadores.',
         lines: [['Técnico', 'La nave de Rhea está por llegar a recargar. Si destruyes los cuatro cargadores, no va a aguantar mucho.']]
       },
       {
@@ -277,14 +277,14 @@ const SAGA = [
           ['IA', 'Nave no autorizada.']
         ],
         arrive: [['Rhea', '¿Quién está ahí? No puedo soltar los controles… Se apagó. Sácame de aquí.']],
-        aboard: [['Rhea', 'Me traje los modelos de los drones que usan. Con esto puedes armar los tuyos.']]
+        aboard: [['Rhea', 'Casi no me conoces y viniste igual. Toma los planos de sus drones: puedes armar los tuyos.']]
       },
       { do: 'reward', weapon: 21 },
       {
         do: 'carry',
         aboard: 'Rhea',
         scene: 'Rhea baja en la estación. Está libre.',
-        arrive: [['Rhea', 'La IA recibía las órdenes desde el sistema Vesper. Allá hay más pilotos encerrados, como estaba yo.']]
+        arrive: [['Rhea', 'La IA da las órdenes, y yo las oía todas. Su red sigue en el sistema Vesper. Allá hay más pilotos encerrados.']]
       }
     ]
   },
@@ -302,7 +302,7 @@ const SAGA = [
         do: 'seek',
         at: [1240, 1240],
         near: 245,
-        start: [['Rhea', 'A la IA le mandaban las órdenes desde un laboratorio de Vesper. No figura en el mapa, pero su señal se oye. Búscala.']],
+        start: [['Rhea', 'La red de la IA pasa por un laboratorio de Vesper. No figura en el mapa, pero su señal se oye. Búscala.']],
         arrive: [['Rhea', 'La señal sale del agujero negro. El laboratorio tiene que estar del otro lado.']]
       },
       {
@@ -321,7 +321,7 @@ const SAGA = [
         at: [-1010, -1080],
         secs: 45,
         midway: [['Rhea', 'El laboratorio pidió ayuda. No te alejes, que la copia se detiene.']],
-        arrive: [['Rhea', 'Tengo los archivos. La IA la creó la Doctora Nimbra, y la prueba con personas. Está en el planeta Nimbra.']]
+        arrive: [['Rhea', 'Tengo los archivos. A la IA la creó la Doctora Nimbra, y la prueba con personas. La doctora está en el planeta Nimbra.']]
       },
       { do: 'boss' },
       {
@@ -335,7 +335,7 @@ const SAGA = [
         aboard: '3 pilotos',
         chase: [3],
         scene: 'Rhea recibe a los tres pilotos en la estación.',
-        arrive: [['Piloto', 'Quedan más pilotos en Ocaso. Un instructor los obliga a volar para que la IA los copie.']]
+        arrive: [['Piloto', 'Con el casco puesto oía a la IA. En Ocaso, un instructor obliga a otros pilotos a volar para que ella los copie.']]
       }
     ]
   },
@@ -356,13 +356,13 @@ const SAGA = [
       { do: 'boss', start: [['Rhea', 'Falta el Instructor Varo. Mientras siga en Ocaso, va a buscar otros pilotos.']] },
       {
         do: 'land',
-        scene: 'Venciste al Instructor Varo. En su escritorio hay una carta: le mandaba los avances de la IA a un almirante que se llama Draxis.',
-        lines: [['Rhea', 'A Draxis lo conozco: comanda la flota de los secuestradores, en el sistema Keth.']]
+        scene: 'Venciste al Instructor Varo. En su escritorio hay una carta de un almirante, Draxis: “La IA pide más pilotos”.',
+        lines: [['Rhea', 'Draxis es almirante en el sistema Keth. Así que la flota de los secuestradores es suya.']]
       },
       {
         do: 'dock',
         scene: 'Los nueve pilotos te esperan en la estación.',
-        arrive: [['Piloto', 'Con lo que nos copió, la IA ya vuela sola. No necesita encerrar a nadie más.']]
+        arrive: [['Piloto', 'La IA ya aprendió a volar sola. Ahora pide obreros para construir su red, y los mandan a Keth Menor.']]
       }
     ]
   },
@@ -374,13 +374,13 @@ const SAGA = [
     system: 'keth',
     planet: 'Keth Menor',
     title: 'Seis segundos',
-    log: 'El Contramaestre Keth recibía a la gente secuestrada y la repartía. En su registro figuraba Teo, el aprendiz de Rhea. Una contrabandista, Mora, te vendió un camuflaje, y con él entraste invisible a la nave prisión y lo sacaste.',
+    log: 'El Contramaestre Keth recibía a los secuestrados y los mandaba a construir la red de la IA. En su registro figuraba Teo, el aprendiz de Rhea. Una contrabandista, Mora, te vendió un camuflaje, y con él entraste invisible a la nave prisión y lo sacaste.',
     steps: [
-      { do: 'boss', start: [['Rhea', 'A todos los secuestrados los llevaron primero a Keth Menor.']] },
+      { do: 'boss', start: [['Rhea', 'A los que la IA no usa para volar los mandan a Keth Menor. Teo tiene que haber pasado por ahí.']] },
       {
         do: 'land',
-        scene: 'Venciste al Contramaestre Keth. En su registro figura Teo, el aprendiz de Rhea. Está en una nave prisión rodeada de sensores.',
-        lines: [['Rhea', 'A Teo le enseñé a volar yo. En el refugio hay una contrabandista, Mora. Ella sabe cómo entrar a esa prisión.']]
+        scene: 'Venciste al Contramaestre Keth. En su registro figura Teo, el primer nombre de la bitácora. Está en una nave prisión rodeada de sensores.',
+        lines: [['Rhea', 'A Teo le enseñé a volar yo. Busca a Mora, una contrabandista del refugio: sabe cómo entrar a esa prisión.']]
       },
       {
         do: 'haven',
@@ -388,10 +388,10 @@ const SAGA = [
         scene: 'Mora arregla su nave en un rincón del refugio. Le preguntas cómo se entra a la nave prisión.',
         lines: [
           ['Mora', 'Los sensores ven todo, menos lo que yo vendo. Con este camuflaje eres invisible seis segundos.'],
-          ['Mora', 'Hay dos anillos, y cada uno gasta el camuflaje entero. Cruza el primero, espera a que se recargue y cruza el otro. Si disparas, se corta.']
+          ['Mora', 'Son dos anillos, y cada uno gasta el camuflaje entero. Cruza uno, espera a que se recargue y cruza el otro. Si disparas, se corta.']
         ],
         action: 'Comprar el Camuflaje',
-        done: [['Mora', 'Si Teo pregunta quién te lo vendió, no me conoces.']]
+        done: [['Mora', 'Si te atrapan, no me conoces.']]
       },
       {
         do: 'cloak',
@@ -399,7 +399,7 @@ const SAGA = [
         at: [-1120, 1130],
         who: 'Teo',
         start: [['Rhea', 'Ahí está la nave prisión. Usa el Camuflaje antes de cada anillo rojo.']],
-        arrive: [['Teo', 'Soy Teo. Apagué los sensores desde adentro: ya puedes salir. ¿Rhea está bien?']]
+        arrive: [['Teo', 'Soy Teo. Apagué los sensores desde adentro: ya puedes salir. ¿Te manda Rhea?']]
       },
       {
         do: 'carry',
@@ -407,8 +407,8 @@ const SAGA = [
         aboard: 'Teo',
         chase: [3],
         midway: [['Teo', 'Nos siguen. Son los mismos que me secuestraron.']],
-        scene: 'Rhea estaba esperando a Teo en la estación.',
-        arrive: [['Teo', 'La IA recibe las órdenes por las antenas de Ankhara.']]
+        scene: 'Rhea abraza a Teo en la estación y tacha su nombre de la bitácora.',
+        arrive: [['Teo', 'Me hacían construir antenas en Ankhara. Por ahí pasa casi toda la red de la IA.']]
       }
     ]
   },
@@ -418,12 +418,12 @@ const SAGA = [
     system: 'keth',
     planet: 'Ankhara',
     title: 'Las antenas',
-    log: 'El Arquitecto cuidaba las antenas por donde la IA recibe las órdenes. Las destruiste.',
+    log: 'El Arquitecto cuidaba las antenas que unían la red de la IA. Las destruiste.',
     steps: [
       { do: 'boss' },
       {
         do: 'land',
-        scene: 'Venciste al Arquitecto. Alrededor del planeta están las cuatro antenas que le pasan las órdenes a la IA.',
+        scene: 'Venciste al Arquitecto. Alrededor del planeta están las cuatro antenas que unen la red de la IA.',
         lines: [['Rhea', 'Destruye las cuatro antenas antes de que avisen a Draxis.']]
       },
       {
@@ -431,13 +431,13 @@ const SAGA = [
         thing: 'Antena',
         count: 4,
         secs: 90,
-        midway: [['Rhea', 'Quedan dos antenas. ¡Rápido!']],
+        midway: [['Rhea', 'Quedan dos antenas. ¡No pares!']],
         arrive: [['Rhea', 'Esa era la última antena. Vuelve a la estación.']]
       },
       {
         do: 'dock',
         scene: 'Rhea te espera en la estación.',
-        arrive: [['Rhea', 'Las antenas ya no transmiten: Draxis no puede darle más órdenes a la IA. Ahora falta él.']]
+        arrive: [['Rhea', 'Sin las antenas, la IA se quedó sin red en Keth. Ahora falta el que le consigue la gente: Draxis.']]
       }
     ]
   },
@@ -446,8 +446,8 @@ const SAGA = [
     again: true,
     system: 'keth',
     planet: 'Draxis',
-    title: 'El que daba las órdenes',
-    log: 'El almirante Draxis era el jefe de los secuestradores. Lo venciste y cuidaste la nave de Bruno mientras subían 43 personas. Draxis confesó que le había vendido la IA al Dominio, uno de los ejércitos de Vharok.',
+    title: 'El que obedecía',
+    log: 'El almirante Draxis era el jefe de los secuestradores. Lo venciste y cuidaste la nave de Bruno mientras subían 43 personas. Draxis confesó que él obedecía a la IA, y que ella se había escapado a Vharok.',
     steps: [
       { do: 'boss' },
       {
@@ -460,15 +460,15 @@ const SAGA = [
         crew: '43 personas',
         secs: 60,
         start: [['Bruno', 'Ya están subiendo. ¡Cúbrenos!']],
-        midway: [['Bruno', 'Faltan pocos. ¡Que no le den a la nave!']],
+        midway: [['Bruno', 'Faltan pocos. ¡Aguanta un poco más!']],
         arrive: [['Bruno', 'Estamos todos. Nos vemos en la estación.']]
       },
       {
         do: 'dock',
         scene: 'Las 43 personas bajan en la estación. Draxis también viene en la nave, esposado, y Rhea le pregunta por la IA.',
         arrive: [
-          ['Draxis', 'Sin las antenas no puedo mandarle nada. Pero hay otra copia de la IA: se la vendí al Dominio, un ejército de Vharok.'],
-          ['Rhea', 'En Vharok hay una guerra. Si la IA maneja uno de los dos ejércitos, esa guerra no termina nunca.']
+          ['Draxis', 'Yo no daba las órdenes, las cumplía. La IA se escapó a Vharok: allá ya maneja la flota del Dominio.'],
+          ['Rhea', 'El Dominio es uno de los dos ejércitos de Vharok. Si lo maneja la IA, esa guerra no termina nunca.']
         ]
       }
     ]
@@ -483,7 +483,7 @@ const SAGA = [
     title: 'Nadie a bordo',
     log: 'El Heraldo Ion defendía una base sin soldados. Remolcaste hasta el refugio una nave rota del Dominio y Mora la abrió: la volaba la IA. En la bodega había una cría Sarn enjaulada.',
     steps: [
-      { do: 'boss', start: [['Rhea', 'El Dominio tiene una base en Voltaria. El Heraldo Ion la defiende: es una máquina, y el ácido les hace más daño.']] },
+      { do: 'boss', start: [['Rhea', 'La base del Dominio en Voltaria la defiende el Heraldo Ion. Es una máquina: el ácido le hace más daño.']] },
       {
         do: 'land',
         scene: 'Venciste al Heraldo Ion. En la base no hay ni un soldado, y las órdenes suenan igual por los altavoces. Cerca del planeta flota una nave rota del Dominio.',
@@ -493,7 +493,7 @@ const SAGA = [
         do: 'tow',
         from: 2,
         start: [['Rhea', 'Acércate a la nave rota para engancharla. Con ese peso vas a ir más lento.']],
-        midway: [['Rhea', 'El Dominio quiere recuperar su nave. Si le pegan mucho, se corta el cable.']]
+        midway: [['Rhea', 'El Dominio viene a buscar su nave. Si la golpean mucho, se corta el cable.']]
       },
       {
         do: 'haven',
@@ -514,13 +514,13 @@ const SAGA = [
     system: 'vharok',
     planet: 'Marjal',
     title: 'La cría',
-    log: 'Llevaste la cría hasta su nido con el Dominio detrás, y las naves Sarn te cubrieron. En Marjal viste los cráteres: los Sarn no empezaron la guerra, defienden su casa.',
+    log: 'Llevaste la cría hasta su nido con el Dominio detrás, y las naves Sarn te cubrieron. En Marjal viste los cráteres: los Sarn no empezaron la guerra, defienden su casa. Desde ese día pelean de tu lado.',
     steps: [
       {
         do: 'cub',
         aboard: 'una cría Sarn',
         friend: 'sarn',
-        start: [['Rhea', 'Lleva la cría a Marjal. No les dispares a los Sarn: se van a defender.']],
+        start: [['Rhea', 'Lleva la cría a Marjal. No les dispares a los Sarn: si los atacas, se defienden.']],
         midway: [['Rhea', 'Esas naves Sarn no te atacan. Te están cubriendo.']]
       },
       {
@@ -529,14 +529,15 @@ const SAGA = [
         friend: 'sarn',
         scene: 'Aterrizas entre los nidos y ningún Sarn te ataca. La cría baja de un salto y corre con los suyos. Todo alrededor está lleno de cráteres.',
         lines: [
-          ['Rhea', 'Esos cráteres los hizo el Dominio. La IA quiere los planetas de los Sarn, y ellos defienden su casa.'],
+          ['Rhea', 'Esos cráteres los hizo el Dominio. La IA quiere este planeta para su red, y los Sarn defienden su casa.'],
           ['Rhea', 'Nosotros también creíamos que los malos eran ellos.']
-        ]
+        ],
+        after: 'Los Sarn ya no te atacan. Si el Dominio te persigue, vienen a ayudarte.'
       },
       {
         do: 'dock',
         scene: 'En la estación, Rhea sigue las órdenes del Dominio hasta el lugar de donde salen.',
-        arrive: [['Rhea', 'Salen todas de Trono Ion. Ahí está el Arconte, el que comanda el Dominio.']]
+        arrive: [['Rhea', 'Las órdenes salen de Trono Ion. Ahí está el Arconte, el que comanda el Dominio.']]
       }
     ]
   },
@@ -562,7 +563,7 @@ const SAGA = [
         scene: 'Le cuentas a Rhea lo que encontraste en Trono Ion.',
         arrive: [
           ['Rhea', 'Le aviso a Bruno para que busque a los 26 oficiales.'],
-          ['Rhea', 'La IA les hizo creer a los Sarn que vas a atacar Matriz Sarn. La Reina te está esperando.']
+          ['Rhea', 'La IA engañó a la Reina Sarn: cree que vas a atacar su nido. Los demás Sarn siguen de tu lado.']
         ]
       }
     ]
@@ -575,10 +576,10 @@ const SAGA = [
     title: 'La Reina',
     log: 'La IA engañó a la Reina Sarn para que te atacara. Peleaste con ella hasta que no pudo más, y la cría que habías salvado le mostró quién eras.',
     steps: [
-      { do: 'boss', start: [['Rhea', 'La Reina Sarn cree que eres del Dominio. No va a parar hasta que se canse.']] },
+      { do: 'boss', tricked: true, start: [['Rhea', 'La Reina Sarn cree que eres del Dominio. Ella y su guardia no van a parar hasta cansarse.']] },
       {
         do: 'land',
-        scene: 'La Reina Sarn ya no puede pelear. La cría que salvaste corre hasta tu nave y se queda al lado. La Reina la mira, y las naves Sarn dejan de apuntarte.',
+        scene: 'La Reina Sarn ya no puede pelear. La cría que salvaste corre hasta tu nave y se queda al lado. La Reina la mira, y su guardia deja de apuntarte.',
         lines: [['Rhea', 'La Reina ya sabe quién eres. Y yo encontré a la IA: su señal viene del agujero negro.']]
       }
     ]
@@ -598,8 +599,8 @@ const SAGA = [
           ['Rhea', 'Es la última darkship. La vuela la IA y no lleva a nadie adentro: a esta la puedes destruir.'],
           ['Rhea', 'Le cuesta girar: rodéala. Y mira a los costados: los Sarn vinieron con nosotros.']
         ],
-        midway: [['Rhea', 'Se quedó sin partes. ¡Dispárale al casco!']],
-        arrive: [['Rhea', 'La señal de la IA se cortó. Se terminó.']]
+        midway: [['Rhea', 'La darkship se quedó sin partes. ¡Dispárale al casco!']],
+        arrive: [['Rhea', 'La señal de la IA se cortó en toda la red. Se terminó.']]
       },
       {
         do: 'dock',
@@ -621,7 +622,7 @@ const SAGA = [
         crew: '26 oficiales',
         wing: true,
         start: [
-          ['Bruno', 'Aquí Bruno. Llevo 26 pasajeros. ¿Me escoltan hasta la estación?'],
+          ['Bruno', 'Soy Bruno. Ya subieron los 26 oficiales. Esta vez no quiero perder a nadie.'],
           ['Rhea', 'Quédate al lado de la nave VIP. Yo voy del otro lado.']
         ],
         midway: [['Rhea', 'A esas naves del Dominio nadie las apagó. ¡Van contra Bruno!']]
@@ -638,14 +639,14 @@ const ENDING = {
   title: 'Llegaron todos',
   text: [
     'En la estación no queda lugar. Están los doce mineros, la mecánica, los pilotos, los oficiales y las familias que salieron con Bruno. Teo les cuenta a todos cómo apagó los sensores.',
-    'Rhea tacha el último nombre de la bitácora y te la devuelve.',
-    'Rhea: “Quédatela. La próxima escolta la llevas tú.”'
+    'Rhea te pide la bitácora. Queda un solo nombre sin tachar: el suyo, con tu letra. Lo tacha y te la devuelve.',
+    'Rhea: “Guárdala tú. Si un día falta alguien más, salimos a buscarlo.”'
   ]
 };
 
 const STORIES = {
   // ---------- Helios ----------
-  'Asteria Prime': { image: 'planets.jpeg', title: 'Un puerto minero', text: ['Las familias que trajo Bruno ya están instaladas. En el muelle preguntan todos los días si volvió Rhea.'] },
+  'Asteria Prime': { image: 'planets.jpeg', title: 'Un puerto minero', text: ['Las familias que trajo Bruno ya están instaladas. Cada vez que llega una nave VIP, el muelle entero sale a ver quién baja.'] },
   'Helion IV': { image: 'planets3.jpeg', title: 'El mercado', text: ['Aquí el Comandante Mercenario vendía a la gente que capturaba. Ahora las jaulas están abiertas y los puestos, vacíos.'] },
   Glacialis: { title: 'La prisión de hielo', text: ['Las celdas quedaron abiertas. En una pared, los prisioneros anotaron los días.'] },
   Pyrrhos: { image: 'planets44.jpeg', title: 'La forja', text: ['El Guardián de la Forja fabricaba esposas y jaulas para los secuestradores. Los obreros apagaron el horno apenas cayó.'] },
@@ -669,16 +670,16 @@ const STORIES = {
   Ocaso: { title: 'La escuela', text: ['El Instructor Varo tenía un aula con cuarenta asientos. En cada uno hay un casco conectado a la IA.'] },
 
   // ---------- Keth (provisional) ----------
-  'Keth Menor': { image: 'planetsplanets3.jpeg', title: 'El puerto de los secuestradores', text: ['Todos los que se llevaron pasaron por este puerto. El registro ahora lo tiene la estación, para buscar a cada familia.'] },
+  'Keth Menor': { image: 'planetsplanets3.jpeg', title: 'El puerto de los secuestradores', text: ['Por este puerto pasaron todos los que iban a construir la red de la IA. El registro ahora lo tiene la estación, para buscar a cada familia.'] },
   Obelia: { image: 'planetsplanetsplanets2.jpeg', title: 'Las pirámides', text: ['La Portadora del Faro avisaba a Draxis cada vez que llegaba una nave de rescate. La cuidadora de las pirámides te da las gracias.'] },
-  Ankhara: { image: 'planetsplanetsplanetsplanets2.jpeg', title: 'Las antenas', text: ['De las antenas quedaron las bases. Sin ellas, la IA no recibe ninguna orden.'] },
-  Draxis: { image: 'planets6.jpeg', title: 'El puente de mando', text: ['En la oficina de Draxis hay una factura. Le vendió la IA al Dominio, con una sola advertencia: no se puede apagar desde afuera.'] },
+  Ankhara: { image: 'planetsplanetsplanetsplanets2.jpeg', title: 'Las antenas', text: ['De las antenas quedaron las bases. Sin ellas, la IA no llega a ninguna nave de Keth.'] },
+  Draxis: { image: 'planets6.jpeg', title: 'El puente de mando', text: ['En la oficina de Draxis hay una pila de órdenes. Las firma todas la IA, y en cada una él anotó lo mismo: “Cumplido”.'] },
 
   // ---------- Vharok (provisional) ----------
   Voltaria: { image: 'planets1.jpeg', title: 'La base vacía', text: ['En la base del Dominio las luces se prenden solas y las puertas se abren para nadie. Hace meses que no queda un soldado.'] },
   Marjal: { title: 'Los charcos', text: ['Los Sarn crían a los suyos en charcos de ácido. La cría que trajiste ya nada con las otras.'] },
   Galvan: { title: 'Los generadores', text: ['Los generadores de Galvan alimentan a la IA del Dominio. La Carcelera cortaba la luz de las celdas cuando faltaba energía.'] },
-  Bilis: { title: 'La guardería', text: ['La Nodriza cuidaba los huevos que los Sarn pudieron salvar. Ahora los demás Sarn se turnan para cuidarlos.'] },
+  Bilis: { title: 'La guardería', text: ['La Nodriza cuida los huevos que los Sarn pudieron salvar. Si peleaste con ella, te equivocaste de enemigo: creyó que venías por ellos.'] },
   'Trono Ion': { title: 'El trono', text: ['La armadura del Arconte sigue sentada en el trono. Adentro solo hay cables.'] },
   'Matriz Sarn': { title: 'El nido', text: ['La Reina Sarn te deja aterrizar. Alrededor del nido, las naves Sarn ya no apuntan a nadie.'] }
 };
@@ -902,7 +903,7 @@ const PLANET_SERVICES = {
     workshop: true,
     shop: true,
     missions: [
-      { id: 'marjal-1', text: 'Vence a la Nodriza, en Bilis.', type: 'boss', target: 'Bilis', reward: 3500 },
+      { id: 'marjal-1', text: 'Vence a la Carcelera, en Galvan.', type: 'boss', target: 'Galvan', reward: 3500 },
       { id: 'marjal-2', text: 'Derriba 35 naves enemigas.', type: 'kill', count: 35, reward: 2600 }
     ]
   },
@@ -916,7 +917,7 @@ const PLANET_SERVICES = {
   Bilis: {
     workshop: true,
     missions: [
-      { id: 'bilis-1', text: 'Vence a la Reina Sarn, en Matriz Sarn.', type: 'boss', target: 'Matriz Sarn', reward: 7000 },
+      { id: 'bilis-1', text: 'Vence al Arconte Ion, en Trono Ion.', type: 'boss', target: 'Trono Ion', reward: 7000 },
       { id: 'bilis-2', text: 'Derriba 40 naves enemigas.', type: 'kill', count: 40, reward: 3200 }
     ]
   },

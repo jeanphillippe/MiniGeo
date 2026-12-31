@@ -1,7 +1,7 @@
 /*
  * Quantum Frontier: misiones que no son vencer a un jefe ni acompañar una nave
  * Suma pasos a Saga (saga.js), que es quien los llama: start_x al empezar y tick_x en cada paso del juego.
- * Índice: señal · agujero · copiar archivos · refugio · hangar con reflectores · anillos de sensores · remolque · cría Sarn · última darkship
+ * Índice: señal · agujero · copiar archivos · refugio · hangar con reflectores · anillos de sensores · remolque · cría Sarn · Sarn aliados · última darkship
  * Todas pasan lejos de los planetas (at), en los bordes del mapa, para que no se mezcle la guardia de nadie.
  * Si te descubren no se pierde la misión: llegan enemigos y, cuando caen o los dejas atrás, se puede probar de nuevo.
  * Se carga después de saga.js.
@@ -41,6 +41,8 @@ const LAST_PARTS = [
   { id: 'radio', name: 'Antena', at: [0, 2.8], loses: 'calls', gains: 'beams' },
   { id: 'engine', name: 'Motor', at: [0, -2.9], loses: 'charge', gains: 'jumps' }
 ];
+// Sarn aliados: cuántos vienen, cuánto se quedan, cuánto descansan (en pasos) y qué parte de la vida saca cada disparo
+const HELP = { count: 3, stay: 1200, rest: 1800, bite: 0.012, boss: 0.0004 };
 const LAST_POD = { ...IA_SHIP, scale: 0.5, panelCount: 4, spikes: 7, core: 1.6 };
 
 Object.defineProperties(
@@ -429,16 +431,46 @@ Object.defineProperties(
     // ---------- Llevar la cría a su nido ----------
     // Bando que no ataca al jugador. Si les dispara, se defienden unos segundos
     get friend() {
-      return this.step?.friend && this.game.tick > (this.angryUntil ?? 0) ? this.step.friend : null;
+      const { ally, step, game } = this;
+      if (!ally || game.tick <= (this.angryUntil ?? 0)) return null;
+      // A la Reina la engañaron: ella y su guardia pelean aunque los demás Sarn sean aliados
+      if (step?.tricked) {
+        const planet = this.planet();
+        if (game.world.gap(planet, this.here) < planet.config.radius + 320) return null;
+      }
+      return ally;
+    },
+    // Después de devolver la cría, los Sarn quedan de aliados para siempre
+    get isAllied() {
+      if (this.game.world.id !== 'vharok') return false;
+      const at = SAGA.findIndex(({ id }) => id === 'marjal');
+      return this.reached > at || (this.chapter?.id === 'marjal' && this.step?.do === 'dock');
+    },
+    // El bando amigo, aunque ahora esté enojado
+    get ally() {
+      return this.step?.friend ?? (this.isAllied ? 'sarn' : null);
+    },
+    isFriendly({ data }) {
+      return Boolean(data.side) && data.side === this.friend;
     },
     betray(enemy) {
-      const friend = this.step?.friend;
-      if (!friend || enemy.data.side !== friend) return;
-      if (this.friend) this.game.showNotification('No les dispares a los Sarn', true);
-      this.angryUntil = this.game.tick + 420;
+      const { game, ally } = this;
+      if (!ally || enemy.data.side !== ally) return;
+      const wasFriend = Boolean(this.friend);
+      if (wasFriend) game.showNotification('No les dispares a los Sarn', true);
+      // Un aliado perdona un disparo perdido. Si se insiste, se defiende
+      const since = game.tick - (this.slipAt ?? -Infinity);
+      if (wasFriend && !this.step?.friend && (since < 60 || since > 420)) {
+        if (since > 420) this.slipAt = game.tick;
+        return;
+      }
+      this.angryUntil = game.tick + 420;
     },
+    // Dónde se puede aterrizar sin haber vencido a nadie
     isGuest(name) {
-      return Boolean(this.step?.friend) && name === this.chapter.planet && this.step.do === 'land';
+      if (this.step?.friend && name === this.chapter.planet && this.step.do === 'land') return true;
+      const hasBoss = SAGA.some(({ planet, steps }) => planet === name && steps.some((step) => step.do === 'boss'));
+      return this.isAllied && !hasBoss && this.planet(name)?.config.side === 'sarn';
     },
     start_cub({ aboard, start }) {
       this.aboard = aboard;
@@ -479,10 +511,10 @@ Object.defineProperties(
       });
     },
     // Giran alrededor de algo y le disparan a lo que tengan cerca. bite: qué parte de la vida saca cada disparo
-    moveSwarm(center, reach, foes, bite = 0.05) {
+    moveSwarm(center, reach, foes, bite = 0.05, ships = this.swarm) {
       const { game } = this;
-      this.swarm.forEach((ship) => {
-        const turn = game.tick / 90 + (ship.slot / this.swarm.length) * Math.PI * 2;
+      ships.forEach((ship) => {
+        const turn = game.tick / 90 + (ship.slot / ships.length) * Math.PI * 2;
         const wide = reach * (1 + 0.25 * Math.sin(game.tick / 50 + ship.slot * 2));
         ship.go({ x: center.x + Math.cos(turn) * wide, z: center.z + Math.sin(turn) * wide }, 1.5, 0.07);
         const prey = foes.filter(({ data }) => ship.gap(data) < 95).sort((a, b) => ship.gap(a.data) - ship.gap(b.data))[0];
@@ -490,8 +522,36 @@ Object.defineProperties(
         ship.aim(prey.data);
         if ((game.tick + ship.slot * 13) % 52) return;
         ship.shoot(prey.data, 0xb4ff2e, 'corrosive');
-        game.world.hit(prey.data.id, (prey.data.maxHp * bite) / QFWorld.effectiveness(prey.data.cls, 'corrosive'), 'rhea', { type: 'corrosive' });
+        const share = prey.data.boss || prey.data.rogue ? Math.min(bite, HELP.boss) : bite;
+        const damage = (prey.data.maxHp * share) / QFWorld.effectiveness(prey.data.cls, 'corrosive');
+        if (game.net.connected && !prey.data.local) game.net.hit(prey.data.id, damage, 'corrosive', 0);
+        else game.world.hit(prey.data.id, damage, 'rhea', { type: 'corrosive' });
       });
+    },
+    // Sarn aliados: si el Dominio ataca al jugador, vienen unos, pelean un rato y se vuelven
+    updateHelp() {
+      const { game } = this;
+      const { tick, world } = game;
+      this.helpers = (this.helpers ?? []).filter((ship) => !ship.gone && !ship.leaving);
+      if (this.isFrozen || (!this.helpers.length && tick % 15)) return;
+      const isFree = this.isAllied && this.friend && !['cub', 'final'].includes(this.step?.do) && !world.isSafe(this.here.x, this.here.z);
+      const foes = isFree ? game.enemies.filter(({ health, data }) => health > 0 && data.side === 'ion' && data.state === 1 && world.gap(data, this.here) < 130) : [];
+      if (!this.helpers.length) {
+        const isAttacked = tick - (game.lastCombat ?? -Infinity) < 90;
+        if (!foes.length || !isAttacked || tick < (this.helpAt ?? 0)) return;
+        this.helpers = this.callSwarm(HELP.count, 110);
+        this.helpUntil = tick + HELP.stay;
+        this.helpSeen = tick;
+        this.helpAt = tick + HELP.stay + HELP.rest;
+        game.showNotification('Los Sarn vienen a ayudarte', true);
+      }
+      if (foes.length) this.helpSeen = tick;
+      this.moveSwarm(this.here, 34, foes, HELP.bite, this.helpers);
+      if (isFree && tick < this.helpUntil && tick - this.helpSeen < 180) return;
+      const sun = world.suns[1]; // vuelven hacia su lado del mapa
+      this.helpers.forEach((ship) => this.leave(ship, { x: sun.x, z: sun.z }, 300));
+      this.helpers = [];
+      this.helpAt = tick + HELP.rest;
     },
 
     // ---------- La última darkship ----------

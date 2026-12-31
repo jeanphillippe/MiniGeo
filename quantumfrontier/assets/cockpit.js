@@ -148,8 +148,9 @@ class Radar {
     const { waypoint } = game.minimapManager;
     if (waypoint) put(waypoint, 'goal', 0xffd35c, 1 + 0.25 * Math.sin(tick / 9), { reach: Infinity, lift: 0.02 });
     game.docks.forEach(({ center }) => put(center, 'dock', 0x7dffc0, 1.1, { reach: Infinity }));
-    game.enemies.forEach(({ health, data, attacking }) => {
-      if (health > 0 && !data.stealth) put(data, 'ship', attacking ? 0xff4a5a : 0xff9a6a, data.boss ? 1.9 : 1.1, { turn: data.r });
+    game.enemies.forEach((enemy) => {
+      const { health, data, attacking } = enemy;
+      if (health > 0 && !data.stealth) put(data, 'ship', game.saga.isFriendly(enemy) ? 0xb4ff2e : attacking ? 0xff4a5a : 0xff9a6a, data.boss ? 1.9 : 1.1, { turn: data.r });
     });
     game.saga.actors.forEach((actor) => actor.mark && put(actor, 'ship', new THREE.Color(actor.mark).getHex(), 1.4, { turn: actor.r, reach: 900 }));
     game.net.getPlayerPositions().forEach((player) => put(player.position, 'ship', 0x6fffb0, 1.2));
@@ -925,7 +926,7 @@ class CockpitView {
     const { game } = this;
     const { x, z } = game.playerShip.position;
     this.threats = game.enemies
-      .filter(({ health, mesh }) => health > 0 && mesh.visible)
+      .filter((enemy) => enemy.health > 0 && enemy.mesh.visible && !game.saga.isFriendly(enemy))
       .map((enemy) => ({ enemy, away: Math.hypot(enemy.mesh.position.x - x, enemy.mesh.position.z - z) }))
       .filter(({ enemy, away }) => away < (enemy.data.boss ? 260 : 170))
       .sort((a, b) => a.away - b.away)

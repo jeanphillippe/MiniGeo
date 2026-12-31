@@ -638,6 +638,7 @@ class Saga {
       this[`tick_${this.step.do}`]?.(this.step);
     }
     if (!this.isFrozen) this.foes.forEach((foe) => this.moveFoe(foe));
+    this.updateHelp();
     this.actors = this.actors.filter((actor) => {
       if (actor.leaving && --actor.leaving.left <= 0) {
         actor.remove();

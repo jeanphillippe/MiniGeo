@@ -142,7 +142,7 @@
       }
       .types {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: auto auto auto;
         gap: 6px;
         margin-bottom: 8px;
       }
@@ -272,6 +272,7 @@
       <div class="types">
         <button data-type="classic">Fuselaje</button>
         <button data-type="tie">Cabina y paneles</button>
+        <button data-type="model">Esculpida</button>
       </div>
       <div id="groups"></div>
     </div>
@@ -298,7 +299,8 @@
     </dialog>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="./quantumfrontier/assets/ships.js?v=7"></script>
+    <script src="./quantumfrontier/assets/ships.js?v=42"></script>
+    <script src="./quantumfrontier/assets/fleet.js?v=42"></script>
     <script>
       // [clave, nombre, mínimo, máximo, paso] · lista de opciones · 'color' · 'check'
       const SHAPES = {
@@ -317,6 +319,16 @@
         triangle: "Triángulo",
         star: "Estrella",
       };
+      // Naves del juego: de cada una se pueden tomar los puntos de vida, la velocidad y el arma inicial
+      const BASES = {
+        player: "Pionera",
+        fighter: "Caza",
+        interceptor: "Interceptor",
+        heavy: "Pesado",
+        scout: "Explorador",
+        purplediamond: "Diamante",
+        doradito: "Doradito",
+      };
       const GROUPS = [
         {
           name: "Colores",
@@ -326,7 +338,14 @@
             ["secondaryColor", "Alas y detalles", "color"],
             ["accentColor", "Luces y motores", "color"],
             ["cockpitColor", "Cabina", "color"],
+            ["trimColor", "Franjas", "color", "model"],
           ],
+        },
+        {
+          name: "Modelo",
+          type: "model",
+          open: true,
+          fields: [["model", "Nave", BASES]],
         },
         {
           name: "Fuselaje",
@@ -377,6 +396,7 @@
         },
         {
           name: "Cabina",
+          type: "classic tie",
           fields: [
             ["hasCockpit", "Con cabina", "check", "classic"],
             ["cockpit", "Forma", SHAPES],
@@ -415,6 +435,7 @@
         },
         {
           name: "Módulos",
+          type: "classic tie",
           fields: [
             ["core", "Núcleo luminoso", 0, 2.5, 0.05],
             ["ring", "Anillo", 0, 6, 0.1],
@@ -431,18 +452,9 @@
           ],
         },
       ];
-      // Naves del juego: de cada una se pueden tomar los puntos de vida, la velocidad y el arma inicial
-      const BASES = {
-        player: "Pionera",
-        fighter: "Caza",
-        interceptor: "Interceptor",
-        heavy: "Pesado",
-        scout: "Explorador",
-        purplediamond: "Diamante",
-        doradito: "Doradito",
-      };
       const PRESETS = {
         "Naves del juego": Object.entries(BASES).map(([key, name]) => [name, SHIP_TEMPLATES[key]]),
+        "Moldes clásicos": Object.entries(HULLS).map(([key, hull]) => [BASES[key], hull]),
         Enemigos: Object.values(ENEMY_TEMPLATES).flatMap((guards) =>
           Object.values(guards).map((guard) => [guard.name, guard]),
         ),
@@ -567,7 +579,7 @@
           [...document.querySelectorAll("#groups details[open]")].map((group) => group.dataset.name),
         );
         const first = !$("groups").childElementCount;
-        const groups = GROUPS.filter(({ type }) => !type || type === template.type).map((group) => {
+        const groups = GROUPS.filter(({ type }) => !type || type.split(" ").includes(template.type)).map((group) => {
           const element = document.createElement("details");
           element.dataset.name = group.name;
           element.open = first ? Boolean(group.open) : open.has(group.name) || (group.open && Boolean(group.type));
@@ -578,7 +590,7 @@
           // El último dato puede decir en qué tipo de nave aparece el control
           const visible = group.fields.filter((field) => {
             const only = field[field.length - 1];
-            return !["classic", "tie"].includes(only) || only === template.type;
+            return !["classic", "tie", "model"].includes(only) || only === template.type;
           });
           fields.append(...visible.map(createField));
           element.append(summary, fields);
@@ -612,7 +624,7 @@
       }
       function randomize() {
         const next = { type: template.type };
-        GROUPS.filter(({ type }) => !type || type === template.type).forEach(({ fields }) =>
+        GROUPS.filter(({ type }) => !type || type.split(" ").includes(template.type)).forEach(({ fields }) =>
           fields.forEach(([key, , ...options]) => {
             const [kind, max, step] = options;
             if (kind === "color") return;
@@ -811,7 +823,7 @@
       // Retoma la nave guardada, si hay una
       const saved = CustomShip.load();
       if (saved) details = { name: saved.name, base: saved.base in BASES ? saved.base : "fighter" };
-      use(saved ? saved.template : SHIP_TEMPLATES.fighter);
+      use(saved ? saved.template : HULLS.fighter);
       requestAnimationFrame(animate);
     </script>
   </body>

@@ -1903,10 +1903,11 @@ class SpaceShooter {
     this.playerShip.position.copy(this.findSpawnPoint());
     this.scene.add(this.playerShip);
     // Luces de posición en las puntas
-    const { size } = this.playerShip.userData;
+    const { size, tip } = this.playerShip.userData;
+    const [x, y, z] = tip ?? [size * 0.42, 0.5, -size * 0.12];
     this.navLights = [0xff4a4a, 0x4aff8a].map((color, i) => {
       const lamp = createSprite(glowTexture(), 1.7, { color, additive: true, order: 12, face: true });
-      lamp.position.set((i ? -1 : 1) * size * 0.42, 0.5, -size * 0.12);
+      lamp.position.set((i ? -1 : 1) * x, y, z);
       this.playerShip.add(lamp);
       return lamp;
     });

@@ -3,7 +3,8 @@
  * Aquí solo se arman las piezas. Cómo se vuela y qué se marca está en cockpit.js, que se carga después.
  * La cabina casi no tiene tablero: los datos son luces que flotan. El blindaje se cierra en tramos alrededor del piloto,
  * y el mando y el botón de disparo van justo debajo de los pulgares: si el aro que se toca se corre, van con él (moveGrip).
- * Índice: chapa (textura) · formas · HOODS (el frente de cada nave) · mando y disparo · Cabin (todo junto)
+ * Las formas (shell, limb, block, twin) están en fleet.js.
+ * Índice: chapa (textura) · HOODS (el frente de cada nave) · mando y disparo · Cabin (todo junto)
  * El frente no es la nave del juego vista de cerca, que tiene pocas piezas: es un modelo aparte, con sus mismos colores.
  */
 
@@ -71,8 +72,6 @@ const skinTexture = () =>
     return texture;
   });
 // ---------- Formas ----------
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const turnTo = (from, to) => new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(from, to.clone().normalize()));
 // Junta piezas en una malla. grain: cuántas veces se repite la chapa por unidad
 function weld(parts, material, grain = 4.5) {
   const geometry = mergeParts(parts);
@@ -80,57 +79,6 @@ function weld(parts, material, grain = 4.5) {
   const { array } = geometry.attributes.uv;
   for (let i = 0; i < array.length; i++) array[i] *= grain;
   return new THREE.Mesh(geometry, material);
-}
-// Cuerpo liso a partir de cortes de atrás hacia adelante. Cada corte: [z, ancho, alto, altura del centro].
-// soft: 2 es un óvalo, 5 casi una caja, 1 un rombo. isSharp: con aristas, para los cristales
-function shell(cuts, { soft = 3, points = 28, isSharp = false } = {}) {
-  if (cuts[0][0] < cuts[cuts.length - 1][0]) cuts = [...cuts].reverse(); // siempre de atrás hacia adelante: si no, quedaría del revés
-  const rings = cuts.map(([z, w, h, y = 0]) =>
-    Array.from({ length: points }, (_, i) => {
-      const angle = (i / points) * Math.PI * 2;
-      const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      const bend = (value) => Math.sign(value) * Math.abs(value) ** (2 / soft);
-      return [(bend(c) * w) / 2, y + (bend(s) * h) / 2, z];
-    })
-  );
-  if (isSharp) return loft(rings);
-  const geometry = new THREE.BufferGeometry();
-  const spots = rings.flat(2);
-  const index = [];
-  for (let r = 1; r < rings.length; r++) {
-    for (let i = 0; i < points; i++) {
-      const next = (i + 1) % points;
-      const [a, b, c, d] = [(r - 1) * points + i, (r - 1) * points + next, r * points + next, r * points + i];
-      index.push(a, c, b, a, d, c);
-    }
-  }
-  // Tapas
-  [0, rings.length - 1].forEach((r) => {
-    for (let i = 1; i < points - 1; i++) index.push(r * points, r * points + (r ? i + 1 : i), r * points + (r ? i : i + 1));
-  });
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-// Barra redondeada entre dos puntos
-function limb(from, to, startRadius, endRadius = startRadius, sides = 12) {
-  const line = to.clone().sub(from);
-  const turn = turnTo(UP, line);
-  const middle = from.clone().add(to).multiplyScalar(0.5);
-  return [
-    new THREE.CylinderGeometry(endRadius, startRadius, line.length(), sides, 1, true).applyMatrix4(turn).translate(middle.x, middle.y, middle.z),
-    new THREE.SphereGeometry(startRadius, sides, 8).translate(from.x, from.y, from.z),
-    new THREE.SphereGeometry(endRadius, sides, 8).translate(to.x, to.y, to.z)
-  ];
-}
-// Bloque con los bordes rebajados
-function block(w, h, d, cut = 0.22) {
-  const [x, y] = [w / 2, h / 2];
-  const c = Math.min(x, y) * cut * 2;
-  const face = (grow) => [[x, y - c], [x - c, y], [-x + c, y], [-x, y - c], [-x, -y + c], [-x + c, -y], [x - c, -y], [x, -y + c]].map(([a, b]) => [a * grow, b * grow]);
-  const rings = [[-d / 2, 0.86], [-d / 2 + c * 0.6, 1], [d / 2 - c * 0.6, 1], [d / 2, 0.86]].map(([z, grow]) => face(grow).map(([a, b]) => [a, b, z]));
-  return loft(rings);
 }
 // Blindaje en tramos a lo largo de una curva, siempre de canto hacia los ojos, con una luz entre tramo y tramo
 function armorAlong(points, wide, deep, count, gap = 0.12) {
@@ -153,9 +101,8 @@ function armorAlong(points, wide, deep, count, gap = 0.12) {
 }
 
 // ---------- El frente de cada nave ----------
-// add(papel, forma). Papeles: primary y secondary (los colores de la nave), metal, dark y glow.
+// add(papel, forma). Papeles: primary, secondary y trim (los colores de la nave), metal, dark, crystal y glow.
 // Mirando hacia -z, con el piloto en el origen. La altura la decide Cabin, para que nunca tape la mira
-const twin = (draw) => [1, -1].forEach(draw);
 const cannon = (add, x, y, z, long, r) => {
   add('metal', new THREE.CylinderGeometry(r, r * 1.15, long, 16).rotateX(Math.PI / 2).translate(x, y, z - long / 2));
   add('dark', new THREE.CylinderGeometry(r * 1.5, r * 1.5, long * 0.16, 16).rotateX(Math.PI / 2).translate(x, y, z - long * 0.94));
@@ -178,6 +125,7 @@ const HOODS = {
   // Caza: nariz larga, tomas de aire y dos cañones
   fighter(add) {
     add('primary', shell([[-0.4, 2.3, 1], [-1.6, 2.1, 0.98], [-3.2, 1.4, 0.78, -0.04], [-4.8, 0.72, 0.48, -0.1], [-6, 0.2, 0.18, -0.16]], { soft: 2.9 }));
+    add('trim', shell([[-5, 0.67, 0.46, -0.11], [-6.05, 0.18, 0.17, -0.16]], { soft: 2.9 }));
     add('secondary', shell([[-0.6, 0.7, 0.34, 0.42], [-2, 0.6, 0.32, 0.4], [-3.8, 0.26, 0.18, 0.24]], { soft: 4 }));
     add('dark', shell([[-0.8, 0.28, 0.1, 0.6], [-1.9, 0.26, 0.1, 0.57]], { soft: 5 }));
     twin((side) => {
@@ -188,32 +136,35 @@ const HOODS = {
       add('glow', shell([[-1, 0.05, 0.05, 0.22], [-3.2, 0.05, 0.05, 0.16]], { points: 8 }).rotateY(side * 0.17).translate(side * 0.95, 0, 0));
     });
   },
-  // Interceptor: proa redonda, muy pulida, entre dos escudos en hexágono
+  // Interceptor: la horquilla. Un cuerpo bajo y corto entre dos puntas largas y filosas
   interceptor(add) {
-    add('primary', shell([[-0.4, 2.2, 1.06], [-1.8, 2.24, 1.1], [-2.8, 1.96, 0.96], [-3.5, 1.4, 0.7], [-3.9, 0.7, 0.36], [-4, 0.1, 0.05]], { soft: 2, points: 36 }));
-    add('secondary', new THREE.TorusGeometry(0.98, 0.06, 8, 40).scale(1.13, 0.56, 1).translate(0, 0, -2));
-    add('metal', new THREE.TorusGeometry(0.74, 0.04, 8, 40).scale(1.14, 0.58, 1).translate(0, 0, -3.3));
-    add('dark', shell([[-0.8, 0.5, 0.12, 0.52], [-2.1, 0.44, 0.12, 0.5], [-2.7, 0.2, 0.1, 0.42]], { soft: 3 }));
-    add('glow', shell([[-1.2, 0.03, 0.04, 0.6], [-2.1, 0.026, 0.04, 0.58]], { points: 8 }));
+    add('primary', beam([[-3.3, 0, -0.12, 0.16, 0.1], [-2.6, 0, -0.06, 0.9, 0.4], [-1.3, 0, 0, 1.7, 0.72], [-0.4, 0, 0, 1.9, 0.8]], 0.42));
+    add('dark', beam([[-2.3, 0, 0.18, 0.3, 0.16], [-0.6, 0, 0.4, 0.6, 0.22]], 0.4));
+    add('glow', block(0.05, 0.04, 1.1).rotateX(0.1).translate(0, 0.43, -1.4));
     twin((side) => {
-      add('metal', ...limb(v3(side * 0.95, -0.1, -1.7), v3(side * 2.5, -0.12, -2.4), 0.16, 0.12));
-      add('primary', new THREE.CylinderGeometry(1.15, 1.15, 0.14, 6).rotateZ(Math.PI / 2).scale(1, 0.72, 1.2).rotateY(side * 0.2).translate(side * 2.65, -0.25, -2.7));
-      add('dark', new THREE.CylinderGeometry(0.82, 0.82, 0.18, 6).rotateZ(Math.PI / 2).scale(1, 0.72, 1.2).rotateY(side * 0.2).translate(side * 2.65, -0.25, -2.7));
-      add('glow', new THREE.TorusGeometry(0.98, 0.012, 6, 6).rotateY(Math.PI / 2).rotateX(Math.PI / 6).scale(1, 0.72, 1.2).rotateY(side * 0.2).translate(side * 2.57, -0.25, -2.7));
+      const prong = (cuts, dx = 0) => beam(cuts.map(([z, x, y, w, h]) => [z, side * (x + dx), y, w, h]), 0.44);
+      add('primary', prong([[-6, 1.02, -0.2, 0.04, 0.04], [-4.2, 1.3, -0.14, 0.34, 0.3], [-2, 1.58, -0.06, 0.66, 0.54], [-0.4, 1.7, 0, 0.74, 0.62]]));
+      add('trim', prong([[-4, 1.33, 0.02, 0.16, 0.06], [-2, 1.58, 0.22, 0.34, 0.08], [-0.6, 1.68, 0.31, 0.38, 0.08]]));
+      add('glow', prong([[-4.9, 1.02, -0.16, 0.03, 0.05], [-2, 1.22, -0.04, 0.05, 0.09], [-0.6, 1.3, 0, 0.05, 0.1]]));
+      add('primary', plate([[side * 1.9, -0.4], [side * 3.4, -1.8], [side * 3.7, -3.1], [side * 3.3, -2.9], [side * 1.9, -2.2]], 0.16, { bevel: 0.07, y: -0.24 }));
+      add('glow', plate([[side * 3.42, -1.9], [side * 3.69, -3.06], [side * 3.6, -3.02], [side * 3.34, -1.9]], 0.19, { bevel: 0.005, y: -0.24 }));
     });
   },
-  // Pesado: planchas encimadas y dos cañones gruesos
+  // Pesado: las dos proas blindadas a los costados y el cañón grande en el medio
   heavy(add) {
-    add('dark', shell([[-0.4, 3, 0.9], [-3.2, 2.5, 0.8], [-3.8, 2.1, 0.6]], { soft: 6 }));
-    [[-0.5, 2.9, 1.4], [-1.55, 2.64, 1.2], [-2.5, 2.3, 1.05]].forEach(([z, w, d], i) => add(i % 2 ? 'secondary' : 'primary', block(w, 0.26, d, 0.3).rotateX(0.05).translate(0, 0.42 - i * 0.08, z - d / 2)));
-    add('primary', shell([[-3.5, 2.05, 0.62, -0.04], [-4.1, 1.6, 0.42, -0.1]], { soft: 6 }));
-    add('glow', block(1.1, 0.05, 0.08).translate(0, 0.1, -4.12));
+    add('dark', beam([[-3.2, 0, -0.05, 1.5, 0.66], [-0.4, 0, -0.05, 2.2, 0.8]], 0.3));
+    add('primary', beam([[-2.1, 0, 0.3, 1.3, 0.24], [-0.5, 0, 0.36, 1.9, 0.32]], 0.4), block(0.94, 0.2, 1.05, 0.4).translate(0, 0.5, -1.15));
+    add('trim', beam([[-2.34, 0, 0.27, 1.34, 0.26], [-2.1, 0, 0.3, 1.4, 0.28]], 0.4));
+    add('metal', turned([[0.3, -4.5], [0.3, -2.3]], 24), turned([[0.34, -5.3], [0.4, -5.2], [0.4, -4.6], [0.31, -4.45]], 24), turned([[0.34, -3.5], [0.38, -3.44], [0.38, -3.1], [0.34, -3.04]], 24));
     twin((side) => {
-      add('primary', block(0.74, 0.66, 2.3, 0.34).translate(side * 2, -0.06, -2));
-      add('metal', block(0.5, 0.12, 1.5, 0.4).translate(side * 2, 0.31, -2));
-      cannon(add, side * 2, -0.02, -3, 1.7, 0.19);
-      add('metal', ...limb(v3(side * 1.3, 0.2, -1.2), v3(side * 1.75, 0.12, -2.6), 0.055));
-      [0, 1, 2].forEach((i) => add('dark', block(0.36, 0.05, 0.12).translate(side * 0.72, 0.56 - i * 0.012, -0.95 - i * 0.2)));
+      add('glow', block(0.05, 0.05, 0.62).translate(side * 0.19, 0.24, -3.94));
+      const prow = (cuts, grow = 1) => beam(cuts.map(([z, w, h, y]) => [z, side * 1.82, y, w * grow, h * grow]), 0.3);
+      add('primary', prow([[-4.1, 0.8, 0.52, -0.14], [-2.6, 1.02, 0.74, -0.06], [-0.5, 1.1, 0.84, 0]]));
+      add('metal', prow([[-5, 0.56, 0.36, -0.2], [-4.1, 0.84, 0.56, -0.14]]));
+      add('trim', prow([[-3.5, 0.9, 0.64, -0.11], [-3.15, 0.95, 0.68, -0.09]], 1.05), prow([[-1.95, 1.05, 0.78, -0.03], [-1.55, 1.06, 0.79, -0.02]], 1.05));
+      add('primary', block(0.72, 0.1, 0.95, 0.4).translate(side * 1.82, 0.36, -2.55));
+      add('trim', block(0.16, 0.09, 0.85, 0.4).translate(side * 1.62, 0.43, -2.55));
+      [0, 1, 2].forEach((i) => add('metal', pipe([[side * 0.8, 0.3, -0.95 - i * 0.24], [side * 1.05, 0.42, -0.98 - i * 0.24], [side * 1.36, 0.2, -1 - i * 0.24]], 0.07, 12)));
     });
   },
   // Explorador: aguja fina con antenas
@@ -221,6 +172,7 @@ const HOODS = {
     add('primary', shell([[-0.4, 1.7, 0.86], [-1.8, 1.5, 0.8], [-3.6, 0.86, 0.52, -0.05], [-5.4, 0.34, 0.24, -0.14], [-6.6, 0.07, 0.06, -0.2]], { soft: 2.3 }));
     add('secondary', shell([[-0.6, 0.54, 0.26, 0.36], [-2.4, 0.4, 0.24, 0.32], [-4.4, 0.12, 0.12, 0.13]], { soft: 3 }));
     add('metal', ...limb(v3(0, -0.2, -6.5), v3(0, -0.21, -7.6), 0.025, 0.008));
+    add('trim', shell([[-3.3, 1, 0.61, -0.04], [-3.66, 0.9, 0.55, -0.05]], { soft: 2.3 }), shell([[-5.3, 0.4, 0.29, -0.13], [-6.64, 0.08, 0.07, -0.2]], { soft: 2.3 }));
     twin((side) => {
       add('secondary', shell([[0, 1.7, 0.07], [-0.7, 1.2, 0.09], [-1.1, 0.7, 0.03]], { soft: 3 }).rotateY(side * 0.5).translate(side * 1.25, -0.12, -2.5));
       add('primary', shell([[-0.5, 0.42, 0.42], [-2.6, 0.38, 0.38], [-3.4, 0.12, 0.12]], { soft: 2.4 }).translate(side * 1.85, -0.2, -0.4));
@@ -228,17 +180,12 @@ const HOODS = {
       add('glow', shell([[-0.9, 0.05, 0.05, 0.3], [-4, 0.04, 0.04, 0.12]], { points: 8 }).rotateY(side * 0.13).translate(side * 0.52, 0, 0));
     });
   },
-  // Diamante: cristal tallado con las aristas encendidas
+  // Diamante: la punta de cristal, con la energía que corre por adentro, y una aguja a cada lado
   purplediamond(add) {
-    const cut = { soft: 1.25, points: 8, isSharp: true };
-    add('primary', shell([[-0.4, 2.7, 1], [-1.7, 2.5, 1.1], [-3.1, 1.5, 0.76, -0.05], [-4.9, 0.12, 0.08, -0.16]], cut));
-    add('secondary', shell([[-0.9, 0.42, 0.24, 0.5], [-1.8, 0.36, 0.26, 0.54], [-3, 0.06, 0.05, 0.37]], cut));
+    add('crystal', gem([0, -0.16, -5.6], [[-3.3, 0, -0.04, 1.35, 0.8], [-1.7, 0, 0, 2.3, 1.24], [-0.5, 0, 0, 2.8, 1.2]], [0, 0, 0.4], { sides: 8, wobble: 0.12 }));
     twin((side) => {
-      add('glow', ...limb(v3(side * 1.25, 0.02, -1.7), v3(side * 0.06, -0.14, -4.88), 0.026, 0.014, 6));
-      add('primary', shell([[0, 0.7, 0.5], [-0.8, 0.8, 0.56], [-2.6, 0.06, 0.05]], cut).rotateY(side * 0.12).translate(side * 1.95, -0.22, -1));
-      add('glow', ...limb(v3(side * 1.95, 0.05, -1.8), v3(side * 1.65, -0.2, -3.56), 0.02, 0.012, 6));
+      add('crystal', gem([side * 1.7, -0.24, -4], [[-2.2, side * 1.95, -0.2, 0.7, 0.56], [-0.9, side * 2, -0.2, 0.8, 0.6]], [side * 2, -0.2, 0.2], { sides: 6, wobble: 0.1, seed: 23 }));
     });
-    add('glow', ...limb(v3(0, 0.68, -1.8), v3(0, 0.4, -2.98), 0.02, 0.01, 6));
   },
   // Doradito: proa ancha de bombardero, con un lanzador redondo a cada lado
   doradito(add) {
@@ -442,21 +389,28 @@ class Cabin {
   }
   buildHood(ship) {
     const { tan, isTall } = this;
-    const kind = HOODS[ship] ? ship : HOODS[SHIPS[ship]?.base] ? SHIPS[ship].base : 'fighter'; // la del editor usa el de su base, con sus colores
-    const parts = { primary: [], secondary: [], metal: [], dark: [], glow: [] };
+    const template = SHIP_TEMPLATES[ship] ?? SHIP_TEMPLATES.fighter;
+    const own = template.type === 'model' && template.model;
+    const kind = own ? own : HOODS[ship] ? ship : HOODS[SHIPS[ship]?.base] ? SHIPS[ship].base : 'fighter'; // la del editor usa el de su base, con sus colores
+    const parts = { primary: [], secondary: [], trim: [], metal: [], dark: [], crystal: [], glow: [] };
     HOODS[kind]((role, ...list) => parts[role].push(...list));
-    const { primaryColor, secondaryColor } = SHIP_TEMPLATES[ship] ?? SHIP_TEMPLATES.fighter;
+    const { primaryColor, secondaryColor, trimColor = secondaryColor } = template;
     const paintwork = (color, metalness, roughness) => // sin mucho brillo: de tan cerca, un reflejo tapa media nave
       new THREE.MeshStandardMaterial({ color, metalness, roughness, map: skinTexture(), bumpMap: skinTexture(), bumpScale: 0.006, envMapIntensity: 0.75 });
     const materials = {
       primary: paintwork(primaryColor, 0.25, 0.55),
       secondary: paintwork(secondaryColor, 0.3, 0.55),
+      trim: paintwork(trimColor, 0.25, 0.5),
       metal: paintwork(0x9aa4b0, 0.9, 0.3),
       dark: paintwork(0x1a1d22, 0.4, 0.65),
       glow: new THREE.MeshBasicMaterial({ color: this.light })
     };
     const hood = new THREE.Group();
-    Object.entries(parts).forEach(([role, list]) => list.length && hood.add(weld(list, materials[role], 3.2)));
+    Object.entries(parts).forEach(([role, list]) => {
+      if (!list.length) return;
+      if (role === 'crystal') [true, false].forEach((isBack) => hood.add(crystalMesh(faceted(weld(list).geometry), template, isBack)));
+      else hood.add(weld(list, materials[role], 3.2));
+    });
     // Se sube todo lo que se pueda sin que ninguna parte pase el límite: nunca tapa la mira
     let y = 0;
     const top = isTall ? -0.27 : -0.25;

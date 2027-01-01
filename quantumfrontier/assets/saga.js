@@ -9,7 +9,7 @@
  */
 
 const VIP_SHIP = {
-  ...SHIP_TEMPLATES.heavy,
+  ...HULLS.heavy,
   scale: 1.25,
   bodyWidth: 3.2,
   bodyLength: 9,
@@ -19,7 +19,7 @@ const VIP_SHIP = {
   accentColor: 0xffd35c,
   cockpitColor: 0x24485c
 };
-const RHEA_SHIP = { ...SHIP_TEMPLATES.fighter, primaryColor: 0xe9f1f6, secondaryColor: 0x1d7f8c, accentColor: 0x5ff2ff, cockpitColor: 0x143a4a };
+const RHEA_SHIP = { ...HULLS.fighter, primaryColor: 0xe9f1f6, secondaryColor: 0x1d7f8c, accentColor: 0x5ff2ff, cockpitColor: 0x143a4a };
 // Las darkships salen del mismo taller que la del Contramaestre Keth, que recibía a los secuestrados: la misma forma, a oscuras
 const BLACK_SHIP = {
   ...BOSS_TEMPLATES['Contramaestre Keth'],
@@ -37,7 +37,7 @@ const BLACK_SHIP = {
   cockpitColor: 0xff2a3a
 };
 const CHARGER = {
-  ...SHIP_TEMPLATES.heavy,
+  ...HULLS.heavy,
   hasWings: false,
   guns: 0,
   fins: 0,

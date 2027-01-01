@@ -4,7 +4,7 @@
  * La página y el código se piden siempre a internet y la copia se usa solo si no hay señal, así nadie queda con una versión vieja.
  * Imágenes, sonido, letra y three.js salen de la copia. Si se reemplaza uno con el mismo nombre, hay que cambiar CACHE.
  */
-const CACHE = 'quantumfrontier-4';
+const CACHE = 'quantumfrontier-5';
 const PAGE = new URL('./quantumfrontier.html', self.location).href;
 const WIKI = new URL('./quantumfrontier-wiki.html', self.location).href; // sin conexión se abre si ya se la visitó
 const FIXED = /\.(png|jpe?g|webp|woff2|mp3|bin)$|\/three\.min\.js$/;

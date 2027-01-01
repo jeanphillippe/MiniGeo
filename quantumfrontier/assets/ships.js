@@ -2,6 +2,7 @@
  * Quantum Frontier: naves en 3D
  * Cada nave es una plantilla de números y colores. La usan el juego y el editor (shipeditor.html): lo que se
  * arma en el editor se ve igual en el juego.
+ * Las siete del jugador son de tipo model: su forma está esculpida aparte, en fleet.js, y la plantilla dice cuál es y sus colores.
  * Para agregar una nave: copiar la plantilla desde el editor y pegarla en SHIP_TEMPLATES.
  */
 
@@ -336,9 +337,86 @@ const SHIP_DEFAULTS = {
   primaryColor: 0x3a7bd5,
   secondaryColor: 0x39424f,
   accentColor: 0x6ad0ff,
-  cockpitColor: 0x20384a
+  cockpitColor: 0x20384a,
+  trimColor: 0xe8ecf2, // solo en las esculpidas: franjas y flejes
+  // model: cuál de las naves de fleet.js
+  model: 'fighter'
 };
+// Las naves del jugador
 const SHIP_TEMPLATES = {
+  player: {
+    type: 'model',
+    model: 'player',
+    scale: 0.98,
+    primaryColor: 0x2c62f0,
+    secondaryColor: 0x33405c,
+    trimColor: 0xeaf1ff,
+    accentColor: 0x70b4ff,
+    cockpitColor: 0xff4757
+  },
+  fighter: {
+    type: 'model',
+    model: 'fighter',
+    scale: 0.94,
+    primaryColor: 0xe0241a,
+    secondaryColor: 0x343843,
+    trimColor: 0xfff2dc,
+    accentColor: 0xffd23e,
+    cockpitColor: 0x2b4664
+  },
+  interceptor: {
+    type: 'model',
+    model: 'interceptor',
+    scale: 1.02,
+    primaryColor: 0x9a4ff0,
+    secondaryColor: 0x33234e,
+    trimColor: 0xe6d6ff,
+    accentColor: 0xff4f9a,
+    cockpitColor: 0xff7ab8
+  },
+  heavy: {
+    type: 'model',
+    model: 'heavy',
+    scale: 1.05,
+    primaryColor: 0x9c3f2c,
+    secondaryColor: 0x4a4d54,
+    trimColor: 0xcf9142,
+    accentColor: 0xff9a3a,
+    cockpitColor: 0xffb02e
+  },
+  scout: {
+    type: 'model',
+    model: 'scout',
+    scale: 0.98,
+    primaryColor: 0xf2ead8,
+    secondaryColor: 0x6a3fe0,
+    trimColor: 0xff8a2a,
+    accentColor: 0xffa04a,
+    cockpitColor: 0xff9f1a
+  },
+  purplediamond: {
+    type: 'model',
+    model: 'purplediamond',
+    scale: 0.92,
+    primaryColor: 0xe6ecff,
+    secondaryColor: 0xb98cff,
+    trimColor: 0xffffff,
+    accentColor: 0x3fe6f5,
+    cockpitColor: 0x7af4ff
+  },
+  doradito: {
+    type: 'model',
+    model: 'doradito',
+    scale: 1,
+    primaryColor: 0xff9e14,
+    secondaryColor: 0x8a4416,
+    trimColor: 0xffd29a,
+    accentColor: 0xffe07a,
+    cockpitColor: 0xff7a1a
+  }
+};
+// Los moldes: las primeras naves del juego. De aquí salen la guardia de Helios, la patrulla, Rhea, la nave VIP y varios jefes
+const HULLS = {
   player: {
     type: 'tie',
     scale: 1.15,
@@ -498,7 +576,7 @@ const SHIP_TEMPLATES = {
     cockpitColor: 0xffc040
   }
 };
-// Guardia de Helios: las mismas naves en gris oxidado, para no confundirlas con la propia
+// Guardia de Helios: los moldes en gris oxidado
 const MERCENARY = { primaryColor: 0x8c6a5c, secondaryColor: 0x3c3a3c, accentColor: 0xff4a2a, cockpitColor: 0x5a1c14 };
 // Guardias de los demás sistemas, una por clase. En Vharok dependen del bando: ion y sarn
 const ENEMY_TEMPLATES = {
@@ -690,7 +768,7 @@ Object.assign(ENEMY_TEMPLATES, {
   },
   // Vesper: laboratorio, blanco y violeta
   vesper: {
-    light: restyle(SHIP_TEMPLATES.scout, {
+    light: restyle(HULLS.scout, {
       name: 'Bisturí',
       primaryColor: 0xe6dcff,
       secondaryColor: 0x6a4ab0,
@@ -1186,7 +1264,7 @@ Object.assign(BOSS_TEMPLATES, {
   // La misma silueta que la nave de R.
   // Una nave de entrenamiento: naranja, con aletas grandes para que los alumnos la sigan
   'Instructor Varo': {
-    ...SHIP_TEMPLATES.scout,
+    ...HULLS.scout,
     scale: 0.9,
     wingSpan: 7,
     wingSweep: 0.6,
@@ -1263,9 +1341,9 @@ const BLOB_SCALE = 1.7;
 // Naves de la patrulla de la estación, en el orden de PATROL (world.js): blanco y verde agua, como la zona segura
 const PATROL_COLORS = { primaryColor: 0xe8eef4, secondaryColor: 0x1f7a68, accentColor: 0x3dffc0, cockpitColor: 0x0e3a40 };
 const PATROL_TEMPLATES = [
-  { ...SHIP_TEMPLATES.interceptor, ...PATROL_COLORS },
-  { ...SHIP_TEMPLATES.heavy, ...PATROL_COLORS, scale: (SHIP_TEMPLATES.heavy.scale || 1) * 1.35, turrets: 2 },
-  { ...SHIP_TEMPLATES.scout, ...PATROL_COLORS }
+  { ...HULLS.interceptor, ...PATROL_COLORS },
+  { ...HULLS.heavy, ...PATROL_COLORS, scale: (HULLS.heavy.scale || 1) * 1.35, turrets: 2 },
+  { ...HULLS.scout, ...PATROL_COLORS }
 ];
 
 // ---------- Construcción ----------
@@ -1390,12 +1468,14 @@ const COCKPITS = {
 
 class ShipFactory {
   static shapes = new Map(); // geometrías ya armadas, por plantilla
-  // Arma las geometrías de una plantilla: una por material (primary, secondary, metal, glass, wing, glow)
+  // Arma las geometrías de una plantilla: una por material (ver assemble)
   static build(template) {
     const key = JSON.stringify(template);
     if (this.shapes.has(key)) return this.shapes.get(key);
     const cfg = { ...SHIP_DEFAULTS, ...template };
-    const parts = { primary: [], secondary: [], metal: [], glass: [], wing: [], glow: [] };
+    const parts = { primary: [], secondary: [], trim: [], metal: [], dark: [], panel: [], glass: [], wing: [], crystal: [], glow: [] };
+    const isModel = cfg.type === 'model';
+    const ink = []; // las esculpidas llevan las aristas dibujadas
     const jets = [];
     const object = new THREE.Object3D();
     const add = (role, geometry, [x, y, z] = [0, 0, 0], [rx, ry, rz] = [0, 0, 0]) => {
@@ -1403,27 +1483,48 @@ class ShipFactory {
       object.rotation.set(rx, ry, rz);
       object.updateMatrix();
       parts[role].push(geometry.applyMatrix4(object.matrix));
+      if (!isModel || ['glow', 'crystal', 'glass'].includes(role)) return;
+      const edges = new THREE.EdgesGeometry(geometry, 32);
+      ink.push(...edges.attributes.position.array);
+      edges.dispose();
     };
     const engine = (x, y, z, size) => {
       add('metal', new THREE.CylinderGeometry(size, size * 1.18, size * 1.9, 12), [x, y, z], [Math.PI / 2, 0, 0]);
       add('glow', new THREE.SphereGeometry(size * 0.82, 10, 8), [x, y, z - size * 0.75]);
       jets.push([x, y, z - size, size]);
     };
-    if (cfg.type === 'tie') this.buildTie(cfg, add, engine);
+    if (isModel) FLEET[cfg.model].build(new Sculptor(add, jets));
+    else if (cfg.type === 'tie') this.buildTie(cfg, add, engine);
     else this.buildClassic(cfg, add, engine);
-    this.buildModules(cfg, add);
+    if (!isModel) this.buildModules(cfg, add);
     const geometries = Object.entries(parts)
       .filter(([, list]) => list.length)
       .map(([role, list]) => [role, mergeParts(list).scale(cfg.scale, cfg.scale, cfg.scale)]);
+    if (parts.crystal.length) faceted(geometries.find(([role]) => role === 'crystal')[1]);
+    if (ink.length) {
+      const lines = new THREE.BufferGeometry();
+      lines.setAttribute('position', new THREE.Float32BufferAttribute(ink, 3));
+      lines.userData.shared = true;
+      geometries.push(['ink', lines.scale(cfg.scale, cfg.scale, cfg.scale)]);
+    }
     const box = new THREE.Box3();
     geometries.forEach(([, geometry]) => {
       geometry.computeBoundingBox();
       box.union(geometry.boundingBox);
     });
     const size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
-    const shape = { cfg, geometries, size, jets: jets.map((jet) => jet.map((value) => value * cfg.scale)) };
+    const shape = { cfg, geometries, size, tip: isModel ? this.tipOf(geometries) : null, jets: jets.map((jet) => jet.map((value) => value * cfg.scale)) };
     this.shapes.set(key, shape);
     return shape;
+  }
+  // El punto más ancho, para las luces de posición
+  static tipOf(geometries) {
+    let tip = [0, 0, 0];
+    geometries.forEach(([, { attributes }]) => {
+      const { array } = attributes.position;
+      for (let i = 0; i < array.length; i += 3) if (array[i] > tip[0] + 0.001) tip = [array[i], array[i + 1], array[i + 2]];
+    });
+    return tip;
   }
   static buildClassic(cfg, add, engine) {
     const { bodyWidth: w, bodyHeight: h, bodyLength: l } = cfg;
@@ -1685,14 +1786,26 @@ class ShipFactory {
 
   // ---------- Nave lista para la escena ----------
   static assemble(template) {
-    const { cfg, geometries, size, jets } = this.build(template);
+    const { cfg, geometries, size, tip, jets } = this.build(template);
     const ship = new THREE.Group();
+    const isModel = cfg.type === 'model';
+    const { metalness = 0.28, roughness = 0.46, steel = 0x8a94a2, steelShine = 0.85 } = (isModel && FLEET[cfg.model].finish) || {};
     const solid = (color, metalness, roughness) =>
-      new THREE.MeshStandardMaterial({ color, metalness, roughness, map: platingTexture(), envMapIntensity: 0.75 });
+      new THREE.MeshStandardMaterial({
+        color,
+        metalness,
+        roughness,
+        map: isModel ? armorTexture() : platingTexture(),
+        envMapIntensity: 0.75,
+        ...(isModel && { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) // deja pasar las aristas
+      });
     const materials = {
-      primary: () => solid(cfg.primaryColor, 0.45, 0.42),
+      primary: () => (isModel ? solid(cfg.primaryColor, metalness, roughness) : solid(cfg.primaryColor, 0.45, 0.42)),
       secondary: () => solid(cfg.secondaryColor, 0.55, 0.45),
-      metal: () => solid(0x8a94a2, 0.85, 0.36),
+      trim: () => solid(cfg.trimColor, metalness, roughness),
+      metal: () => solid(steel, steelShine, 0.36),
+      dark: () => solid(0x2b2f38, 0.5, 0.5),
+      panel: () => solid(cfg.secondaryColor, 0.5, 0.22),
       glass: () =>
         new THREE.MeshStandardMaterial({
           color: cfg.cockpitColor,
@@ -1714,6 +1827,19 @@ class ShipFactory {
     };
     const lit = [];
     geometries.forEach(([role, geometry]) => {
+      if (role === 'ink') {
+        ship.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x05070c, transparent: true, opacity: 0.34 })));
+        return;
+      }
+      if (role === 'crystal') {
+        [true, false].forEach((isBack) => {
+          const mesh = crystalMesh(geometry, cfg, isBack);
+          Object.assign(mesh.userData, { isPart: !isBack, role });
+          lit.push(mesh.material);
+          ship.add(mesh);
+        });
+        return;
+      }
       const mesh = new THREE.Mesh(geometry, materials[role]());
       if (mesh.material.emissive) lit.push(mesh.material);
       mesh.userData.isPart = true;
@@ -1744,7 +1870,7 @@ class ShipFactory {
       return flame;
     });
     ship.add(halo, ...flames);
-    ship.userData = { halo, flames, lit, light: cfg.accentColor, size, flash: 0, tint: 0 };
+    ship.userData = { halo, flames, lit, light: cfg.accentColor, size, tip, flash: 0, tint: 0 };
     this.setThrust(ship, 0.3);
     return ship;
   }
@@ -1753,9 +1879,9 @@ class ShipFactory {
   }
   static createEnemy({ ship, cls, look = cls, boss, name, side, rogue }, system) {
     if (rogue === 'blob') return createCell(cls);
-    if (boss) return this.assemble(BOSS_TEMPLATES[name] || SHIP_TEMPLATES[ship]);
+    if (boss) return this.assemble(BOSS_TEMPLATES[name] || HULLS[ship]);
     const own = ENEMY_TEMPLATES[side || system]?.[look];
-    const mesh = this.assemble(own || { ...SHIP_TEMPLATES[ship], ...MERCENARY });
+    const mesh = this.assemble(own || { ...HULLS[ship], ...MERCENARY });
     // Las naves escudadas se reconocen por la burbuja
     if (cls === 'shielded') {
       const bubble = createSprite(ringTexture(), mesh.userData.size * 1.35, {
@@ -2111,7 +2237,8 @@ function createReflections(renderer, [empty, mid, hot, accent]) {
 // ---------- Nave propia, hecha en el editor ----------
 const CUSTOM_SHIP_KEY = 'quantumfrontier-ship';
 const SHIP_CHOICES = {
-  type: ['classic', 'tie'],
+  type: ['classic', 'tie', 'model'],
+  model: Object.keys(SHIP_TEMPLATES),
   body: ['hull', 'box', 'organic'],
   cockpit: Object.keys(COCKPITS),
   panelShape: Object.keys(PANELS),

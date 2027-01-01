@@ -40,7 +40,7 @@ const foreignShips = () => {
   const guards = (list, place) => Object.entries(list).map(([cls, template]) => ({ name: template.name, note: place, base: FLIES_LIKE[cls], template }));
   return {
     Guardias: [
-      ...['fighter', 'scout', 'interceptor', 'purplediamond', 'doradito', 'heavy'].map((type) => ({ name: SHIPS[type].name, note: 'Helios', base: type, template: { ...SHIP_TEMPLATES[type], ...MERCENARY } })),
+      ...['fighter', 'scout', 'interceptor', 'purplediamond', 'doradito', 'heavy'].map((type) => ({ name: SHIPS[type].name, note: 'Helios', base: type, template: { ...HULLS[type], ...MERCENARY } })),
       ...guards(nyx, 'Nyx'),
       ...guards(lyra, 'Lyra'),
       ...guards(vesper, 'Vesper'),

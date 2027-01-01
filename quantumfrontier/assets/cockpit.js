@@ -178,7 +178,7 @@ const holoLines = (() => {
     return new THREE.Color().setHSL(h, Math.min(1, s * 1.25), Math.max(0.68, l));
   };
   return (mesh) => {
-    const parts = mesh.children.filter((part) => part.isMesh && part.userData.isPart && ['primary', 'secondary', 'glow', 'wing'].includes(part.userData.role));
+    const parts = mesh.children.filter((part) => part.isMesh && part.userData.isPart && ['primary', 'secondary', 'trim', 'crystal', 'glow', 'wing'].includes(part.userData.role));
     const key = parts.map(({ geometry, material }) => geometry.uuid + material.color.getHex()).join() || 'otro';
     if (known.has(key)) return known.get(key);
     const lines = { spots: [], tints: [] };

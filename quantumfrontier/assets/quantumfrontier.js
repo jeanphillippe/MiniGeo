@@ -4,7 +4,7 @@
  * NetClient (cooperativo) · MinimapManager · EventLogger · Enemy · PatrolShip ·
  * Progress (guardado, naves, mejoras y misiones) · PlanetMenu (planetas y estación) · SpaceShooter (juego)
  * Sistemas, planetas, enemigos y jefes están en world.js, que también usa el servidor.
- * Las naves están en ships.js y los fondos, planetas y efectos en art.js, que se cargan antes.
+ * Las naves están en ships.js, los fondos y efectos en art.js y los planetas en planets.js, que se cargan antes.
  * Las armas y las naves del jugador están en arsenal.js. Los mandos del celular y el cambio de armas en vuelo, en controls.js.
  * El modo admin y el modo de prueba (QF TEST MODE) están en admin.js. Las naves de la pantalla inicial, en hangar.js.
  * Los textos, misiones y tiendas de cada planeta están en story.js. Los bonus de las naves, los artefactos, las cápsulas y el
@@ -150,14 +150,14 @@ function createArea(radius, color, opacity, kind = 'area') {
 class PlanetFactory {
   static create(body, clouds, pivot) {
     const { name, radius } = body.config;
-    const { kind, colors, glow } = PLANET_LOOKS[name];
+    const { kind, colors, glow, air } = PLANET_LOOKS[name];
     const center = new THREE.Vector3(body.x, 0, body.z);
     return {
       mesh: createPlanetMesh(name, radius, clouds),
       air: createAtmosphere(radius, name, center, pivot),
       body,
       center,
-      config: { radius, color: kind === 1 ? glow : colors[2] }
+      config: { radius, color: { 1: glow, 8: air }[kind] ?? colors[2] } // en el mapa
     };
   }
 }
@@ -1479,16 +1479,17 @@ class Enemy {
     const [x, z] = scars[Math.floor(Math.random() * scars.length)];
     const size = mesh.scale.x;
     const { r } = data;
+    const ember = mesh.userData.gore; // brasas, o ácido si es un Sarn
     const spot = { x: mesh.position.x + (Math.cos(r) * x + Math.sin(r) * z) * size, y: 7, z: mesh.position.z + (Math.cos(r) * z - Math.sin(r) * x) * size };
     // Brasas y, cada tanto, una bocanada oscura
-    if (game.tick % 9 === 0) game.addSmoke(spot, 0xff7a2a, 1.6 + size * 0.45);
+    if (game.tick % 9 === 0) game.addSmoke(spot, ember, 1.6 + size * 0.45);
     else if (game.tick % 6 === 0) {
       const way = Math.random() * Math.PI * 2;
       game.smoke.emit(spot.x, spot.y, spot.z, { vx: Math.cos(way) * 0.05, vz: Math.sin(way) * 0.05, size: 0.7 + size * 0.28, grow: 3, life: 70, opacity: 0.55, color: 0x4a4644, heat: 0.7 });
     }
     if (stage >= 4 && game.tick % 48 === 0) {
       const angle = Math.random() * Math.PI * 2;
-      game.flashBolt(spot, { x: spot.x + Math.cos(angle) * size * 3, y: 6, z: spot.z + Math.sin(angle) * size * 3 }, 0.18, 0xffb45a, 8);
+      game.flashBolt(spot, { x: spot.x + Math.cos(angle) * size * 3, y: 6, z: spot.z + Math.sin(angle) * size * 3 }, 0.18, ember, 8);
     }
   }
   // smooth: en cooperativo las posiciones llegan 10 veces por segundo y hay que suavizarlas
@@ -5058,7 +5059,7 @@ class SpaceShooter {
     const pieces = ShipFactory.wear(mesh, stages);
     pieces.slice(0, 3).forEach(({ position }) => scars.push([position.x * 0.7, position.z * 0.7]));
     this.shedPieces(pieces, mesh);
-    this.createExplosion(mesh.position, 5 + mesh.scale.x * 1.4, 0xff7a2a);
+    this.createExplosion(mesh.position, 5 + mesh.scale.x * 1.4, mesh.userData.gore);
     this.audioManager.playExplosion(1.3, mesh.position);
   }
   // Volvió entero: otra nave nueva

@@ -647,7 +647,7 @@ const ENDING = {
 
 const STORIES = {
   // ---------- Helios ----------
-  'Asteria Prime': { image: 'planets.jpeg', title: 'Un puerto minero', text: ['Las familias que trajo Bruno ya están instaladas. Cada vez que llega una nave VIP, el muelle entero sale a ver quién baja.'] },
+  'Asteria Prime': { title: 'Un puerto minero', text: ['Las familias que trajo Bruno ya están instaladas. Cada vez que llega una nave VIP, el muelle entero sale a ver quién baja.'] },
   'Helion IV': { image: 'planets3.jpeg', title: 'El mercado', text: ['Aquí el Comandante Mercenario vendía a la gente que capturaba. Ahora las jaulas están abiertas y los puestos, vacíos.'] },
   Glacialis: { title: 'La prisión de hielo', text: ['Las celdas quedaron abiertas. En una pared, los prisioneros anotaron los días.'] },
   Pyrrhos: { image: 'planets44.jpeg', title: 'La forja', text: ['El Guardián de la Forja fabricaba esposas y jaulas para los secuestradores. Los obreros apagaron el horno apenas cayó.'] },

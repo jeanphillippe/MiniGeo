@@ -369,7 +369,7 @@ class TargetHologram {
     const spin = new THREE.Group();
     const scale = (this.size * 1.7) / (enemy.mesh.userData.size || 8);
     enemy.mesh.children.forEach((part) => {
-      if (!part.isMesh || !(part.userData.isPart || part.geometry.type === 'IcosahedronGeometry')) return;
+      if (!part.isMesh || !(part.userData.isPart || part.userData.role === 'membrane' || part.geometry.type === 'IcosahedronGeometry')) return;
       [this.fill, this.wire].forEach((material) => {
         const copy = new THREE.Mesh(part.geometry, material);
         copy.scale.copy(part.scale);

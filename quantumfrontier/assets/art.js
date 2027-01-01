@@ -1,9 +1,9 @@
 /*
  * Quantum Frontier: escenario y efectos
- * Todo se dibuja por código, sin imágenes: nebulosas, estrellas, planetas, soles, objetos, disparos y explosiones.
- * Las naves están en ships.js, que se carga antes.
+ * Todo se dibuja por código, sin imágenes: nebulosas, estrellas, soles, objetos, disparos y explosiones.
+ * Las naves están en ships.js, que se carga antes, y los planetas en planets.js, que se carga después.
  * La cámara mira en diagonal: los planos acostados son del piso, los que miran a la cámara (face) son luces.
- * Índice: DANGER_SKIES y SUN_LOOKS (colores) · Baker (texturas calculadas en la placa) · Backdrop · PLANET_LOOKS, atmósferas y soles ·
+ * Índice: DANGER_SKIES y SUN_LOOKS (colores) · Baker (texturas calculadas en la placa) · Backdrop · soles ·
  * estación y objetos · disparos y rayos · Particles
  */
 
@@ -83,43 +83,49 @@ const Baker = {
     this.renderer = renderer;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.jobs.forEach((job) => job.run()));
   },
-  bake(width, height, fragment, uniforms = {}) {
-    const target = new THREE.WebGLRenderTarget(width, height, {
-      wrapS: THREE.RepeatWrapping,
-      wrapT: THREE.RepeatWrapping,
-      minFilter: THREE.LinearMipmapLinearFilter,
-      generateMipmaps: true,
-      depthBuffer: false
+  target(width, height, options) {
+    return new THREE.WebGLRenderTarget(width, height, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, ...options });
+  },
+  draw(target, { fragment, uniforms = {} }) {
+    const material = new THREE.ShaderMaterial({
+      vertexShader: PLAIN_VERTEX,
+      fragmentShader: NOISE_GLSL + fragment,
+      uniforms: Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }])),
+      depthTest: false,
+      depthWrite: false
     });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    quad.frustumCulled = false;
+    const scene = new THREE.Scene();
+    scene.add(quad);
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(scene, new THREE.Camera());
+    this.renderer.setRenderTarget(null);
+    quad.geometry.dispose();
+    material.dispose();
+  },
+  bake(width, height, fragment, uniforms) {
+    return this.bakeFrom(width, height, null, [{ fragment, uniforms }])[0];
+  },
+  // Varias texturas de una vez. base: un cálculo previo que las demás leen como relief, y que después se descarta
+  bakeFrom(width, height, base, passes) {
+    const targets = passes.map(() => this.target(width, height, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }));
     const run = () => {
-      const values = Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }]));
-      const material = new THREE.ShaderMaterial({
-        vertexShader: PLAIN_VERTEX,
-        fragmentShader: NOISE_GLSL + fragment,
-        uniforms: values,
-        depthTest: false,
-        depthWrite: false
-      });
-      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-      quad.frustumCulled = false;
-      const scene = new THREE.Scene();
-      scene.add(quad);
-      this.renderer.setRenderTarget(target);
-      this.renderer.render(scene, new THREE.Camera());
-      this.renderer.setRenderTarget(null);
-      quad.geometry.dispose();
-      material.dispose();
+      const first = base && this.target(width, height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      if (base) this.draw(first, base);
+      passes.forEach(({ fragment, uniforms }, i) => this.draw(targets[i], { fragment, uniforms: base ? { ...uniforms, relief: first.texture } : uniforms }));
+      first?.dispose();
     };
     const job = { run };
     this.jobs.add(job);
     run();
-    return {
+    return targets.map((target) => ({
       texture: target.texture,
       dispose: () => {
         this.jobs.delete(job);
         target.dispose();
       }
-    };
+    }));
   }
 };
 
@@ -320,44 +326,15 @@ class Backdrop {
   }
 }
 
-// ---------- Planetas y soles ----------
-// colors: de lo más bajo a lo más alto. glow: color que brilla en las grietas o manchas. air: atmósfera
-// kind: 0 roca con cráteres, 1 lava, 2 hielo, 3 gas, 4 dunas, 5 hongos, 6 océano, 7 ruinas
-const PLANET_LOOKS = {
-  'Asteria Prime': { kind: 0, colors: [0x2b1712, 0x7a3f2a, 0xc98a5e], glow: 0xffa04a, air: 0xff9a6a },
-  'Helion IV': { kind: 4, colors: [0x5a1f12, 0xb5532a, 0xf0a868], glow: 0x000000, air: 0xffa060 },
-  Glacialis: { kind: 2, colors: [0x1c4f86, 0x7fc4ec, 0xf4fcff], glow: 0x000000, air: 0x9fe0ff },
-  Pyrrhos: { kind: 1, colors: [0x0d0808, 0x2c1512, 0x5a2a1c], glow: 0xff5a10, air: 0xff4a1a },
-  Aridus: { kind: 4, colors: [0x8a4a14, 0xdc962e, 0xffe19a], glow: 0x000000, air: 0xffd070 },
-  'Tempest Major': { kind: 3, colors: [0x24104e, 0x6a35c4, 0xd9a6ff], glow: 0x000000, air: 0xb07cff },
-  Micelia: { kind: 5, colors: [0x1a0f38, 0x4b2a86, 0x9a62d8], glow: 0x4affd0, air: 0x9a7cff },
-  Fungaria: { kind: 5, colors: [0x4a2408, 0xb06a1c, 0xf0c060], glow: 0xffe27a, air: 0xffb050 },
-  Nidaria: { kind: 5, colors: [0x12280c, 0x3f6a1e, 0xa2c850], glow: 0xe8ff5a, air: 0xa8ff6a },
-  Abisal: { kind: 6, colors: [0x020c2e, 0x0a3a8e, 0x2fa0d8], glow: 0xff4a3a, air: 0x4aa0ff },
-  'Keth Menor': { kind: 0, colors: [0x1c1f22, 0x59605f, 0xaab4aa], glow: 0xffc04a, air: 0xb8c8c0 },
-  Obelia: { kind: 7, colors: [0x3c352a, 0x8f836a, 0xe0d4b4], glow: 0x5affe0, air: 0xe8dcb8 },
-  Ankhara: { kind: 7, colors: [0x10261e, 0x3e6e58, 0x9fd0ac], glow: 0x6affa0, air: 0x8affc0 },
-  Draxis: { kind: 6, colors: [0x06200e, 0x14642e, 0x6ac860], glow: 0xff3a2a, air: 0x6aff9a },
-  Coralia: { kind: 6, colors: [0x0a2a40, 0x1a8a92, 0xff8ab0], glow: 0x7affea, air: 0x7ae8e0 },
-  Sonara: { kind: 2, colors: [0x5a1c5a, 0xe07ac0, 0xffe8f8], glow: 0x000000, air: 0xffa8e0 },
-  Vitrea: { kind: 7, colors: [0x2a2450, 0x9a7ac8, 0xffd8f4], glow: 0xff9ae8, air: 0xf0b0ff },
-  Castra: { kind: 4, colors: [0x2c1c10, 0x8a6a3a, 0xe0c88a], glow: 0x000000, air: 0xe8c890 },
-  Nimbra: { kind: 3, colors: [0x3a2a78, 0x9a84e0, 0xf0e8ff], glow: 0x000000, air: 0xc8b0ff },
-  Ocaso: { kind: 5, colors: [0x120a24, 0x4a2a5e, 0xc87a8a], glow: 0xb48aff, air: 0xd890c0 },
-  Voltaria: { kind: 7, colors: [0x141a34, 0x4a68a8, 0xcfe4ff], glow: 0x5cd4ff, air: 0x8ac8ff },
-  Galvan: { kind: 1, colors: [0x0a1020, 0x1c2c54, 0x4a6aa8], glow: 0x4ac8ff, air: 0x5aa8ff },
-  'Trono Ion': { kind: 3, colors: [0x0c2a7a, 0x4a9cf0, 0xf0faff], glow: 0x000000, air: 0x8adcff },
-  Marjal: { kind: 6, colors: [0x2a3a08, 0x5a7a14, 0x8a6a2a], glow: 0xc8ff3a, air: 0xb0e84a },
-  Bilis: { kind: 1, colors: [0x14140a, 0x34381a, 0x6a6a30], glow: 0xa8ff1a, air: 0xa0e83a },
-  'Matriz Sarn': { kind: 5, colors: [0x1c2408, 0x4e6a18, 0xc0b050], glow: 0xd0ff3a, air: 0xb8f04a }
-};
+// ---------- Soles ----------
 // Soles, planetas y atmósferas van al fondo: las naves se dibujan siempre delante
 // Desde la cabina no: ahí un planeta tapa lo que tiene detrás. eye: 1 mientras se dibuja esa vista
 const EYE = { value: 0 };
-const PLANET_VERTEX = `uniform float eye; varying vec2 vUv; varying vec3 normal_; varying vec3 world; varying vec3 local;
+const PLANET_VERTEX = `uniform float eye; varying vec2 vUv; varying vec3 normal_; varying vec3 world; varying vec3 local; varying vec3 east_;
   void main() {
     vUv = uv;
     local = normalize(position);
+    east_ = mat3(modelMatrix) * vec3(position.z, 0.0, -position.x);
     normal_ = normalize(mat3(modelMatrix) * normal);
     world = (modelMatrix * vec4(position, 1.0)).xyz;
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
@@ -368,161 +345,6 @@ const SUNLIGHT = {
   suns: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
   tints: { value: [0, 1, 2].map(() => new THREE.Color()) }
 };
-// Nubes y polvo que se mueven sobre la superficie, según el tipo de planeta
-const PLANET_CLOUDS = { 2: 0.35, 4: 0.3, 5: 0.6, 6: 0.85 };
-function createPlanetMesh(name, radius, clouds) {
-  const { kind, colors, glow, air } = PLANET_LOOKS[name];
-  const seed = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 97;
-  const width = window.innerWidth * Math.min(window.devicePixelRatio, 2) > 1100 ? 2048 : 1024;
-  const surface = Baker.bake(
-    width,
-    width / 2,
-    `uniform float seed; uniform int kind; uniform vec3 low, mid, high;
-    // Cráteres: el piso oscuro y el borde claro
-    float craters(vec3 p, float scale) {
-      vec3 cell = floor(p * scale), f = fract(p * scale);
-      float value = 0.0;
-      for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-        vec3 g = vec3(float(x), float(y), float(z));
-        vec3 h = vec3(hash(cell + g + 3.1), hash(cell + g + 17.7), hash(cell + g + 29.3));
-        float size = 0.18 + 0.30 * hash(cell + g + 41.9);
-        float d = length(g + h - f) / size;
-        value += smoothstep(1.35, 1.0, d) * smoothstep(0.75, 1.0, d) - 0.9 * smoothstep(0.95, 0.5, d);
-      }
-      return value;
-    }
-    void main() {
-      float a = vUv.x * 6.2831853, b = (vUv.y - 0.5) * 3.14159265;
-      vec3 n = vec3(cos(b) * cos(a), sin(b), cos(b) * sin(a));
-      vec3 p = n * 2.2 + seed;
-      vec3 warp = vec3(fbm(p), fbm(p + 9.0), fbm(p + 19.0)) - 0.5;
-      float h = fbm(p + warp * 1.6);
-      float fine = fbm(p * 6.0 + warp * 3.0);
-      float light = 0.0;
-      if (kind == 0) h += craters(n + seed, 3.0) * 0.16 + craters(n + seed, 7.0) * 0.10;
-      if (kind == 1) light = smoothstep(0.90, 0.99, 1.0 - abs(fbm(p * 1.6 + warp * 2.0) * 2.0 - 1.0));
-      if (kind == 2) h = 0.35 + h * 0.6 - 0.35 * smoothstep(0.90, 0.99, 1.0 - abs(fbm(p * 2.5) * 2.0 - 1.0));
-      if (kind == 3) {
-        float band = n.y * 7.0 + warp.x * 3.0 + fbm(p * vec3(1.5, 5.0, 1.5)) * 2.0;
-        h = 0.5 + 0.32 * sin(band) + (fine - 0.5) * 0.5;
-      }
-      if (kind == 4) h = h * 0.8 + 0.14 + 0.10 * sin((n.y + warp.x * 0.7) * 60.0) * smoothstep(0.35, 0.6, h);
-      if (kind == 5) {
-        float spots = craters(n * 1.2 + seed, 4.0);
-        h += max(0.0, -spots) * 0.25;
-        light = smoothstep(0.45, 0.9, -craters(n + seed + 5.0, 9.0)) * smoothstep(0.45, 0.6, fbm(p * 1.3 + 4.0));
-      }
-      if (kind == 6) {
-        float land = smoothstep(0.52, 0.56, h);
-        h = mix(h * 0.55, h * 1.15, land);
-        light = step(0.80, noise(n * 90.0)) * land * smoothstep(0.5, 0.62, fbm(p * 2.0));
-      }
-      if (kind == 7) {
-        vec2 grid = abs(fract(vec2(vUv.x * 24.0, vUv.y * 12.0)) - 0.5);
-        float lines = smoothstep(0.44, 0.47, max(grid.x, grid.y)) * smoothstep(0.48, 0.58, fbm(p * 1.4 + 30.0));
-        h += craters(n + seed, 4.0) * 0.08 - lines * 0.12;
-        light = lines * step(0.6, noise(n * 14.0));
-      }
-      h += (fine - 0.5) * 0.35;
-      vec3 color = mix(low, mid, smoothstep(0.22, 0.50, h));
-      color = mix(color, high, smoothstep(0.48, 0.78, h));
-      gl_FragColor = vec4(color, light);
-    }`,
-    { seed, kind, low: color3(colors[0]), mid: color3(colors[1]), high: color3(colors[2]) }
-  );
-  const uniforms = {
-    map: { value: surface.texture },
-    glow: { value: color3(glow) },
-    air: { value: color3(air) },
-    clouds: { value: clouds },
-    cover: { value: PLANET_CLOUDS[kind] || 0 },
-    // El detalle fino se repite más en los planetas grandes. En los gaseosos va en bandas
-    grain: { value: kind === 3 ? new THREE.Vector3(0.25, 1.6, 0.25) : new THREE.Vector3().setScalar(radius * 0.016) },
-    time: { value: Math.random() * 100 },
-    eye: EYE,
-    ...SUNLIGHT
-  };
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 96, 64),
-    new THREE.ShaderMaterial({
-      uniforms,
-      transparent: true, // solo para dibujarse después de las áreas del piso
-      vertexShader: PLANET_VERTEX,
-      fragmentShader: `precision highp float;
-        varying vec2 vUv; varying vec3 normal_; varying vec3 world; varying vec3 local;
-        uniform sampler2D map, clouds; uniform vec3 glow, air, grain;
-        uniform float cover, time, eye;
-        uniform vec3 suns[3]; uniform vec3 tints[3];
-        // Proyecta las nubes desde los tres ejes, sin costuras ni polos
-        float wrapped(vec3 p) {
-          vec3 w = abs(local) * abs(local) * abs(local);
-          vec3 s = vec3(texture2D(clouds, p.yz).r, texture2D(clouds, p.zx + 0.3).r, texture2D(clouds, p.xy + 0.6).r);
-          return dot(s, w) / (w.x + w.y + w.z);
-        }
-        void main() {
-          vec3 n = normalize(normal_);
-          vec3 day = vec3(0.0);
-          float total = 0.0;
-          for (int i = 0; i < 3; i++) total += suns[i].z / (1.0 + dot(suns[i].xy - world.xz, suns[i].xy - world.xz));
-          for (int i = 0; i < 3; i++) {
-            vec2 away = suns[i].xy - world.xz;
-            float share = suns[i].z / (1.0 + dot(away, away)) / max(total, 1e-9);
-            vec3 toSun = normalize(vec3(suns[i].x - world.x, 0.001, suns[i].y - world.z));
-            float light = dot(n, normalize(toSun + vec3(0.0, 0.62, 0.30)));
-            day += smoothstep(-0.15, 0.95, light) * share * mix(vec3(1.0), tints[i], 0.4);
-          }
-          float lit = max(day.r, max(day.g, day.b));
-          vec4 surface = texture2D(map, vUv);
-          float detail = wrapped(local * grain) * 0.55 + wrapped(local * grain * 4.3 + 0.2) * 0.45;
-          vec3 ground = surface.rgb * (1.0 + (detail - 0.5) * 1.5);
-          float mist = cover * smoothstep(0.46, 0.66, wrapped(local * 0.42 + vec3(time * 0.003, 0.0, 0.0)));
-          ground = mix(ground, mix(air, vec3(1.0), 0.6) * 0.8, mist * 0.8);
-          vec3 toEye = eye > 0.5 ? normalize(cameraPosition - world) : vec3(0.0, 0.7071, 0.7071); // desde arriba la cámara mira a 45 grados
-          float edge = 1.0 - max(dot(n, toEye), 0.0);
-          vec3 color = ground * (0.13 + 0.10 * air + 1.15 * day);
-          color += glow * surface.a * (1.0 - mist) * (1.25 - 0.6 * lit);
-          color += air * pow(edge, 3.0) * (0.22 + 0.85 * lit);
-          gl_FragColor = vec4(color, 1.0);
-        }`
-    })
-  );
-  mesh.renderOrder = -400;
-  mesh.rotation.set(-0.5, 0, 0.35); // el eje va hacia arriba en la pantalla, un poco inclinado: se lo ve girar
-  mesh.userData.tick = () => (uniforms.time.value += STEP / 1000);
-  mesh.userData.dispose = surface.dispose;
-  return mesh;
-}
-// Resplandor de la atmósfera, por fuera del planeta y más fuerte del lado del sol
-// pivot: el punto alrededor del que gira el planeta, donde está su sol
-function createAtmosphere(radius, name, center, pivot) {
-  const size = radius * 1.24; // delgada: así el planeta se siente grande
-  const mesh = new THREE.Mesh(
-    facePlane,
-    new THREE.ShaderMaterial({
-      uniforms: { air: { value: color3(PLANET_LOOKS[name].air) }, center: { value: center }, pivot: { value: pivot }, eye: EYE },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexShader: PLANET_VERTEX,
-      fragmentShader: `precision highp float;
-        varying vec2 vUv; varying vec3 world; varying vec3 normal_;
-        uniform vec3 air, center, pivot; uniform float eye;
-        void main() {
-          vec2 p = vUv * 2.0 - 1.0;
-          float d = length(p) * 1.24;
-          vec2 toSun = normalize(eye > 0.5 ? (viewMatrix * vec4(pivot.x - center.x, 0.0, pivot.z - center.z, 0.0)).xy + 0.001 : vec2(pivot.x - center.x, (center.z - pivot.z) * 0.7071));
-          float side = 0.45 + 0.55 * dot(normalize(p + 0.0001), toSun);
-          float halo = d < 1.0 ? 1.0 : pow(max(0.0, 1.0 - (d - 1.0) / 0.24), 3.0);
-          gl_FragColor = vec4(air * halo * (0.18 + 0.56 * side), 1.0);
-        }`
-    })
-  );
-  mesh.scale.setScalar(size);
-  mesh.renderOrder = -410;
-  mesh.userData.ball = radius;
-  turnsToEye(mesh, 'globe');
-  return mesh;
-}
 // Cada sol tiene su color, sus manchas y sus destellos. La enana roja tiene llamaradas y la blanca palpita
 const SUN_REACH = 3.4; // tamaño del dibujo, en radios
 function createSunMesh({ kind, radius }, clouds) {

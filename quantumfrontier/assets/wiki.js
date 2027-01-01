@@ -9,7 +9,7 @@
 
 // ---------- Textos ----------
 const PLANET_NOTES = {
-  'Asteria Prime': 'El puerto minero donde empieza todo.',
+  'Asteria Prime': 'Océanos, continentes y ciudades que brillan de noche. En su puerto minero empieza todo.',
   'Helion IV': 'Un mercado donde los secuestradores venden a la gente que capturan.',
   Glacialis: 'Una prisión de hielo donde juntan a los secuestrados.',
   Pyrrhos: 'Una forja entre ríos de lava. Aquí se fabrican las esposas y las jaulas.',

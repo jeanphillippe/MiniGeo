@@ -830,31 +830,9 @@ Object.assign(ENEMY_TEMPLATES, {
   },
   // Enjambre Sarn: caparazones oscuros, púas y luz ácida
   sarn: {
-    light: restyle(ENEMY_TEMPLATES.nyx.light, {
-      name: 'Larva Sarn',
-      wingSpan: 6,
-      spikes: 8,
-      primaryColor: 0x5a7a1a,
-      secondaryColor: 0x2a2410,
-      accentColor: 0xb8ff3a,
-      cockpitColor: 0xd8ff5a
-    }),
-    shielded: restyle(ENEMY_TEMPLATES.nyx.shielded, {
-      name: 'Quiste Sarn',
-      primaryColor: 0x6a9a2a,
-      secondaryColor: 0x33401a,
-      accentColor: 0xc8ff4a,
-      cockpitColor: 0x9aff3a
-    }),
-    armored: restyle(ENEMY_TEMPLATES.nyx.armored, {
-      name: 'Coraza Sarn',
-      spikes: 10,
-      spikeLength: 2.8,
-      primaryColor: 0x3f4a1e,
-      secondaryColor: 0x7a8a2a,
-      accentColor: 0xa8ff2a,
-      cockpitColor: 0xff7a2a
-    })
+    light: { type: 'model', model: 'sarnWasp', name: 'Avispa Sarn', scale: 0.84, primaryColor: 0x2c3012, secondaryColor: 0xe8b41c, trimColor: 0xe0a040, accentColor: 0xb8ff3a, cockpitColor: 0xff8a2a },
+    shielded: { type: 'model', model: 'sarnDrone', name: 'Zángano Sarn', scale: 0.86, primaryColor: 0x3a3212, secondaryColor: 0xe09a1c, trimColor: 0xffce6a, accentColor: 0xa8ff2a, cockpitColor: 0xffb03a },
+    armored: { type: 'model', model: 'sarnBeetle', name: 'Coraza Sarn', scale: 0.84, primaryColor: 0x24421e, secondaryColor: 0x6a8a26, trimColor: 0xb8924a, accentColor: 0xc8ff3a, cockpitColor: 0xff7a2a }
   }
 });
 // Jefes. Se dibujan 2,8 veces más grandes, y los superjefes 5
@@ -1212,7 +1190,6 @@ const BOSS_TEMPLATES = {
   }
 };
 const ION_COLORS = { primaryColor: 0xeef6ff, secondaryColor: 0x2450b0, accentColor: 0x5cd4ff, cockpitColor: 0x9af4ff };
-const SARN_COLORS = { primaryColor: 0x4e6420, secondaryColor: 0x241f10, accentColor: 0xb4ff2e, cockpitColor: 0xe0ff5a };
 const variant = (name, changes) => ({ ...BOSS_TEMPLATES[name], ...changes });
 Object.assign(BOSS_TEMPLATES, {
   'Farera Coral': variant('Portadora del Faro', {
@@ -1286,9 +1263,9 @@ Object.assign(BOSS_TEMPLATES, {
   // que vuela la IA: la última darkship (IA_SHIP, en missions.js) y la guardia del Dominio Ion
   Blob: HEDGEHOG,
   'Heraldo Ion': variant('Comandante Mercenario', { ...ION_COLORS, ring: 2.4, ringThick: 0.25, core: 0.7 }),
-  'Rastrero Sarn': variant('Coloso de Ocre', { ...SARN_COLORS, spikes: 12 }),
+  'Rastrero Sarn': { type: 'model', model: 'sarnCrawler', scale: 0.92, primaryColor: 0x40260f, secondaryColor: 0x9a7a1e, trimColor: 0xd0a050, accentColor: 0xb4ff2e, cockpitColor: 0xff6a2a },
   'Carcelera Galvan': variant('Arquitecto', { ...ION_COLORS, panelCount: 8, panelShape: 'square', panelSize: 1 }),
-  'Nodriza Bilis': variant('Madre del Nido', { ...SARN_COLORS, bodyWidth: 3.4, bodyHeight: 2.8, spikes: 12 }),
+  'Nodriza Bilis': { type: 'model', model: 'sarnNurse', scale: 0.86, primaryColor: 0x5a5a26, secondaryColor: 0xc8b866, trimColor: 0xf0e0a0, accentColor: 0xbaff4a, cockpitColor: 0xffc04a },
   'Arconte Ion': {
     type: 'tie',
     cockpit: 'dodecahedron',
@@ -1309,30 +1286,7 @@ Object.assign(BOSS_TEMPLATES, {
     core: 1.9,
     ...ION_COLORS
   },
-  'Reina Sarn': {
-    body: 'organic',
-    bodyWidth: 3.8,
-    bodyHeight: 3,
-    bodyLength: 9,
-    wingSpan: 11,
-    wingThick: 0.1,
-    wingPos: 0.8,
-    wingLength: 3.2,
-    wingSweep: 1.8,
-    wingTip: 0.7,
-    wingGlass: true,
-    engineCount: 0,
-    spikes: 14,
-    spikeLength: 2.8,
-    spikeDist: 1.4,
-    turrets: 4,
-    turretDist: 1.9,
-    cockpitScale: 1,
-    cockpitY: 0.6,
-    cockpitZ: 3.4,
-    core: 1,
-    ...SARN_COLORS
-  }
+  'Reina Sarn': { type: 'model', model: 'sarnQueen', scale: 0.72, primaryColor: 0x241c26, secondaryColor: 0x7a5414, trimColor: 0xffbc3a, accentColor: 0xb4ff2e, cockpitColor: 0xff5a2a }
 });
 const BOSS_SCALE = 2.8;
 const TITAN_SCALE = 5;
@@ -1351,10 +1305,10 @@ const PATROL_TEMPLATES = [
 function mergeParts(parts) {
   const positions = [];
   const normals = [];
-  const ranges = []; // dónde empieza y termina cada pieza, para poder arrancarla (ver ShipFactory.tear)
+  const ranges = []; // dónde empieza y termina cada pieza, para poder arrancarla (ver ShipFactory.tear), y de qué pata es
   parts.forEach((geometry) => {
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    ranges.push([positions.length, positions.length + flat.attributes.position.array.length]);
+    ranges.push([positions.length, positions.length + flat.attributes.position.array.length, geometry.userData.chain]);
     positions.push(...flat.attributes.position.array);
     normals.push(...flat.attributes.normal.array);
   });
@@ -1473,7 +1427,8 @@ class ShipFactory {
     const key = JSON.stringify(template);
     if (this.shapes.has(key)) return this.shapes.get(key);
     const cfg = { ...SHIP_DEFAULTS, ...template };
-    const parts = { primary: [], secondary: [], trim: [], metal: [], dark: [], panel: [], glass: [], wing: [], crystal: [], glow: [] };
+    const parts = { primary: [], secondary: [], trim: [], metal: [], dark: [], panel: [], glass: [], wing: [], crystal: [], sac: [], eye: [], glow: [] };
+    const swarm = cfg.type === 'model' && FLEET[cfg.model].swarm; // un Sarn: ver sarn.js
     const isModel = cfg.type === 'model';
     const ink = []; // las esculpidas llevan las aristas dibujadas
     const jets = [];
@@ -1483,7 +1438,7 @@ class ShipFactory {
       object.rotation.set(rx, ry, rz);
       object.updateMatrix();
       parts[role].push(geometry.applyMatrix4(object.matrix));
-      if (!isModel || ['glow', 'crystal', 'glass'].includes(role)) return;
+      if (!isModel || swarm || ['glow', 'crystal', 'glass'].includes(role)) return;
       const edges = new THREE.EdgesGeometry(geometry, 32);
       ink.push(...edges.attributes.position.array);
       edges.dispose();
@@ -1493,7 +1448,8 @@ class ShipFactory {
       add('glow', new THREE.SphereGeometry(size * 0.82, 10, 8), [x, y, z - size * 0.75]);
       jets.push([x, y, z - size, size]);
     };
-    if (isModel) FLEET[cfg.model].build(new Sculptor(add, jets));
+    const sculptor = isModel && (swarm ? new Hatcher(add) : new Sculptor(add, jets));
+    if (isModel) FLEET[cfg.model].build(sculptor);
     else if (cfg.type === 'tie') this.buildTie(cfg, add, engine);
     else this.buildClassic(cfg, add, engine);
     if (!isModel) this.buildModules(cfg, add);
@@ -1501,6 +1457,7 @@ class ShipFactory {
       .filter(([, list]) => list.length)
       .map(([role, list]) => [role, mergeParts(list).scale(cfg.scale, cfg.scale, cfg.scale)]);
     if (parts.crystal.length) faceted(geometries.find(([role]) => role === 'crystal')[1]);
+    if (sculptor.wings?.length) geometries.push(['membrane', sculptor.membrane(cfg.scale)]);
     if (ink.length) {
       const lines = new THREE.BufferGeometry();
       lines.setAttribute('position', new THREE.Float32BufferAttribute(ink, 3));
@@ -1825,10 +1782,16 @@ class ShipFactory {
         }),
       glow: () => new THREE.MeshBasicMaterial({ color: color3(cfg.accentColor).lerp(color3(0xffffff), 0.35) })
     };
+    const skin = isModel && FLEET[cfg.model].swarm ? sarnSkin(cfg) : null;
+    if (skin) Object.assign(materials, skin);
     const lit = [];
     geometries.forEach(([role, geometry]) => {
       if (role === 'ink') {
         ship.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x05070c, transparent: true, opacity: 0.34 })));
+        return;
+      }
+      if (role === 'membrane') {
+        ship.add(wingMesh(geometry, cfg, skin.life));
         return;
       }
       if (role === 'crystal') {
@@ -1870,7 +1833,7 @@ class ShipFactory {
       return flame;
     });
     ship.add(halo, ...flames);
-    ship.userData = { halo, flames, lit, light: cfg.accentColor, size, tip, flash: 0, tint: 0 };
+    ship.userData = { halo, flames, lit, light: cfg.accentColor, size, tip, gore: skin ? cfg.accentColor : 0xff7a2a, waist: skin ? FLEET[cfg.model].swarm.life[0] * cfg.scale : null, flash: 0, tint: 0 }; // gore: de qué color es la rotura. waist: dónde empieza el vientre de un Sarn
     this.setThrust(ship, 0.3);
     return ship;
   }
@@ -1926,7 +1889,7 @@ class ShipFactory {
       mesh.geometry = mesh.geometry.clone();
       mesh.geometry.userData = {};
       const { array } = mesh.geometry.attributes.position;
-      ranges.forEach(([from, to]) => {
+      ranges.forEach(([from, to, chain]) => {
         const center = [0, 0, 0];
         for (let i = from; i < to; i++) center[i % 3] += array[i];
         const middle = center.map((sum) => (sum * 3) / (to - from));
@@ -1934,8 +1897,11 @@ class ShipFactory {
         let wide = 0;
         for (let i = from; i < to; i += 3) wide = Math.max(wide, Math.hypot(array[i] - middle[0], array[i + 2] - middle[2]));
         const away = Math.hypot(middle[0], middle[2]);
-        const { size } = ship.userData;
-        pieces.push({ mesh, from, to, wide, center: middle, isHull: wide > size * 0.24 || (away < size * 0.06 && wide > size * 0.05) });
+        const { size, waist } = ship.userData;
+        let isHull = wide > size * 0.24 || (away < size * 0.06 && wide > size * 0.05);
+        // De un Sarn quedan la cabeza, el pecho y la bolsa. Se caen las placas del vientre, las patas y los cuernos
+        if (waist !== null) isHull = !chain && (['sac', 'eye'].includes(mesh.userData.role) || (wide > size * 0.06 && middle[2] > waist));
+        pieces.push({ mesh, from, to, wide, chain, center: middle, isHull });
       });
     });
     ship.userData.pieces = pieces;
@@ -1946,8 +1912,10 @@ class ShipFactory {
   static pluck(ship, chosen) {
     const all = this.piecesOf(ship);
     // Con una pieza se va lo que tenía pegado: la luz de un motor, el cañón de una torreta
+    // En una pata o una cola se va también todo lo que sigue hacia la punta
+    const isBeyond = ({ chain }, { chain: lost }) => chain && lost && chain[0] === lost[0] && chain[1] >= lost[1];
     const isStuck = (piece) =>
-      !piece.isHull && chosen.some(({ center, wide }) => wide > piece.wide && Math.hypot(...center.map((value, i) => value - piece.center[i])) < wide * 1.1);
+      !piece.isHull && chosen.some((item) => isBeyond(piece, item) || (item.wide > piece.wide && !piece.chain && Math.hypot(...item.center.map((value, i) => value - piece.center[i])) < item.wide * 1.1));
     const list = [...chosen, ...all.filter((piece) => !chosen.includes(piece) && isStuck(piece))];
     this.douse(ship, list);
     this.dent(ship, chosen);
@@ -1979,7 +1947,8 @@ class ShipFactory {
   }
   // Abolla lo que quedó alrededor de cada rotura: los bordes rectos se doblan hacia adentro
   static dent(ship, list) {
-    const { size } = ship.userData;
+    const { size, waist } = ship.userData;
+    if (waist !== null) return; // el caparazón se quiebra, no se abolla
     const spots = list.filter(({ wide }) => wide > size * 0.03).map(({ center }) => center);
     if (!spots.length) return;
     const reach = size * 0.2;
@@ -2019,7 +1988,7 @@ class ShipFactory {
   // Chapas rotas y una brasa donde se arrancó cada pieza grande
   static addStumps(ship, list) {
     const { size } = ship.userData;
-    const torn = list.filter(({ wide }) => wide > size * 0.045).slice(0, 7);
+    const torn = list.filter(({ wide, chain }) => wide > size * 0.045 && !chain).slice(0, 7);
     if (!torn.length) return;
     const shards = [];
     const embers = [];
@@ -2030,7 +1999,7 @@ class ShipFactory {
       const big = Math.min(wide, size * 0.13);
       const root = [x * Math.max(0.3, 1 - (wide * 0.55) / away), y * 0.6, z * Math.max(0.3, 1 - (wide * 0.55) / away)];
       const out = Math.atan2(x, z);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < (ship.userData.waist === null ? 5 : 2); i++) {
         const long = big * random(0.6, 1.5);
         shards.push(
           new THREE.ConeGeometry(big * random(0.12, 0.3), long, 3)
@@ -2050,7 +2019,7 @@ class ShipFactory {
       ship.add(new THREE.Mesh(geometry, material));
     };
     add(shards, new THREE.MeshStandardMaterial({ color: 0x2a2523, metalness: 0.7, roughness: 0.6, map: platingTexture(), side: THREE.DoubleSide }));
-    add(embers, new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
+    add(embers, new THREE.MeshBasicMaterial({ color: ship.userData.gore }));
   }
   // Lo que está a menos de reach de un punto [x, z]
   static tear(ship, [x, z], reach) {
@@ -2064,7 +2033,7 @@ class ShipFactory {
     const lost = [];
     for (let i = 0; i < stages; i++) {
       const outer = this.piecesOf(ship).filter(({ center, isHull }) => !isHull && Math.hypot(center[0], center[2]) > size * 0.14);
-      const count = Math.max(1, Math.round(outer.length * 0.2));
+      const count = Math.max(1, Math.round(outer.length * (ship.userData.waist === null ? 0.2 : 0.12)));
       const list = outer.sort(() => Math.random() - 0.5).slice(0, count);
       lost.push(...this.pluck(ship, list));
       this.char(ship);
@@ -2074,6 +2043,8 @@ class ShipFactory {
   static char(ship) {
     // Las luces se apagan mucho más despacio que la chapa
     ship.children.forEach((mesh) => mesh.userData.isPart && mesh.material.color.lerp(color3(0x14100e), mesh.material.isMeshBasicMaterial ? 0.05 : 0.2));
+    // A los Sarn además se les rompen las alas
+    ship.children.forEach(({ userData: { role }, material }) => role === 'membrane' && (material.uniforms.torn.value += 0.17));
   }
   // power: 0 a 1, cuánto empujan los motores
   static setThrust(ship, power) {
@@ -2238,7 +2209,7 @@ function createReflections(renderer, [empty, mid, hot, accent]) {
 const CUSTOM_SHIP_KEY = 'quantumfrontier-ship';
 const SHIP_CHOICES = {
   type: ['classic', 'tie', 'model'],
-  model: Object.keys(SHIP_TEMPLATES),
+  model: [...Object.keys(SHIP_TEMPLATES), 'sarnWasp', 'sarnDrone', 'sarnBeetle', 'sarnCrawler', 'sarnNurse', 'sarnQueen'],
   body: ['hull', 'box', 'organic'],
   cockpit: Object.keys(COCKPITS),
   panelShape: Object.keys(PANELS),

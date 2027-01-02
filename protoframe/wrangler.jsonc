@@ -1,0 +1,20 @@
+{
+  // Cómo publica Cloudflare este proyecto. La guía está en docs/CLOUDFLARE.md
+  "name": "protoframe", // también es el principio de la dirección: protoframe.tu-cuenta.workers.dev
+  "main": "server/worker.js",
+  "compatibility_date": "2026-10-01",
+  // Las páginas y los juegos. Cloudflare los entrega sin gastar cupo
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM", "class_name": "Room" },
+      { "name": "HUB", "class_name": "Hub" }
+    ]
+  },
+  // SQLite es el único tipo de Durable Object incluido en el plan gratis
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Hub"] }],
+  "vars": {
+    // Otras páginas que pueden usar este servidor, separadas por coma. La propia siempre puede. Ejemplo: "https://mi-web.com,https://yo.github.io"
+    "ALLOWED_ORIGINS": ""
+  }
+}

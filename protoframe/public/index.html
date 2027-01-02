@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>protoframe: una base para hacer juegos web</title>
+<meta name="description" content="Una base para hacer juegos web de distinto tipo: estrategia, acción, equipos. Con salas, chat y grupos en tu propia cuenta de Cloudflare.">
+<meta name="theme-color" content="#17473f">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./home.css">
+</head>
+<body>
+<header>
+  <h1>protoframe</h1>
+  <p>Una base para hacer juegos web. Prueba uno, desármalo y quédate con las piezas que te sirvan.</p>
+  <nav><a class="main" href="./editor.html">Armar un juego</a></nav>
+</header>
+<main>
+  <section id="games" aria-label="Juegos"></section>
+  <section id="mine" hidden>
+    <h2>Los que estás armando</h2>
+    <p>Guardados en este navegador.</p>
+    <ul id="drafts"></ul>
+  </section>
+</main>
+<footer><a href="https://jeanphillippe.com" target="_blank" rel="noopener"><img src="https://jeanphillippe.com/madeby-light.png" alt="Hecho en La Pampa por Jean Phillippe Studio" loading="lazy"></a></footer>
+<script type="module" src="./home.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Armar un juego · protoframe</title>
+<meta name="theme-color" content="#17473f">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./editor/editor.css">
+</head>
+<body>
+<header>
+  <a href="./" id="home">protoframe</a>
+  <input id="name" aria-label="Nombre del juego" maxlength="40">
+  <span id="status" role="status"></span>
+  <button id="open">Abrir ficha</button>
+  <button id="download" class="main">Bajar el juego</button>
+  <input type="file" id="file" accept=".js" hidden>
+</header>
+<nav id="tabs" role="tablist" aria-label="Partes del juego"></nav>
+<main id="form"></main>
+<aside>
+  <div id="bar"><button id="reload">Empezar de nuevo</button><label><input type="checkbox" id="auto" checked> Actualizar solo</label><a id="full" target="_blank">Pantalla completa</a></div>
+  <ul id="problems" hidden></ul>
+  <iframe id="preview" title="El juego que estás armando" allow="autoplay; fullscreen"></iframe>
+</aside>
+<script type="module" src="./editor/editor.js"></script>
+</body>
+</html>

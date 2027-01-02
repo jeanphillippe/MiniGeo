@@ -1,0 +1,14 @@
+{
+  "name": "protoframe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Base para hacer juegos web de distinto tipo, con salas, chat y grupos en la cuenta de Cloudflare de cada uno",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
